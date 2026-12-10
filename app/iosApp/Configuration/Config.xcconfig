@@ -1,0 +1,7 @@
+TEAM_ID=
+
+PRODUCT_NAME=RecipeCatalog
+PRODUCT_BUNDLE_IDENTIFIER=io.github.rayzordragon.recipecatalog.RecipeCatalog$(TEAM_ID)
+
+CURRENT_PROJECT_VERSION=1
+MARKETING_VERSION=1.0
