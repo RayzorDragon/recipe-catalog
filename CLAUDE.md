@@ -1,0 +1,46 @@
+# Recipe Catalog
+
+Kotlin Multiplatform portfolio app: an Android and iOS client (shared Compose Multiplatform UI) that lists recipes served by a Ktor backend. Kotlin everywhere, including the server.
+
+Current milestone is the MVP (Jira epic RC-1): the server returns 3 recipes, each a single text blob, and both apps show them in a list and a detail screen. Structured recipes, add/edit, login, theming, UI localization and recipe translations are planned epics (RC-12 to RC-17); don't build them early, but don't block them either (see Conventions).
+
+## Modules
+
+| Gradle path | What it is |
+| --- | --- |
+| `:core` | KMP library shared by the app **and** the server (targets: Android, iOS, JVM). Put the API models (`Recipe`, DTOs) here. |
+| `:app:shared` | KMP library with the shared Compose UI, ViewModels and app logic. Depends on `:core`. Builds the `Shared` iOS framework. |
+| `:app:androidApp` | Android application entry point (`MainActivity`). Depends on `:app:shared`. |
+| `app/iosApp` | Xcode project, iOS entry point (not a Gradle module). Embeds the `Shared` framework. |
+| `:server` | Ktor server on Netty (JVM). Depends on `:core`. Entry point `ApplicationKt.main`, port 8080. |
+
+Package root for all modules: `io.github.rayzordragon.recipecatalog`.
+
+## Commands
+
+```bash
+./gradlew :server:run                          # start the server on http://localhost:8080
+./gradlew :server:test                         # server tests
+./gradlew :app:androidApp:assembleDebug        # build the Android debug APK
+./gradlew :app:shared:testAndroidHostTest      # shared tests on the JVM (Android host)
+./gradlew :app:shared:iosSimulatorArm64Test    # shared tests on the iOS simulator
+./gradlew :app:shared:linkDebugFrameworkIosSimulatorArm64   # compile the iOS framework
+```
+
+In Android Studio, the run dropdown has `app.androidApp`, `app.iosApp` and `server` (shared config in `.run/server.run.xml`).
+
+## Environment
+
+- iOS builds need full Xcode selected: `xcode-select -p` must print `/Applications/Xcode.app/Contents/Developer`. If it points at `CommandLineTools`, Kotlin/Native fails with "Failed to build cache for … .klib".
+- The Gradle daemon runs on JDK 21 (`gradle/gradle-daemon-jvm.properties`); compiled code targets JVM 11.
+- The first build of a task downloads a lot; iOS framework links take about a minute.
+
+## Conventions
+
+- **Jira project RC.** Every change belongs to a ticket. Branch names: `RC-<n>-short-description`. Commit subjects start with the key: `RC-<n> Add …`.
+- **Never commit to `main` directly.** Work on a branch, push, open a PR, and let the user review and merge.
+- All user-facing strings go in Compose resources (`app/shared/src/commonMain/composeResources/values/strings.xml`) and are read with `stringResource(Res.string.…)`. No hard-coded UI text; localization is planned.
+- Use `MaterialTheme` colors and typography, not hard-coded values; theming is planned.
+- Server config comes from environment variables (e.g. `PORT`), never NAS- or host-specific values in code. The server must stay stateless so the same Docker image runs on the Synology NAS (MVP) and Google Cloud Run (later).
+- The Android emulator reaches the host machine at `10.0.2.2`; the iOS simulator uses `localhost`.
+- Never commit secrets, keystores or `local.properties`.

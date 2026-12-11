@@ -1,39 +1,86 @@
-This is a Kotlin Multiplatform project targeting Android, iOS, Server.
+# Recipe Catalog
 
-* [/app/iosApp](./app/iosApp/iosApp) contains an iOS application. Even if you’re sharing your UI with Compose Multiplatform,
-  you need this entry point for your iOS app. This is also where you should add SwiftUI code for your project.
+A recipe catalog app for **Android and iOS**, built with **Kotlin Multiplatform** and **Compose Multiplatform**, backed by a **Ktor** server. The client UI, the API models and the backend are all written in Kotlin, and the models are shared between the app and the server.
 
-* [/app/shared](./app/shared/src) is for code that will be shared across your Compose Multiplatform applications.
-  It contains several subfolders:
-  - [commonMain](./app/shared/src/commonMain/kotlin) is for code that’s common for all targets.
-  - Other folders are for Kotlin code that will be compiled for only the platform indicated in the folder name.
-    For example, if you want to use Apple’s CoreCrypto for the iOS part of your Kotlin app,
-    the [iosMain](./app/shared/src/iosMain/kotlin) folder would be the right place for such calls.
-    Similarly, if you want to edit the Desktop (JVM) specific part, the [jvmMain](./app/shared/src/jvmMain/kotlin)
-    folder is the appropriate location.
+> **Status:** early development. The first milestone is an MVP that lists recipes fetched from the server.
 
-* [/core](./core/src) is for the code that will be shared between all targets in the project.
-  The most important subfolder is [commonMain](./core/src/commonMain/kotlin). If preferred, you
-  can add code to the platform-specific folders here too.
+## Tech stack
 
-* [/server](./server/src/main/kotlin) is for the Ktor server application.
+| Area | Technology |
+| --- | --- |
+| Shared UI | Compose Multiplatform, Material 3 |
+| Platforms | Android, iOS (shared UI), JVM server |
+| Backend | Ktor (Netty) |
+| Build | Gradle with Kotlin DSL and a version catalog |
+| Project tracking | Jira (Kanban), one ticket per branch and PR |
 
-### Running the apps
+## Architecture
 
-Use the run configurations provided by the run widget in your IDE's toolbar. You can also use these commands and options:
+```mermaid
+flowchart LR
+    android["app/androidApp<br/>Android entry point"] --> shared
+    ios["app/iosApp<br/>iOS entry point (Xcode)"] --> shared
+    shared["app/shared<br/>Compose UI + ViewModels"] --> core
+    server["server<br/>Ktor backend"] --> core
+    core["core<br/>Shared models"]
+    shared -. "HTTP / JSON" .-> server
+```
 
-- Android app: `./gradlew :app:androidApp:assembleDebug`
-- Server: `./gradlew :server:run`
-- iOS app: open the [/app/iosApp](./app/iosApp) directory in Xcode and run it from there.
+| Module | Purpose |
+| --- | --- |
+| [`core`](./core/src/commonMain/kotlin) | Code shared by the app and the server, such as the API models. Compiles for Android, iOS and the JVM. |
+| [`app/shared`](./app/shared/src) | The shared Compose UI and app logic for Android and iOS. Platform-specific code goes in `androidMain` and `iosMain`. |
+| [`app/androidApp`](./app/androidApp) | Android application entry point. |
+| [`app/iosApp`](./app/iosApp) | Xcode project and iOS entry point that hosts the shared UI. |
+| [`server`](./server/src/main/kotlin) | Ktor server that serves the recipe API. |
 
-### Running tests
+## Getting started
 
-Use the run button in your IDE's editor gutter, or run tests using Gradle tasks:
+**Requirements:** macOS with Xcode (for iOS), Android Studio with the Kotlin Multiplatform plugin, and JDK 17 or newer. Gradle provisions the JDK it runs on.
 
-- Android tests: `./gradlew :app:shared:testAndroidHostTest`
-- Server tests: `./gradlew :server:test`
-- iOS tests: `./gradlew :app:shared:iosSimulatorArm64Test`
+For iOS builds, make sure full Xcode is the active developer directory:
 
----
+```bash
+sudo xcode-select -s /Applications/Xcode.app/Contents/Developer
+```
 
-Learn more about [Kotlin Multiplatform](https://www.jetbrains.com/help/kotlin-multiplatform-dev/get-started.html)…
+### Run it
+
+In Android Studio, pick a configuration from the run dropdown and press ▶:
+
+- **app.androidApp:** the Android app on an emulator or device
+- **app.iosApp:** the iOS app on a simulator
+- **server:** the backend on <http://localhost:8080>
+
+Or from the command line:
+
+```bash
+./gradlew :server:run                     # start the server
+./gradlew :app:androidApp:assembleDebug   # build the Android APK
+```
+
+To run the iOS app outside Android Studio, open [`app/iosApp`](./app/iosApp) in Xcode.
+
+### Run the tests
+
+```bash
+./gradlew :server:test                         # server
+./gradlew :app:shared:testAndroidHostTest      # shared code on the JVM
+./gradlew :app:shared:iosSimulatorArm64Test    # shared code on the iOS simulator
+```
+
+## Roadmap
+
+- [ ] **MVP:** the server serves 3 recipes, and both apps list them with a detail screen
+- [ ] CI on every pull request (GitHub Actions)
+- [ ] Server packaged as a Docker image and self-hosted behind a Cloudflare Tunnel
+- [ ] Structured recipes (ingredients, steps, servings) backed by Postgres
+- [ ] Adding and editing recipes, with sign-in
+- [ ] Custom theme and dark mode
+- [ ] Localized UI, plus recipes available in multiple languages
+
+## How this project is built
+
+Work is planned as Jira tickets; each ticket gets its own branch (`RC-<n>-…`) and pull request, and commit messages start with the ticket key.
+
+This project is also practice in AI-assisted development with [Claude Code](https://www.anthropic.com/claude-code). [`CLAUDE.md`](./CLAUDE.md) gives Claude the project's build commands and conventions, and AI-assisted commits carry a `Co-Authored-By: Claude` trailer, so the history shows where AI helped.
