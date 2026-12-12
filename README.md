@@ -1,5 +1,7 @@
 # Recipe Catalog
 
+[![CI](https://github.com/RayzorDragon/recipe-catalog/actions/workflows/ci.yml/badge.svg)](https://github.com/RayzorDragon/recipe-catalog/actions/workflows/ci.yml)
+
 A recipe catalog app for **Android and iOS**, built with **Kotlin Multiplatform** and **Compose Multiplatform**, backed by a **Ktor** server. The client UI, the API models and the backend are all written in Kotlin, and the models are shared between the app and the server.
 
 > **Status:** early development. The first milestone is an MVP that lists recipes fetched from the server.
@@ -12,6 +14,7 @@ A recipe catalog app for **Android and iOS**, built with **Kotlin Multiplatform*
 | Platforms | Android, iOS (shared UI), JVM server |
 | Backend | Ktor (Netty) |
 | Build | Gradle with Kotlin DSL and a version catalog |
+| CI | GitHub Actions: tests and Android build on Linux, iOS tests on macOS |
 | Project tracking | Jira (Kanban), one ticket per branch and PR |
 
 ## Architecture
@@ -72,7 +75,7 @@ To run the iOS app outside Android Studio, open [`app/iosApp`](./app/iosApp) in 
 ## Roadmap
 
 - [ ] **MVP:** the server serves 3 recipes, and both apps list them with a detail screen
-- [ ] CI on every pull request (GitHub Actions)
+- [x] CI on every pull request (GitHub Actions)
 - [ ] Server packaged as a Docker image and self-hosted behind a Cloudflare Tunnel
 - [ ] Structured recipes (ingredients, steps, servings) backed by Postgres
 - [ ] Adding and editing recipes, with sign-in
@@ -81,6 +84,6 @@ To run the iOS app outside Android Studio, open [`app/iosApp`](./app/iosApp) in 
 
 ## How this project is built
 
-Work is planned as Jira tickets; each ticket gets its own branch (`RC-<n>-…`) and pull request, and commit messages start with the ticket key.
+Work is planned as Jira tickets; each ticket gets its own branch (`RC-<n>-…`) and pull request, and commit messages start with the ticket key. [GitHub Actions](./.github/workflows/ci.yml) runs the tests and builds on every pull request and on `main`: the server, shared and Android checks on Linux, and the iOS tests and framework link on macOS.
 
 This project is also practice in AI-assisted development with [Claude Code](https://www.anthropic.com/claude-code). [`CLAUDE.md`](./CLAUDE.md) gives Claude the project's build commands and conventions, and AI-assisted commits carry a `Co-Authored-By: Claude` trailer, so the history shows where AI helped.

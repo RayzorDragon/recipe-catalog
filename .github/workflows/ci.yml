@@ -1,0 +1,89 @@
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+# A newer push to the same branch or PR cancels the run still in progress.
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  linux:
+    name: Server, shared tests and Android build
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+
+      # Matches gradle/gradle-daemon-jvm.properties (Azul 21), so Gradle
+      # doesn't download its own JDK.
+      - uses: actions/setup-java@v6
+        with:
+          distribution: zulu
+          java-version: 21
+
+      # Caches Gradle downloads and build outputs, and checks that the
+      # Gradle wrapper jar is genuine. Only main writes to the cache.
+      - uses: gradle/actions/setup-gradle@v6
+
+      - name: Test and build
+        run: >-
+          ./gradlew
+          :server:test
+          :core:jvmTest
+          :core:testAndroidHostTest
+          :app:shared:testAndroidHostTest
+          :app:androidApp:assembleDebug
+
+      - name: Upload test reports
+        if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: linux-test-reports
+          path: '**/build/reports/tests/'
+          retention-days: 7
+
+  ios:
+    name: iOS tests and framework
+    runs-on: macos-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-java@v6
+        with:
+          distribution: zulu
+          java-version: 21
+
+      - uses: gradle/actions/setup-gradle@v6
+
+      # Kotlin/Native keeps its compiler and platform libraries in ~/.konan,
+      # outside Gradle's cache. It's large, so only cache it per Kotlin version.
+      - name: Cache Kotlin/Native
+        uses: actions/cache@v6
+        with:
+          path: ~/.konan
+          key: konan-${{ runner.os }}-${{ hashFiles('gradle/libs.versions.toml') }}
+          restore-keys: konan-${{ runner.os }}-
+
+      - name: Test and link
+        run: >-
+          ./gradlew
+          :core:iosSimulatorArm64Test
+          :app:shared:iosSimulatorArm64Test
+          :app:shared:linkDebugFrameworkIosSimulatorArm64
+
+      - name: Upload test reports
+        if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: ios-test-reports
+          path: '**/build/reports/tests/'
+          retention-days: 7
