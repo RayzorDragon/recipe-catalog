@@ -64,6 +64,21 @@ Or from the command line:
 
 To run the iOS app outside Android Studio, open [`app/iosApp`](./app/iosApp) in Xcode.
 
+### Run the server in Docker
+
+The server ships as a Docker image for amd64 and arm64, published to [GitHub Container Registry](https://github.com/RayzorDragon/recipe-catalog/pkgs/container/recipe-catalog-server) on every merge to `main`.
+
+```bash
+docker run --rm -p 8080:8080 ghcr.io/rayzordragon/recipe-catalog-server:latest
+```
+
+It reads `PORT` (default 8080) and `LOG_LEVEL` (default `INFO`) from the environment and keeps no state. To build it locally:
+
+```bash
+./gradlew :server:buildFatJar
+docker build -t recipe-catalog-server server
+```
+
 ### Run the tests
 
 ```bash
