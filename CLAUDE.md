@@ -12,7 +12,7 @@ Current milestone is the MVP (Jira epic RC-1): the server returns 3 recipes, eac
 | `:app:shared` | KMP library with the shared Compose UI, ViewModels and app logic. Depends on `:core`. Builds the `Shared` iOS framework. |
 | `:app:androidApp` | Android application entry point (`MainActivity`). Depends on `:app:shared`. |
 | `app/iosApp` | Xcode project, iOS entry point (not a Gradle module). Embeds the `Shared` framework. |
-| `:server` | Ktor server on Netty (JVM). Depends on `:core`. Entry point `ApplicationKt.main`, port 8080. |
+| `:server` | Ktor server on Netty (JVM). Depends on `:core`. Entry point `ApplicationKt.main`, port 8080. Packaged by `server/Dockerfile`; `.github/workflows/server-image.yml` publishes `ghcr.io/rayzordragon/recipe-catalog-server` from `main`. |
 
 Package root for all modules: `io.github.rayzordragon.recipecatalog`.
 
@@ -21,6 +21,7 @@ Package root for all modules: `io.github.rayzordragon.recipecatalog`.
 ```bash
 ./gradlew :server:run                          # start the server on http://localhost:8080
 ./gradlew :server:test                         # server tests
+./gradlew :server:buildFatJar && docker build -t recipe-catalog-server server   # server Docker image
 ./gradlew :app:androidApp:assembleDebug        # build the Android debug APK
 ./gradlew :app:shared:testAndroidHostTest      # shared tests on the JVM (Android host)
 ./gradlew :app:shared:iosSimulatorArm64Test    # shared tests on the iOS simulator
@@ -43,6 +44,6 @@ In Android Studio, the run dropdown has `app.androidApp`, `app.iosApp` and `serv
 - Dependabot opens weekly update PRs (`deps: …`) for Gradle and GitHub Actions. They're the one exception to the `RC-<n>` naming; review them like any other PR once CI passes.
 - All user-facing strings go in Compose resources (`app/shared/src/commonMain/composeResources/values/strings.xml`) and are read with `stringResource(Res.string.…)`. No hard-coded UI text; localization is planned.
 - Use `MaterialTheme` colors and typography, not hard-coded values; theming is planned.
-- Server config comes from environment variables (e.g. `PORT`), never NAS- or host-specific values in code. The server must stay stateless so the same Docker image runs on the Synology NAS (MVP) and Google Cloud Run (later).
+- Server config comes from environment variables (e.g. `PORT`, `LOG_LEVEL`), never NAS- or host-specific values in code. The server must stay stateless so the same Docker image runs on the Synology NAS (MVP) and Google Cloud Run (later).
 - The Android emulator reaches the host machine at `10.0.2.2`; the iOS simulator uses `localhost`. On Android 17+ that address needs the `ACCESS_LOCAL_NETWORK` runtime permission: debug builds declare it and `MainActivity` asks for it on first launch, so tap Allow. Release builds don't declare it.
 - Never commit secrets, keystores or `local.properties`.

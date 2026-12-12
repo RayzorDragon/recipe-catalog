@@ -1,0 +1,3 @@
+# The build context is server/. Only the fat JAR is needed.
+*
+!build/libs/server-all.jar
