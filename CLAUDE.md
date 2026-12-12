@@ -39,6 +39,8 @@ In Android Studio, the run dropdown has `app.androidApp`, `app.iosApp` and `serv
 
 - **Jira project RC.** Every change belongs to a ticket. Branch names: `RC-<n>-short-description`. Commit subjects start with the key: `RC-<n> Add …`.
 - **Never commit to `main` directly.** Work on a branch, push, open a PR, and let the user review and merge.
+- `.claude/settings.json` makes Claude Code ask before every `git push` and blocks force pushes, `git reset --hard` and `gh pr merge`. Merging is always the user's call.
+- Dependabot opens weekly update PRs (`deps: …`) for Gradle and GitHub Actions. They're the one exception to the `RC-<n>` naming; review them like any other PR once CI passes.
 - All user-facing strings go in Compose resources (`app/shared/src/commonMain/composeResources/values/strings.xml`) and are read with `stringResource(Res.string.…)`. No hard-coded UI text; localization is planned.
 - Use `MaterialTheme` colors and typography, not hard-coded values; theming is planned.
 - Server config comes from environment variables (e.g. `PORT`), never NAS- or host-specific values in code. The server must stay stateless so the same Docker image runs on the Synology NAS (MVP) and Google Cloud Run (later).
