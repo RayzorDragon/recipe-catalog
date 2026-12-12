@@ -1,0 +1,7 @@
+<resources>
+    <string name="recipe_list_title">Recipes</string>
+    <string name="recipe_list_empty">No recipes yet.</string>
+    <string name="recipe_list_error">Couldn\'t load recipes. Check your connection and try again.</string>
+    <string name="retry">Retry</string>
+    <string name="navigate_back">Back</string>
+</resources>
