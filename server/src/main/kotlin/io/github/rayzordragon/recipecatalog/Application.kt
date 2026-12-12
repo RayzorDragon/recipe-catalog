@@ -1,20 +1,44 @@
 package io.github.rayzordragon.recipecatalog
 
+import io.ktor.serialization.kotlinx.json.*
 import io.ktor.server.application.*
 import io.ktor.server.engine.*
 import io.ktor.server.netty.*
+import io.ktor.server.plugins.contentnegotiation.*
 import io.ktor.server.response.*
 import io.ktor.server.routing.*
 
+const val DEFAULT_PORT = 8080
+
 fun main() {
-    embeddedServer(Netty, port = 8080, host = "0.0.0.0", module = Application::module)
+    embeddedServer(Netty, port = portFrom(System.getenv("PORT")), host = "0.0.0.0", module = Application::module)
         .start(wait = true)
 }
 
+/**
+ * The port to listen on: the `PORT` environment variable if set (the NAS and
+ * Cloud Run both set it this way), otherwise [DEFAULT_PORT].
+ */
+fun portFrom(value: String?): Int {
+    if (value.isNullOrBlank()) return DEFAULT_PORT
+    val port = value.trim().toIntOrNull()
+    require(port != null && port in 1..65535) { "PORT must be a number from 1 to 65535, but was \"$value\"" }
+    return port
+}
+
 fun Application.module() {
+    install(ContentNegotiation) {
+        json()
+    }
     routing {
         get("/") {
             call.respondText(sayHello("Ktor"))
+        }
+        get("/health") {
+            call.respondText("OK")
+        }
+        get("/recipes") {
+            call.respond(sampleRecipes)
         }
     }
 }
