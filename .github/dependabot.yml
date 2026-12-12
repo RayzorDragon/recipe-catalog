@@ -1,0 +1,38 @@
+# Weekly version-update PRs. Each PR runs CI, and the user reviews and merges.
+version: 2
+updates:
+  - package-ecosystem: gradle
+    directory: /
+    schedule:
+      interval: weekly
+      day: monday
+    open-pull-requests-limit: 5
+    commit-message:
+      prefix: deps
+    groups:
+      # These must move together, so one PR for the whole set.
+      kotlin-and-compose:
+        patterns:
+          - "org.jetbrains.kotlin*"
+          - "org.jetbrains.compose*"
+          - "org.jetbrains.androidx*"
+          - "com.google.devtools.ksp*"
+      ktor:
+        patterns:
+          - "io.ktor*"
+      androidx:
+        patterns:
+          - "androidx.*"
+          - "com.android.*"
+
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+      day: monday
+    commit-message:
+      prefix: deps
+    groups:
+      actions:
+        patterns:
+          - "*"
