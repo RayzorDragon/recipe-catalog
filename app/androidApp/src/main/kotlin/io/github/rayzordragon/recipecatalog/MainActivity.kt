@@ -1,25 +1,54 @@
 package io.github.rayzordragon.recipecatalog
 
+import android.content.pm.PackageManager
+import android.os.Build
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
-import androidx.compose.runtime.Composable
-import androidx.compose.ui.tooling.preview.Preview
+import androidx.activity.result.contract.ActivityResultContracts
 
 class MainActivity : ComponentActivity() {
+
+    private val requestLocalNetwork =
+        registerForActivityResult(ActivityResultContracts.RequestPermission()) { showApp() }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         enableEdgeToEdge()
         super.onCreate(savedInstanceState)
 
-        setContent {
-            App()
+        // Ask once, before the first request goes out. On recreation (rotation
+        // while the dialog is open) the pending result still calls showApp().
+        if (savedInstanceState == null && needsLocalNetworkPermission()) {
+            requestLocalNetwork.launch(LOCAL_NETWORK_PERMISSION)
+        } else {
+            showApp()
         }
     }
-}
 
-@Preview
-@Composable
-fun AppAndroidPreview() {
-    App()
+    private fun showApp() {
+        setContent { App() }
+    }
+
+    /**
+     * True when this build declares the local network permission (debug builds
+     * do, to reach the dev server) and it hasn't been granted yet.
+     */
+    private fun needsLocalNetworkPermission(): Boolean {
+        if (Build.VERSION.SDK_INT < API_LEVEL_LOCAL_NETWORK_PERMISSION) return false
+        @Suppress("DEPRECATION") // The flags overload needs API 33; minSdk is 24.
+        val requested = packageManager
+            .getPackageInfo(packageName, PackageManager.GET_PERMISSIONS)
+            .requestedPermissions
+            .orEmpty()
+        return LOCAL_NETWORK_PERMISSION in requested &&
+            checkSelfPermission(LOCAL_NETWORK_PERMISSION) != PackageManager.PERMISSION_GRANTED
+    }
+
+    private companion object {
+        const val LOCAL_NETWORK_PERMISSION = "android.permission.ACCESS_LOCAL_NETWORK"
+
+        /** Android 17, where access to private network addresses became a runtime permission. */
+        const val API_LEVEL_LOCAL_NETWORK_PERMISSION = 37
+    }
 }

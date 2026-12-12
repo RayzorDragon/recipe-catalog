@@ -1,6 +1,14 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Debug builds only: lets the app reach the local dev server over plain HTTP. -->
+<!-- Debug builds only: lets the app reach the local dev server. -->
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
+
+    <!--
+        Android 17 (API 37) blocks private addresses such as the emulator's
+        10.0.2.2 unless the app holds this runtime permission. MainActivity
+        requests it at startup. Release builds talk to a public HTTPS host
+        and don't declare it.
+    -->
+    <uses-permission android:name="android.permission.ACCESS_LOCAL_NETWORK" />
 
     <application android:networkSecurityConfig="@xml/network_security_config" />
 

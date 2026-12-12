@@ -1,49 +1,50 @@
 package io.github.rayzordragon.recipecatalog
 
-import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.foundation.Image
-import androidx.compose.foundation.background
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.safeContentPadding
-import androidx.compose.material3.Button
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Text
-import androidx.compose.runtime.*
-import androidx.compose.ui.Alignment
-import androidx.compose.ui.Modifier
-import androidx.compose.ui.tooling.preview.Preview
-import org.jetbrains.compose.resources.painterResource
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.viewmodel.compose.viewModel
+import androidx.navigationevent.NavigationEventInfo
+import androidx.navigationevent.compose.NavigationBackHandler
+import androidx.navigationevent.compose.rememberNavigationEventState
+import io.github.rayzordragon.recipecatalog.data.KtorRecipeRepository
+import io.github.rayzordragon.recipecatalog.data.createHttpClient
+import io.github.rayzordragon.recipecatalog.recipes.RecipeDetailScreen
+import io.github.rayzordragon.recipecatalog.recipes.RecipeListScreen
+import io.github.rayzordragon.recipecatalog.recipes.RecipeListUiState
+import io.github.rayzordragon.recipecatalog.recipes.RecipeListViewModel
 
-import recipecatalog.app.shared.generated.resources.Res
-import recipecatalog.app.shared.generated.resources.compose_multiplatform
-
+/** Root of the shared UI, used by both the Android and iOS apps. */
 @Composable
-@Preview
 fun App() {
     MaterialTheme {
-        var showContent by remember { mutableStateOf(false) }
-        Column(
-            modifier = Modifier
-                .background(MaterialTheme.colorScheme.primaryContainer)
-                .safeContentPadding()
-                .fillMaxSize(),
-            horizontalAlignment = Alignment.CenterHorizontally,
-        ) {
-            Button(onClick = { showContent = !showContent }) {
-                Text("Click me!")
-            }
-            AnimatedVisibility(showContent) {
-                val greeting = remember { Greeting().greet() }
-                Column(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                ) {
-                    Image(painterResource(Res.drawable.compose_multiplatform), null)
-                    Text("Compose: $greeting")
-                }
-            }
+        val viewModel = viewModel {
+            val client = createHttpClient()
+            RecipeListViewModel(KtorRecipeRepository(client)).also { it.addCloseable(client) }
+        }
+        val uiState by viewModel.uiState.collectAsStateWithLifecycle()
+
+        // The open recipe's id; saved so it survives rotation and process death.
+        var selectedId by rememberSaveable { mutableStateOf<String?>(null) }
+        val selected = (uiState as? RecipeListUiState.Success)?.recipes?.find { it.id == selectedId }
+
+        if (selected != null) {
+            // System back (Android button or gesture, iOS edge swipe) returns to the list.
+            NavigationBackHandler(
+                state = rememberNavigationEventState(NavigationEventInfo.None),
+                onBackCompleted = { selectedId = null },
+            )
+            RecipeDetailScreen(recipe = selected, onBack = { selectedId = null })
+        } else {
+            RecipeListScreen(
+                uiState = uiState,
+                onRetry = viewModel::load,
+                onRecipeClick = { selectedId = it.id },
+            )
         }
     }
 }
