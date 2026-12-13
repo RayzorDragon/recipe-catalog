@@ -95,9 +95,9 @@ Debug builds of the apps talk to the local dev server. Release builds use the pu
 
 ## Roadmap
 
-- [ ] **MVP:** the server serves 3 recipes, and both apps list them with a detail screen
+- [x] **MVP:** the server serves 3 recipes, and both apps list them with a detail screen
 - [x] CI on every pull request (GitHub Actions)
-- [ ] Server packaged as a Docker image and self-hosted behind a Cloudflare Tunnel
+- [x] Server packaged as a Docker image and self-hosted behind a Cloudflare Tunnel
 - [ ] Structured recipes (ingredients, steps, servings) backed by Postgres
 - [ ] Adding and editing recipes, with sign-in
 - [ ] Custom theme and dark mode
