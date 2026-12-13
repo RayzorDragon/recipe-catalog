@@ -5,3 +5,10 @@ PRODUCT_BUNDLE_IDENTIFIER=io.github.rayzordragon.recipecatalog.RecipeCatalog$(TE
 
 CURRENT_PROJECT_VERSION=1
 MARKETING_VERSION=1.0
+
+// Recipe server address, read at runtime from Info.plist (ApiBaseUrl).
+// "//" starts a comment in xcconfig files, so the URLs split it with $().
+// Debug: the simulator shares the Mac's network, so localhost is the dev server.
+// Release: keep in step with recipeCatalog.releaseApiBaseUrl in gradle.properties.
+API_BASE_URL = https:/$()/api.rayzordragon.com
+API_BASE_URL[config=Debug] = http:/$()/localhost:8080

@@ -19,6 +19,9 @@ dependencies {
     debugImplementation(libs.compose.uiTooling)
 }
 
+// Public HTTPS address of the deployed server (gradle.properties).
+val releaseApiBaseUrl = providers.gradleProperty("recipeCatalog.releaseApiBaseUrl").get()
+
 android {
     namespace = "io.github.rayzordragon.recipecatalog"
     compileSdk {
@@ -40,7 +43,12 @@ android {
         }
     }
     buildTypes {
+        debug {
+            // The emulator reaches the host machine's dev server at 10.0.2.2.
+            buildConfigField("String", "API_BASE_URL", "\"http://10.0.2.2:8080\"")
+        }
         release {
+            buildConfigField("String", "API_BASE_URL", "\"$releaseApiBaseUrl\"")
             isMinifyEnabled = false
             proguardFiles(
                 getDefaultProguardFile("proguard-android-optimize.txt"),
@@ -54,5 +62,6 @@ android {
     }
     buildFeatures {
         compose = true
+        buildConfig = true
     }
 }

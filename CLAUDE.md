@@ -45,5 +45,7 @@ In Android Studio, the run dropdown has `app.androidApp`, `app.iosApp` and `serv
 - All user-facing strings go in Compose resources (`app/shared/src/commonMain/composeResources/values/strings.xml`) and are read with `stringResource(Res.string.…)`. No hard-coded UI text; localization is planned.
 - Use `MaterialTheme` colors and typography, not hard-coded values; theming is planned.
 - Server config comes from environment variables (e.g. `PORT`, `LOG_LEVEL`), never NAS- or host-specific values in code. The server must stay stateless so the same Docker image runs on the Synology NAS (MVP) and Google Cloud Run (later).
+- The server address is passed to `App(apiBaseUrl)` by each platform per build type: Android via `BuildConfig.API_BASE_URL` (release value from `recipeCatalog.releaseApiBaseUrl` in `gradle.properties`), iOS via the `ApiBaseUrl` Info.plist key set from `API_BASE_URL` in `Config.xcconfig`. Keep the two release values in step.
+- The NAS deployment (Container Manager project, Cloudflare Tunnel, update task) lives in `deploy/nas/`. Its `.env` holds the tunnel token and is git-ignored.
 - The Android emulator reaches the host machine at `10.0.2.2`; the iOS simulator uses `localhost`. On Android 17+ that address needs the `ACCESS_LOCAL_NETWORK` runtime permission: debug builds declare it and `MainActivity` asks for it on first launch, so tap Allow. Release builds don't declare it.
 - Never commit secrets, keystores or `local.properties`.
