@@ -16,11 +16,11 @@ services:
     tmpfs: [/tmp]
     cap_drop: [ALL]
     security_opt: [no-new-privileges:true]
-    # Synology kernels don't support hard CPU caps (`cpus`), so these set a
-    # lower CPU priority instead: under load, DSM's own services (weight 1024) win.
+    # Synology kernels support neither hard CPU caps (`cpus`) nor PID limits
+    # (`pids_limit`). cpu_shares sets a lower CPU priority instead: under load,
+    # DSM's own services (weight 1024) win.
     cpu_shares: 512
     mem_limit: 512m
-    pids_limit: 200
 
   cloudflared:
     image: cloudflare/cloudflared:latest
@@ -39,7 +39,6 @@ services:
     security_opt: [no-new-privileges:true]
     cpu_shares: 256
     mem_limit: 128m
-    pids_limit: 100
 
 networks:
   # No route out: the server can't open connections to the LAN or the internet.
