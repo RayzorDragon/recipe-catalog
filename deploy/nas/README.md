@@ -84,8 +84,10 @@ script**:
 - **Task Settings → Run command:**
 
   ```bash
-  /volume1/docker/recipe-catalog/update.sh
+  sh /volume1/docker/recipe-catalog/update.sh
   ```
+
+  `sh` runs the script even if the upload dropped its execute permission.
 
   Adjust the volume and path to where you created the folder.
 
