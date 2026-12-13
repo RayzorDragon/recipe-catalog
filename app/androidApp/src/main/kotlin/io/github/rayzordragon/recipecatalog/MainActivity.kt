@@ -27,7 +27,7 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun showApp() {
-        setContent { App() }
+        setContent { App(apiBaseUrl = BuildConfig.API_BASE_URL) }
     }
 
     /**

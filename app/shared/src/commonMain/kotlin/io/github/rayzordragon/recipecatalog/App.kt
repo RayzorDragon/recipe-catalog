@@ -18,13 +18,17 @@ import io.github.rayzordragon.recipecatalog.recipes.RecipeListScreen
 import io.github.rayzordragon.recipecatalog.recipes.RecipeListUiState
 import io.github.rayzordragon.recipecatalog.recipes.RecipeListViewModel
 
-/** Root of the shared UI, used by both the Android and iOS apps. */
+/**
+ * Root of the shared UI, used by both the Android and iOS apps.
+ *
+ * @param apiBaseUrl address of the recipe server, chosen by each app per build type.
+ */
 @Composable
-fun App() {
+fun App(apiBaseUrl: String) {
     MaterialTheme {
         val viewModel = viewModel {
             val client = createHttpClient()
-            RecipeListViewModel(KtorRecipeRepository(client)).also { it.addCloseable(client) }
+            RecipeListViewModel(KtorRecipeRepository(client, apiBaseUrl)).also { it.addCloseable(client) }
         }
         val uiState by viewModel.uiState.collectAsStateWithLifecycle()
 

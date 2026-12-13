@@ -79,6 +79,12 @@ It reads `PORT` (default 8080) and `LOG_LEVEL` (default `INFO`) from the environ
 docker build -t recipe-catalog-server server
 ```
 
+### Deployment
+
+For the MVP the server runs on a Synology NAS, reachable only through a Cloudflare Tunnel: no open ports, no mounted folders, and a Docker network with no route out. The NAS pulls new images from GHCR on a schedule. Setup steps are in [`deploy/nas/README.md`](./deploy/nas/README.md). Because the server is stateless and configured by environment variables, the same image can move to Google Cloud Run later.
+
+Debug builds of the apps talk to the local dev server. Release builds use the public address set in `gradle.properties` (Android) and `app/iosApp/Configuration/Config.xcconfig` (iOS).
+
 ### Run the tests
 
 ```bash

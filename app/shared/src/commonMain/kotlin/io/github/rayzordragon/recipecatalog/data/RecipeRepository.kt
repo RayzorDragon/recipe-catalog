@@ -11,10 +11,15 @@ interface RecipeRepository {
     suspend fun getRecipes(): List<Recipe>
 }
 
-/** [RecipeRepository] backed by the recipe server's HTTP API. */
+/**
+ * [RecipeRepository] backed by the recipe server's HTTP API.
+ *
+ * @param baseUrl the server's address, e.g. `https://api.example.com`. Each app
+ *   picks it per build type: the local dev server in debug, the public host in release.
+ */
 class KtorRecipeRepository(
     private val client: HttpClient,
-    baseUrl: String = defaultApiBaseUrl,
+    baseUrl: String,
 ) : RecipeRepository {
 
     private val baseUrl = baseUrl.trimEnd('/')

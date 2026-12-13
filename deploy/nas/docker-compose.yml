@@ -1,0 +1,46 @@
+# Recipe Catalog server on the Synology NAS, reachable only through a
+# Cloudflare Tunnel. Setup steps: deploy/nas/README.md.
+name: recipe-catalog
+
+services:
+  server:
+    image: ghcr.io/rayzordragon/recipe-catalog-server:latest
+    restart: unless-stopped
+    environment:
+      PORT: "8080"
+      LOG_LEVEL: ${LOG_LEVEL:-INFO}
+    # No published ports and no volumes: only cloudflared can reach it, and it
+    # sees nothing on the NAS. The image's HEALTHCHECK reports its state.
+    networks: [internal]
+    read_only: true
+    tmpfs: [/tmp]
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    cpus: 1.0
+    mem_limit: 512m
+    pids_limit: 200
+
+  cloudflared:
+    image: cloudflare/cloudflared:latest
+    restart: unless-stopped
+    command: tunnel --no-autoupdate run
+    environment:
+      # From the Cloudflare dashboard; kept in .env next to this file, never committed.
+      TUNNEL_TOKEN: ${TUNNEL_TOKEN:?Set TUNNEL_TOKEN in .env (see README.md)}
+    depends_on:
+      server:
+        condition: service_healthy
+    # internal: to reach the server. egress: outbound connection to Cloudflare.
+    networks: [internal, egress]
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    cpus: 0.5
+    mem_limit: 128m
+    pids_limit: 100
+
+networks:
+  # No route out: the server can't open connections to the LAN or the internet.
+  internal:
+    internal: true
+  egress: {}
