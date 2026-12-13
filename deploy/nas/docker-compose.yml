@@ -16,7 +16,9 @@ services:
     tmpfs: [/tmp]
     cap_drop: [ALL]
     security_opt: [no-new-privileges:true]
-    cpus: 1.0
+    # Synology kernels don't support hard CPU caps (`cpus`), so these set a
+    # lower CPU priority instead: under load, DSM's own services (weight 1024) win.
+    cpu_shares: 512
     mem_limit: 512m
     pids_limit: 200
 
@@ -35,7 +37,7 @@ services:
     read_only: true
     cap_drop: [ALL]
     security_opt: [no-new-privileges:true]
-    cpus: 0.5
+    cpu_shares: 256
     mem_limit: 128m
     pids_limit: 100
 

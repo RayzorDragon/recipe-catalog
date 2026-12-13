@@ -24,8 +24,9 @@ Files in this folder:
 - **Network.** The server is only on `internal`, a Docker network with no route
   out. `cloudflared` is on `internal` and `egress`, so it alone can reach Cloudflare.
 - **Hardening.** Read-only root filesystems, all Linux capabilities dropped,
-  `no-new-privileges`, and CPU, memory and process limits. The server image runs as
-  an unprivileged user (uid 10001).
+  `no-new-privileges`, memory and process limits, and a lower CPU priority
+  than DSM's own services (Synology's kernel has no hard CPU caps). The server
+  image runs as an unprivileged user (uid 10001).
 - **No CI on the NAS.** GitHub Actions publishes the image to GHCR; the NAS only
   pulls it. There's no self-hosted runner and no inbound deploy hook.
 
