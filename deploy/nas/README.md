@@ -36,14 +36,23 @@ the same image can move to Google Cloud Run later without changes.
 
 Needs a domain whose DNS is on Cloudflare.
 
-1. In **Zero Trust → Networks → Tunnels**, create a tunnel of type
-   **Cloudflared** and name it, e.g. `recipe-catalog-nas`.
-2. On the connector step choose **Docker** and copy the token: the long value
-   after `--token` in the command shown. You don't run that command.
-3. Add a **public hostname**:
+Cloudflare moves these menus now and then. If a name below doesn't match, its
+guide [Create a tunnel (dashboard)](https://developers.cloudflare.com/cloudflare-one/networks/connectors/cloudflare-tunnel/get-started/create-remote-tunnel/)
+has the current path.
+
+1. In the main Cloudflare dashboard (not Zero Trust), open **Networking →
+   Tunnels** and select **Create a tunnel**. Name it, e.g.
+   `recipe-catalog-nas`, and select **Create Tunnel**.
+2. When asked for the environment, choose **Docker** and copy the token: the
+   long value after `--token` in the command shown. Don't run that command;
+   the token goes in `.env` in step 2. Continue past the "waiting for
+   connection" screen; the connector shows up once the NAS project runs.
+3. Open the tunnel's **Routes** tab and select **Add route → Published
+   application**:
    - Subdomain `api`, domain `rayzordragon.com`.
-   - Service type **HTTP**, URL `server:8080` (the compose service name).
-4. Save. Cloudflare creates the DNS record and serves HTTPS on that hostname.
+   - Service URL `http://server:8080` (`server` is the compose service name).
+4. Select **Add route**. Cloudflare creates the DNS record and serves HTTPS on
+   `api.rayzordragon.com`.
 
 ## 2. Create the project (Synology DSM)
 
@@ -100,7 +109,7 @@ emulator, `localhost:8080` on the iOS simulator).
 
 - **`cloudflared` exits right away:** the token in `.env` is missing or wrong.
   The project won't start at all without `TUNNEL_TOKEN`.
-- **Tunnel healthy but the hostname returns 502:** the public hostname's
+- **Tunnel healthy but the hostname returns 502:** the published application's
   service must be `http://server:8080`, not `localhost`.
 - **Logs:** Container Manager → Container → select one → **Log**. Set
   `LOG_LEVEL=DEBUG` in `.env` and rebuild the project for more detail.
