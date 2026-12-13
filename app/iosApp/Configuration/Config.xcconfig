@@ -10,5 +10,5 @@ MARKETING_VERSION=1.0
 // "//" starts a comment in xcconfig files, so the URLs split it with $().
 // Debug: the simulator shares the Mac's network, so localhost is the dev server.
 // Release: keep in step with recipeCatalog.releaseApiBaseUrl in gradle.properties.
-API_BASE_URL = https:/$()/api.example.com
+API_BASE_URL = https:/$()/api.rayzordragon.com
 API_BASE_URL[config=Debug] = http:/$()/localhost:8080

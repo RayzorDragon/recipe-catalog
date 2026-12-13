@@ -1,7 +1,7 @@
 # Deploy the server to a Synology NAS
 
 The MVP server runs on a Synology NAS as a Container Manager project. A
-Cloudflare Tunnel makes it reachable at `https://api.<your-domain>`, so the
+Cloudflare Tunnel makes it reachable at `https://api.rayzordragon.com`, so the
 router needs no port forwarding and the NAS never accepts inbound connections.
 
 ```text
@@ -41,7 +41,7 @@ Needs a domain whose DNS is on Cloudflare.
 2. On the connector step choose **Docker** and copy the token: the long value
    after `--token` in the command shown. You don't run that command.
 3. Add a **public hostname**:
-   - Subdomain `api`, your domain.
+   - Subdomain `api`, domain `rayzordragon.com`.
    - Service type **HTTP**, URL `server:8080` (the compose service name).
 4. Save. Cloudflare creates the DNS record and serves HTTPS on that hostname.
 
@@ -62,7 +62,7 @@ Needs a domain whose DNS is on Cloudflare.
    any machine:
 
    ```bash
-   curl https://api.<your-domain>/health
+   curl https://api.rayzordragon.com/health
    ```
 
 ## 3. Keep it updated (DSM Task Scheduler)
@@ -84,10 +84,10 @@ Run it once with **Run** to check it, then look at the task's result. A new
 image on `main` reaches the NAS at the next run; to deploy sooner, run the task
 by hand.
 
-## 4. Point the apps at the tunnel
+## 4. The apps' server address
 
-Release builds read the server address from two places; set both to
-`https://api.<your-domain>`:
+Release builds read the server address from two places, both set to
+`https://api.rayzordragon.com`:
 
 - Android: `recipeCatalog.releaseApiBaseUrl` in the root `gradle.properties`.
 - iOS: `API_BASE_URL` in `app/iosApp/Configuration/Config.xcconfig` (write
