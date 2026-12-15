@@ -109,6 +109,23 @@ Debug builds of the apps talk to the local dev server. Release builds use the pu
 ./gradlew :app:shared:iosSimulatorArm64Test    # shared code on the iOS simulator
 ```
 
+The shared tests include Compose UI tests of every screen ([ADR 7](docs/architecture.md#adr-7-ui-testing)).
+
+### End-to-end tests
+
+[Maestro](https://maestro.mobile.dev) flows in `app/maestro/` drive the installed debug apps against the local server. GitHub Actions runs them nightly on an Android emulator and an iOS simulator (`.github/workflows/e2e.yml`). To run them locally, install the [Maestro CLI](https://github.com/mobile-dev-inc/maestro#installing-maestro), then:
+
+1. Start Postgres and the server (see [Run it](#run-it)).
+2. Start an Android emulator or iOS simulator and install the debug app on it (run `app.androidApp` or `app.iosApp` from Android Studio).
+3. Run the flows:
+
+```bash
+maestro test app/maestro                                                              # Android
+maestro test -e APP_ID=io.github.rayzordragon.recipecatalog.RecipeCatalog app/maestro  # iOS
+```
+
+With both an emulator and a simulator running, pick one with `maestro --device <id> test …`.
+
 ## Roadmap
 
 - [x] **MVP:** the server serves 3 recipes, and both apps list them with a detail screen

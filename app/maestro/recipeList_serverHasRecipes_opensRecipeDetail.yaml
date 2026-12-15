@@ -1,0 +1,38 @@
+# End-to-end smoke flow (ADR 7): the installed debug app lists the recipes
+# the server seeds into Postgres, opens one and goes back.
+# Needs dev Postgres and the server running; see README "End-to-end tests".
+# The two apps have different IDs, so launchApp picks one: Android by
+# default, iOS with -e APP_ID=io.github.rayzordragon.recipecatalog.RecipeCatalog
+appId: io.github.rayzordragon.recipecatalog
+name: Recipe list - server has recipes - opens recipe detail
+---
+- launchApp:
+    appId: ${APP_ID || 'io.github.rayzordragon.recipecatalog'}
+    clearState: true
+    # Grants runtime permissions up front, including Android 17's local
+    # network access, which the debug build needs to reach 10.0.2.2.
+    permissions:
+      all: allow
+
+- extendedWaitUntil:
+    visible: "Buttermilk Pancakes"
+    timeout: 15000
+    label: "List shows the recipes from the server"
+- assertVisible: "Tomato Basil Pasta"
+- assertVisible: "Chicken Vegetable Soup"
+- takeScreenshot: recipeList
+
+- tapOn:
+    text: "Buttermilk Pancakes"
+    label: "Open Buttermilk Pancakes"
+- assertVisible:
+    text: "Serves 4.*"
+    label: "Detail shows the recipe text"
+- takeScreenshot: recipeDetail
+
+- tapOn:
+    text: "Back"
+    label: "Go back to the list"
+- assertVisible:
+    text: "Chicken Vegetable Soup"
+    label: "List is shown again"
