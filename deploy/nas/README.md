@@ -16,6 +16,8 @@ Files in this folder:
 | `docker-compose.yml` | The `db` (Postgres 18), `server` (GHCR image) and `cloudflared` containers. |
 | `.env.example` | Template for `.env`, which holds the tunnel token and the database password. `.env` is git-ignored. |
 | `update.sh` | Pulls new images and restarts changed containers. Run weekly by DSM. |
+| `backup-db.sh` | Writes a `pg_dump` of the database to `backups/db/`. Run nightly by DSM. |
+| `restore-check.sh` | Restores a dump into a throwaway Postgres and lists its recipes. For restore tests. |
 
 ## Isolation
 
@@ -67,7 +69,8 @@ has the current path.
 1. In **File Station**, create the folder `docker/recipe-catalog` (on the
    `docker` shared folder Container Manager creates, or another share that
    holds no personal files).
-2. Upload `docker-compose.yml` and `update.sh` there.
+2. Upload `docker-compose.yml`, `update.sh`, `backup-db.sh` and
+   `restore-check.sh` there.
 3. Create `.env` in the same folder from `.env.example`:
    - `TUNNEL_TOKEN`: the token from step 1.
    - `POSTGRES_PASSWORD`: a long random password, e.g. from
@@ -98,8 +101,15 @@ database):
 1. Upload the new `docker-compose.yml` over the old one.
 2. Add `POSTGRES_PASSWORD` to `.env`, as in step 3 above.
 3. In **Container Manager → Project**, select `recipe-catalog`, **Stop**, then
-   **Build**. The server seeds the three MVP recipes into the new database on
-   its first start.
+   **Build**.
+4. Run the `recipe-catalog update` task (section 3) once by hand. **Build**
+   reuses the `latest` server image already on the NAS, which may still be the
+   old one; the task pulls the new image. On its first start the new server
+   creates the tables and seeds the three MVP recipes.
+
+To check which server is running, run the database backup (section 5) by
+hand: it fails with "no recipes table data" while the old server is still in
+place.
 
 ## 3. Keep it updated (DSM Task Scheduler)
 
@@ -122,7 +132,102 @@ Run it once with **Run** to check it, then look at the task's result. A new
 image on `main` reaches the NAS at the next run; to deploy sooner, run the task
 by hand.
 
-## 4. The apps' server address
+## 4. Email alerts (DSM)
+
+Backup failures reach you by email, so DSM needs a way to send mail:
+**Control Panel → Notification → Email**, add your address, set up the sender
+(Synology's own mail service is easiest), and **Send a test email**. Under
+**Rules**, keep Hyper Backup's failure events on.
+
+## 5. Back up the database every night (DSM Task Scheduler)
+
+A second scheduled task dumps the database to `backups/db/` in the project
+folder. `pg_dump` reads one consistent snapshot while the app keeps running;
+copying Postgres's data files instead would not be safe.
+
+**Control Panel → Task Scheduler → Create → Scheduled Task → User-defined
+script**:
+
+- **General:** name `recipe-catalog database backup`, user **root**.
+- **Schedule:** daily at 02:00.
+- **Task Settings:** tick **Send run details by email**, your address, and
+  **Send run details only when the script terminates abnormally**. Run command:
+
+  ```bash
+  sh /volume1/docker/recipe-catalog/backup-db.sh
+  ```
+
+**Run** it once and check that `backups/db/` now holds a
+`recipe_catalog-<time>.dump`. The script fails, and so emails you, if the
+database is down or the dump is unreadable or has no recipes in it. It keeps
+14 days of dumps on the NAS; the long history is off site (next section).
+
+## 6. Copy the backups off site (Hyper Backup)
+
+RAID protects against a failed disk, not against a failed NAS, a fire or a
+mistake, so the dumps also go to a third-party service, encrypted on the NAS
+before upload. Install **Hyper Backup** from Package Center, then
+**Hyper Backup → + → Data backup task**:
+
+1. **Destination:** **Synology C2 Storage**, or **S3 Storage** for an
+   S3-compatible service such as Backblaze B2 (server `s3.<region>.backblazeb2.com`
+   and an application key limited to one bucket). Either is fine for a few
+   megabytes of dumps; C2 needs no extra account setup, B2 is pay-per-use.
+2. **Folders:** `docker/recipe-catalog/backups`. Leave out the rest of the
+   project folder: `.env` holds secrets, and the compose files are in git.
+   When recipe images arrive (RC-29), add their folder here too.
+3. **Backup settings:**
+   - **Enable client-side encryption** and set a password. Hyper Backup then
+     offers an encryption key file (`.pem`): save it.
+   - **Schedule:** daily at 03:00, an hour after the dump.
+   - **Enable backup integrity check**, monthly.
+   - Turn on notifications for failed backups.
+4. **Rotation:** **Enable backup rotation → Customized retention policy**: keep
+   daily versions for **30 days** and monthly versions for **12 months**.
+5. **Back up now**, and check that the task ends as **Successful**.
+
+**Keep these in your password manager, never in the repo or on the NAS alone:**
+the Hyper Backup encryption password and `.pem` key, the C2 or B2 login (and
+B2 application key), and `POSTGRES_PASSWORD`. Without the encryption password
+or key, the off-site copy can't be restored; Synology can't recover them.
+
+## 7. Restore test (every 3 months)
+
+A backup only counts once it has been restored. Every 3 months (set a calendar
+reminder), restore the latest **off-site** version, not the local dump:
+
+1. In **Hyper Backup**, select the task → **Backup Explorer**, open the newest
+   version, and copy the newest `recipe_catalog-<time>.dump` to a temporary
+   folder, e.g. `docker/restore-test` (or restore with Hyper Backup's
+   **Restore → Data** to that folder). It asks for the encryption password.
+2. Check it, as root over SSH or as a one-off Task Scheduler script:
+
+   ```bash
+   sh /volume1/docker/recipe-catalog/restore-check.sh /volume1/docker/restore-test/recipe_catalog-<time>.dump
+   ```
+
+   It restores the dump into a new Postgres container with no network, prints
+   the recipe count and titles, ends with `restore-check: OK`, and removes the
+   container. The live database isn't touched. It also runs on a Mac with
+   Docker, if you copy the dump there.
+3. Delete the temporary folder, and note the date and result in RC-102 (or
+   its follow-up ticket).
+
+### Restoring for real
+
+If the live database is lost: stop the `server` container, then restore the
+dump into a new, empty database (for example after deleting the project's
+`db-data` volume and building the project again, so Postgres starts empty):
+
+```bash
+docker compose exec -T db dropdb -U recipe_catalog --if-exists recipe_catalog
+docker compose exec -T db createdb -U recipe_catalog recipe_catalog
+docker compose exec -T db pg_restore -U recipe_catalog -d recipe_catalog --no-owner --exit-on-error < /path/to/recipe_catalog-<time>.dump
+```
+
+Run these from `docker/recipe-catalog` as root, then start `server` again.
+
+## 8. The apps' server address
 
 Release builds read the server address from two places, both set to
 `https://api.rayzordragon.com`:
@@ -138,12 +243,19 @@ emulator, `localhost:8080` on the iOS simulator).
 
 - **Data** lives in the `db-data` volume and survives updates, restarts and
   rebuilds. Deleting the project together with its volumes (or
-  `docker compose down -v`) deletes every recipe. Off-site backups are RC-102.
+  `docker compose down -v`) deletes every recipe; the backups in sections 5–7
+  are the way back.
 - **Postgres updates.** The weekly task pulls minor updates of `postgres:18`
   (bug and security fixes). A new major version (19, …) can't read version 18's
   files, so changing the tag needs a dump and restore; don't just edit it.
 
 ## Troubleshooting
+
+- **`backup-db.sh` fails with "no recipes table data":** the server that's
+  running is older than RC-24 and never created the tables. Run the update
+  task by hand.
+- **`backup-db.sh` fails with "service db is not running":** start the project
+  in Container Manager; the dump needs the database up.
 
 - **`server` keeps restarting with "Set the DATABASE_URL environment
   variable":** the NAS still has the old `docker-compose.yml`; see "Adding the
