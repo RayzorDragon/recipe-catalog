@@ -12,26 +12,28 @@ import kotlin.test.*
 class ApplicationTest {
 
     private fun testApp(block: suspend ApplicationTestBuilder.() -> Unit) = testApplication {
-        application { module(InMemoryRecipeRepository(sampleRecipes)) }
+        application { module(FakeRecipeRepository(sampleRecipes)) }
         block()
     }
 
     @Test
-    fun rootSaysHello() = testApp {
+    fun getRoot_anyRequest_returnsHelloKtor() = testApp {
         val response = client.get("/")
+
         assertEquals(HttpStatusCode.OK, response.status)
         assertEquals("Hello, Ktor!", response.bodyAsText())
     }
 
     @Test
-    fun healthReturnsOk() = testApp {
+    fun getHealth_serverRunning_returnsOk() = testApp {
         val response = client.get("/health")
+
         assertEquals(HttpStatusCode.OK, response.status)
         assertEquals("OK", response.bodyAsText())
     }
 
     @Test
-    fun recipesReturnsThreeRecipesAsJson() = testApp {
+    fun getRecipes_sampleRecipesStored_returnsThemAsJson() = testApp {
         val jsonClient = createClient {
             install(ContentNegotiation) { json() }
         }
@@ -46,7 +48,7 @@ class ApplicationTest {
     }
 
     @Test
-    fun sampleRecipesHaveUniqueIdsAndContent() {
+    fun sampleRecipes_allEntries_haveUniqueIdsAndContent() {
         assertEquals(sampleRecipes.size, sampleRecipes.map { it.id }.toSet().size)
         sampleRecipes.forEach {
             assertTrue(it.title.isNotBlank(), "title of ${it.id}")
@@ -55,20 +57,20 @@ class ApplicationTest {
     }
 
     @Test
-    fun portDefaultsTo8080WhenUnset() {
+    fun portFrom_valueMissingOrBlank_returns8080() {
         assertEquals(8080, portFrom(null))
         assertEquals(8080, portFrom(""))
         assertEquals(8080, portFrom("  "))
     }
 
     @Test
-    fun portIsReadFromTheEnvironmentValue() {
+    fun portFrom_validNumber_returnsItTrimmed() {
         assertEquals(9000, portFrom("9000"))
         assertEquals(9000, portFrom(" 9000 "))
     }
 
     @Test
-    fun invalidPortFailsWithAClearMessage() {
+    fun portFrom_invalidValue_throwsMessageNamingPort() {
         listOf("abc", "0", "70000", "-1").forEach { value ->
             val error = assertFailsWith<IllegalArgumentException> { portFrom(value) }
             assertTrue(error.message!!.contains("PORT"), "message for \"$value\"")

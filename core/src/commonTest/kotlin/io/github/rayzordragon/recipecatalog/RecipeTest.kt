@@ -15,21 +15,26 @@ class RecipeTest {
     )
 
     @Test
-    fun roundTripsThroughJson() {
+    fun json_encodedThenDecoded_returnsTheSameRecipe() {
         val json = Json.encodeToString(recipe)
-        assertEquals(recipe, Json.decodeFromString<Recipe>(json))
+
+        val decoded = Json.decodeFromString<Recipe>(json)
+
+        assertEquals(recipe, decoded)
     }
 
     @Test
-    fun usesTheFieldNamesTheApiExposes() {
-        val fields = Json.parseToJsonElement(Json.encodeToString(recipe)).jsonObject
+    fun encodeToString_anyRecipe_usesTheApiFieldNames() {
+        val json = Json.encodeToString(recipe)
+
+        val fields = Json.parseToJsonElement(json).jsonObject
 
         assertEquals(setOf("id", "title", "body"), fields.keys)
         assertEquals("Pancakes", fields.getValue("title").jsonPrimitive.content)
     }
 
     @Test
-    fun decodesAListOfRecipes() {
+    fun decodeFromString_jsonArrayOfRecipes_returnsThemInOrder() {
         val json = """[{"id":"a","title":"A","body":"one"},{"id":"b","title":"B","body":"two"}]"""
 
         val recipes = Json.decodeFromString<List<Recipe>>(json)

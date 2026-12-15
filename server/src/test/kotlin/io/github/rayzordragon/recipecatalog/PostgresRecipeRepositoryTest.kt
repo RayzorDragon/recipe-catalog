@@ -44,21 +44,26 @@ class PostgresRecipeRepositoryTest {
     }
 
     @Test
-    fun migrationsCreateTheSchemaAndSeedTheMvpRecipes() = withRepository { recipes ->
-        assertEquals(sampleRecipes, recipes.all())
+    fun openDatabase_emptyDatabase_migratesAndSeedsTheMvpRecipes() = withRepository { recipes ->
+        val all = recipes.all()
+
+        assertEquals(sampleRecipes, all)
     }
 
     @Test
-    fun migratingAnUpToDateDatabaseChangesNothing() {
+    fun openDatabase_alreadyMigrated_changesNothing() {
         val config = emptyDatabase()
         openDatabase(config).close()
-        openDatabase(config).use { dataSource ->
-            runBlocking { assertEquals(sampleRecipes, PostgresRecipeRepository(dataSource).all()) }
+
+        val all = openDatabase(config).use { dataSource ->
+            runBlocking { PostgresRecipeRepository(dataSource).all() }
         }
+
+        assertEquals(sampleRecipes, all)
     }
 
     @Test
-    fun savedRecipeReadsBackUnchanged() = withRepository { recipes ->
+    fun save_newRecipeWithTrickyText_readsBackUnchanged() = withRepository { recipes ->
         val recipe = Recipe(
             id = "tricky-text",
             title = "Crème brûlée – \"Grandma's\" 🍮",
@@ -82,7 +87,7 @@ class PostgresRecipeRepositoryTest {
     }
 
     @Test
-    fun savingAnExistingIdReplacesItAndKeepsItsPlace() = withRepository { recipes ->
+    fun save_existingId_replacesItInPlace() = withRepository { recipes ->
         val first = sampleRecipes.first()
         val edited = first.copy(title = "Fluffy Pancakes", body = "New body")
 
@@ -92,17 +97,22 @@ class PostgresRecipeRepositoryTest {
     }
 
     @Test
-    fun unknownIdIsNull() = withRepository { recipes ->
-        assertNull(recipes.byId("no-such-recipe"))
+    fun byId_unknownId_returnsNull() = withRepository { recipes ->
+        val recipe = recipes.byId("no-such-recipe")
+
+        assertNull(recipe)
     }
 
     @Test
-    fun recipesEndpointServesTheDatabase() {
+    fun getRecipes_postgresRepository_servesTheDatabaseRecipes() {
         openDatabase(emptyDatabase()).use { dataSource ->
             testApplication {
                 application { module(PostgresRecipeRepository(dataSource)) }
                 val client = createClient { install(ContentNegotiation) { json() } }
-                assertEquals(sampleRecipes, client.get("/recipes").body<List<Recipe>>())
+
+                val recipes = client.get("/recipes").body<List<Recipe>>()
+
+                assertEquals(sampleRecipes, recipes)
             }
         }
     }

@@ -34,6 +34,7 @@ Android (MainActivity)        iOS (iosApp, SwiftUI host)
 | [3. Modules and packages](#adr-3-modules-and-packages) | Feature packages now, feature modules from the add/edit or login epic; features never import each other |
 | [4. Dependency injection](#adr-4-dependency-injection) | Constructor injection always; Koin's runtime DSL with a `verify()` test, from the second ViewModel; manual wiring on the server |
 | [5. Navigation](#adr-5-navigation) | Navigation 3 (Navigation Compose 2.10 as fallback); typed routes that carry ids; one back stack owned by the app root |
+| [6. Testing](#adr-6-testing) | Names are `subject_situation_expectedResult`; arrange/act/assert; hand-written fakes, no mocking library; shared logic tested in `commonTest` |
 
 Each ADR is marked **Accepted** with the date it was agreed. Parts marked *(planned)* describe code that arrives with the ticket that first needs it; until then the current code is correct as it is.
 
@@ -233,3 +234,48 @@ Why Navigation 3: the back stack is plain state, which fits ADR 2 and can be tes
 - Adding navigation also adds the detail ViewModel, the Route classes (ADR 2) and Koin (ADR 4); they belong in the same ticket.
 - Route keys must be registered for serialization on iOS so the back stack survives process death.
 - Navigation 3 has no built-in deep-link handling; rule 5's parser covers it.
+
+---
+
+## ADR 6. Testing
+
+**Status:** Accepted, 2026-12-15
+
+### Context
+
+Test names were free-form sentences (`startsLoadingThenShowsTheRecipes`, `` `features do not import other features` ``). A reader had to open a test to find out what it covers, under which condition, and what it expects. Structured recipes, editing and login will add many tests, so we want names that read as a spec, one test layout, and one way to replace dependencies that works on every target.
+
+### Decision
+
+1. **Names are `subject_situation_expectedResult`:** exactly three lowerCamelCase parts joined by single underscores.
+   - **Subject:** the function, event or endpoint under test (`load`, `getRecipes`, `portFrom`, `init` for what a ViewModel does when created). The class name already says which class, so it isn't repeated.
+   - **Situation:** what is given (`noTextProvided`, `repositoryThrows`, `serverReturns500`).
+   - **Expected result:** what should happen (`returnsEmptyString`, `showsError`, `throwsServerResponseException`).
+
+   Example: `formatText_noTextProvided_returnsEmptyString`. A test report then reads `TextFormatterTest > formatText_noTextProvided_returnsEmptyString`. *Checked by `ArchitectureTest`.*
+2. **Arrange / act / assert.** A test body has three blocks separated by blank lines: setup, one action, then the checks. When the behaviour is a sequence of states (Loading, then Success), the assert block may advance the test clock between checks. A block may be empty, such as no setup beyond the class's fields. *Checked in code review: the layout can't be read reliably from imports.*
+3. **Hand-written fakes, no mocking library.** Replace a dependency with a small class that implements our own interface: `FakeRecipeRepository`, named `FakeX`. It is private to the test class until a second test class needs it, then it moves to its own file in the same test source set. Fakes of other libraries' types are fine when the library ships them for testing, such as Ktor's `MockEngine` (a fake HTTP engine, despite its name) and `testApplication`. *No MockK, Mockito, Mokkery or Mockative import: checked by `ArchitectureTest`.*
+4. **What is tested where:**
+
+   | Code | Test source set | How |
+   | --- | --- | --- |
+   | `:core` models and logic | `core/src/commonTest` | Plain tests; they run on JVM, Android and iOS. |
+   | ViewModels, use cases | `app/shared/src/commonTest` | Against fake repositories, with `StandardTestDispatcher` as `Dispatchers.Main`. |
+   | App data layer | `app/shared/src/commonTest` | The real Ktor client on a `MockEngine`. |
+   | Server routes | `server/src/test` | `testApplication` with `FakeRecipeRepository`. |
+   | Server repositories, migrations | `server/src/test` | A real Postgres 18 in Docker (Testcontainers), one empty database per test. |
+   | Architecture rules | `architecture-test` | Konsist reading the whole repo. |
+
+   Every ViewModel, repository implementation and route has tests. Shared code is tested in `commonTest`, not `androidHostTest` or `jvmTest`, so every test also runs on iOS.
+
+### Alternatives considered
+
+- **Backticked sentence names** (`` `formatText - no text provided - returns an empty string` ``). They read best, but Kotlin/Native rejects some characters in names: a comma fails to compile in `commonTest` for iOS (tested with Kotlin 2.5.0), while spaces and dashes compile. A rule that depends on avoiding the wrong punctuation is easy to break.
+- **Given/when/then wording** (`` `formatText when no text then returns empty` ``). Clear, but longer, and it has the same backtick and character limits.
+- **A mocking library.** JVM libraries (Mockito, MockK) generate classes at runtime, which Kotlin/Native can't do, so they can't be used in `commonTest` and those tests would not run on iOS. Multiplatform ones (Mokkery, Mockative) generate mocks at compile time through a compiler plugin or KSP tied to Kotlin versions: the same trade-off that ruled out SKIE (ADR 1) and Metro (ADR 4). Mocks also push tests towards checking which calls were made rather than what came out, so refactoring breaks them.
+
+### Consequences
+
+- The existing tests were renamed to this pattern and laid out as arrange/act/assert in RC-104; no test logic changed. `InMemoryRecipeRepository` became `FakeRecipeRepository`.
+- Writing a fake costs a small class per interface. Keeping interfaces small (ADR 2) keeps fakes small.
+- The name check counts the parts, not their meaning: a name like `a_b_c` passes. Code review checks that each part says something.
