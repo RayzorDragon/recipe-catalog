@@ -21,8 +21,8 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.unit.dp
 import io.github.rayzordragon.recipecatalog.Recipe
+import io.github.rayzordragon.recipecatalog.designsystem.spacing
 import org.jetbrains.compose.resources.stringResource
 import recipecatalog.app.shared.generated.resources.Res
 import recipecatalog.app.shared.generated.resources.recipe_list_empty
@@ -49,7 +49,7 @@ fun RecipeListScreen(
                     if (uiState.recipes.isEmpty()) {
                         Text(
                             stringResource(Res.string.recipe_list_empty),
-                            Modifier.align(Alignment.Center).padding(24.dp),
+                            Modifier.align(Alignment.Center).padding(MaterialTheme.spacing.large),
                             style = MaterialTheme.typography.bodyLarge,
                         )
                     } else {
@@ -75,9 +75,9 @@ private fun RecipeList(recipes: List<Recipe>, onRecipeClick: (Recipe) -> Unit) {
 @Composable
 private fun LoadError(onRetry: () -> Unit, modifier: Modifier = Modifier) {
     Column(
-        modifier.padding(24.dp),
+        modifier.padding(MaterialTheme.spacing.large),
         horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(16.dp),
+        verticalArrangement = Arrangement.spacedBy(MaterialTheme.spacing.medium),
     ) {
         Text(
             stringResource(Res.string.recipe_list_error),

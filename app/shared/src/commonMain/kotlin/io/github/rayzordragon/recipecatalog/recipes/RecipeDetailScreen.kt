@@ -26,9 +26,9 @@ import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.withLink
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.unit.dp
 import io.github.rayzordragon.recipecatalog.Recipe
 import io.github.rayzordragon.recipecatalog.RecipeSource
+import io.github.rayzordragon.recipecatalog.designsystem.spacing
 import org.jetbrains.compose.resources.painterResource
 import org.jetbrains.compose.resources.pluralStringResource
 import org.jetbrains.compose.resources.stringResource
@@ -76,7 +76,7 @@ fun RecipeDetailScreen(
                 .fillMaxSize()
                 .padding(padding)
                 .verticalScroll(rememberScrollState())
-                .padding(horizontal = 16.dp, vertical = 8.dp),
+                .padding(horizontal = MaterialTheme.spacing.medium, vertical = MaterialTheme.spacing.small),
         ) {
             val servingsLine = servingsLine(recipe.servings, recipe.yieldLabel)
             if (servingsLine != null) {
@@ -85,33 +85,33 @@ fun RecipeDetailScreen(
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
-                Spacer(Modifier.height(16.dp))
+                Spacer(Modifier.height(MaterialTheme.spacing.medium))
             }
             if (recipe.ingredients.isNotEmpty()) {
                 SectionHeading(stringResource(Res.string.recipe_ingredients_heading))
                 recipe.ingredients.forEach { ingredient ->
-                    IngredientRow(ingredient, Modifier.padding(vertical = 4.dp))
+                    IngredientRow(ingredient, Modifier.padding(vertical = MaterialTheme.spacing.extraSmall))
                 }
-                Spacer(Modifier.height(16.dp))
+                Spacer(Modifier.height(MaterialTheme.spacing.medium))
             }
             if (recipe.steps.isNotEmpty()) {
                 SectionHeading(stringResource(Res.string.recipe_steps_heading))
                 recipe.steps.forEachIndexed { index, step ->
-                    StepRow(number = index + 1, text = step, Modifier.padding(vertical = 6.dp))
+                    StepRow(number = index + 1, text = step, Modifier.padding(vertical = MaterialTheme.spacing.extraSmall))
                 }
-                Spacer(Modifier.height(16.dp))
+                Spacer(Modifier.height(MaterialTheme.spacing.medium))
             }
             Text(recipe.body, style = MaterialTheme.typography.bodyLarge)
             val notes = recipe.notes
             if (!notes.isNullOrBlank()) {
-                Spacer(Modifier.height(16.dp))
+                Spacer(Modifier.height(MaterialTheme.spacing.medium))
                 SectionHeading(stringResource(Res.string.recipe_notes_heading))
                 Text(notes, style = MaterialTheme.typography.bodyLarge)
             }
             val source = recipe.source
             val credit = source?.creditText()
             if (source != null && (credit != null || !source.url.isNullOrBlank())) {
-                Spacer(Modifier.height(16.dp))
+                Spacer(Modifier.height(MaterialTheme.spacing.medium))
                 SectionHeading(stringResource(Res.string.recipe_source_heading))
                 SourceCredit(credit, source.url)
             }
@@ -127,7 +127,7 @@ fun RecipeDetailScreen(
 private fun StepRow(number: Int, text: String, modifier: Modifier = Modifier) {
     Row(modifier.semantics(mergeDescendants = true) {}) {
         Text(stringResource(Res.string.step_number, number), style = MaterialTheme.typography.bodyLarge)
-        Spacer(Modifier.width(8.dp))
+        Spacer(Modifier.width(MaterialTheme.spacing.small))
         Text(text, modifier = Modifier.weight(1f), style = MaterialTheme.typography.bodyLarge)
     }
 }

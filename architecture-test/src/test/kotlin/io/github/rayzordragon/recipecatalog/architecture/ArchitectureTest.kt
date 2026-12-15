@@ -4,6 +4,7 @@ import com.lemonappdev.konsist.api.Konsist
 import com.lemonappdev.konsist.api.declaration.KoFileDeclaration
 import java.io.File
 import kotlin.test.Test
+import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 import kotlin.test.fail
 
@@ -140,6 +141,100 @@ class ArchitectureTest {
         )
     }
 
+    @Test
+    fun appKotlinSource_outsideDesignsystem_hardCodesNoColorsOrSizes() {
+        val appKotlinFiles = productionFiles.filter { file ->
+            file.relativePath().startsWith("app/") && file.appSubpackage() != DESIGNSYSTEM
+        }
+        requireFound(appKotlinFiles, "app Kotlin files outside the designsystem package")
+
+        val violations = appKotlinFiles.flatMap { file ->
+            hardCodedThemeValues(file.text, KOTLIN_THEME_LITERALS).map { "${file.relativePath()}:$it" }
+        }
+        assertNone(
+            rule = "Colors, spacing and shapes come from the theme (RC-56): write color values " +
+                "and dp sizes only in the designsystem package, and read them through " +
+                "MaterialTheme.colorScheme, .shapes and .spacing",
+            violations = violations,
+        )
+    }
+
+    @Test
+    fun iosAndAndroidResources_anyFile_defineNoColors() {
+        val swiftFiles = File(projectRoot, "app/iosApp").walkTopDown().filter { it.extension == "swift" }.toList()
+        val androidValues = File(projectRoot, "app/androidApp/src").walkTopDown()
+            .filter { it.extension == "xml" && it.parentFile.name.startsWith("values") }
+            .toList()
+        if (swiftFiles.isEmpty()) fail("Found no Swift files in app/iosApp; update ArchitectureTest if the code moved")
+
+        val violations = swiftFiles.flatMap { file ->
+            hardCodedThemeValues(file.readText(), SWIFT_COLORS).map { "${file.relativeTo(projectRoot).path}:$it" }
+        } + androidValues.flatMap { file ->
+            hardCodedThemeValues(file.readText(), ANDROID_COLOR_RESOURCE).map { "${file.relativeTo(projectRoot).path}:$it" }
+        }
+        assertNone(
+            rule = "Native code and Android resources define no colors (ADR 1 and RC-56): native views " +
+                "get colors from the shared theme as parameters",
+            violations = violations,
+        )
+    }
+
+    @Test
+    fun hardCodedThemeValues_colorsAndSizesInCode_findsEachLine() {
+        val source = """
+            val a = Color(0xFF336699)
+            val b = Color.Red
+            Modifier.padding(16.dp)
+            Spacer(Modifier.height(0.5.dp))
+        """.trimIndent()
+
+        val found = hardCodedThemeValues(source, KOTLIN_THEME_LITERALS)
+
+        assertEquals(listOf(1, 2, 3, 4), found.map { it.substringBefore(':').toInt() })
+    }
+
+    @Test
+    fun hardCodedThemeValues_themeTokensAndComments_findsNothing() {
+        val source = """
+            // A comment may say Color(0xFF000000) or 16.dp.
+            /** KDoc too: Color.Red */
+            val color = MaterialTheme.colorScheme.primary
+            val gap = MaterialTheme.spacing.medium
+            val none = Color.Unspecified
+            val clear = Color.Transparent
+            fun recipeColor(color: Color) = color
+        """.trimIndent()
+
+        val found = hardCodedThemeValues(source, KOTLIN_THEME_LITERALS)
+
+        assertEquals(emptyList(), found)
+    }
+
+    @Test
+    fun hardCodedThemeValues_swiftColor_findsIt() {
+        val source = """
+            Text("Hi").foregroundColor(Color(red: 0.2, green: 0.4, blue: 0.6))
+            view.backgroundColor = UIColor.systemRed
+            ComposeView().ignoresSafeArea()
+        """.trimIndent()
+
+        val found = hardCodedThemeValues(source, SWIFT_COLORS)
+
+        assertEquals(listOf(1, 2), found.map { it.substringBefore(':').toInt() })
+    }
+
+    /**
+     * Lines of [source] (1-based, with the line's text) that match one of
+     * [patterns], ignoring `//` comments and KDoc/block-comment lines.
+     */
+    private fun hardCodedThemeValues(source: String, patterns: List<Regex>): List<String> =
+        source.lines().mapIndexedNotNull { index, line ->
+            val trimmed = line.trim()
+            if (trimmed.startsWith("*") || trimmed.startsWith("/*")) return@mapIndexedNotNull null
+            val code = line.substringBefore("//")
+            if (patterns.any { it.containsMatchIn(code) }) "${index + 1}: $trimmed" else null
+        }
+
     private fun assertNoImports(rule: String, files: List<KoFileDeclaration>, forbidden: List<Regex>) {
         val violations = files.flatMap { file ->
             file.imports.map { it.name }
@@ -180,9 +275,10 @@ class ArchitectureTest {
     private companion object {
         const val ROOT_PACKAGE = "io.github.rayzordragon.recipecatalog"
         const val DATA = "data"
+        const val DESIGNSYSTEM = "designsystem"
 
         /** App packages shared by all features; every other subpackage is a feature. */
-        val NON_FEATURE_PACKAGES = setOf(DATA, "designsystem", "platform", "navigation")
+        val NON_FEATURE_PACKAGES = setOf(DATA, DESIGNSYSTEM, "platform", "navigation")
 
         val UI_IMPORTS = listOf(
             Regex("""androidx\.compose\.(ui|foundation|material|material3)\..+"""),
@@ -207,6 +303,28 @@ class ArchitectureTest {
             Regex("""dev\.mokkery\..+"""),
             Regex("""io\.mockative\..+"""),
         )
+
+        /**
+         * Theme values written in place: a Color constructor, a named Color
+         * constant (Unspecified and Transparent mean "no color" and are fine),
+         * a color scheme built outside the theme, or a dp size.
+         */
+        val KOTLIN_THEME_LITERALS = listOf(
+            Regex("""\bColor\s*\("""),
+            Regex("""\bColor\.(?!Unspecified\b|Transparent\b)[A-Z]\w*"""),
+            Regex("""\b(light|dark)ColorScheme\s*\("""),
+            Regex("""\b\d+(\.\d+)?\.dp\b"""),
+        )
+
+        /** SwiftUI and UIKit colors: initialisers and named or system colors. */
+        val SWIFT_COLORS = listOf(
+            Regex("""\bColor\s*\("""),
+            Regex("""\bColor\.[a-z]\w*"""),
+            Regex("""\bUIColor\b"""),
+        )
+
+        /** A `<color>` entry in an Android values resource. */
+        val ANDROID_COLOR_RESOURCE = listOf(Regex("""<color\b"""))
 
         val CORE_FORBIDDEN_DEPENDENCY = Regex("""^(compose|ktor|androidx)\b""")
 
