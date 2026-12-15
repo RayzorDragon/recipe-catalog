@@ -23,6 +23,13 @@ fun Recipe.validate(): List<FieldError> = buildList {
     steps.forEachIndexed { index, step ->
         if (step.isBlank()) add(FieldError("steps[$index]", "A step can't be empty."))
     }
+    when {
+        servings == null -> add(FieldError("servings", "Servings is required."))
+        servings < 1 -> add(FieldError("servings", "Servings must be a whole number of at least 1."))
+    }
+    if (yieldLabel != null && yieldLabel.isBlank()) {
+        add(FieldError("yield", "Yield can't be empty. Leave it out instead."))
+    }
     if (!LANGUAGE_TAG.matches(language)) {
         add(FieldError("language", "Language must be a code like \"en\" or \"pt-BR\"."))
     }

@@ -1,5 +1,6 @@
 package io.github.rayzordragon.recipecatalog
 
+import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 
 /**
@@ -31,6 +32,15 @@ data class Recipe(
     val language: String = DEFAULT_LANGUAGE,
     /** Where the recipe came from, for credit. Null when it's the cook's own. */
     val source: RecipeSource? = null,
+    /**
+     * How many people it serves, a whole number above 0. [validate] requires
+     * it; recipes not yet structured (RC-23) have none. Scaling (RC-26) starts
+     * from this number.
+     */
+    val servings: Int? = null,
+    /** What the recipe makes, such as "1 loaf" or "24 cookies". Sent as `yield`. */
+    @SerialName("yield")
+    val yieldLabel: String? = null,
 ) {
     companion object {
         /** The language of recipes written before [language] existed. */

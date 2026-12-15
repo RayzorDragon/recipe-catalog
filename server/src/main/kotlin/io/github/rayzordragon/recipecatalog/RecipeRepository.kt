@@ -25,7 +25,7 @@ interface RecipeRepository {
     suspend fun save(recipe: Recipe)
 }
 
-/** The `recipes` table, created by the V1 migration; V5 added notes, language and source. */
+/** The `recipes` table, created by V1; V5 added notes, language and source, V6 servings and yield. */
 private object RecipesTable : Table("recipes") {
     val id = text("id")
     val title = text("title")
@@ -35,6 +35,8 @@ private object RecipesTable : Table("recipes") {
     val sourceName = text("source_name").nullable()
     val sourceAuthor = text("source_author").nullable()
     val sourceUrl = text("source_url").nullable()
+    val servings = integer("servings").nullable()
+    val yieldLabel = text("yield_label").nullable()
     val addedOrder = long("added_order").databaseGenerated()
     override val primaryKey = PrimaryKey(id)
 }
@@ -90,6 +92,8 @@ class PostgresRecipeRepository(dataSource: DataSource) : RecipeRepository {
                 it[sourceName] = recipe.source?.name
                 it[sourceAuthor] = recipe.source?.author
                 it[sourceUrl] = recipe.source?.url
+                it[servings] = recipe.servings
+                it[yieldLabel] = recipe.yieldLabel
             }
             // Replace the whole lists: simpler than diffing, and keeps positions 0..n-1.
             IngredientsTable.deleteWhere { recipeId eq recipe.id }
@@ -147,6 +151,8 @@ class PostgresRecipeRepository(dataSource: DataSource) : RecipeRepository {
             author = this[RecipesTable.sourceAuthor],
             url = this[RecipesTable.sourceUrl],
         ),
+        servings = this[RecipesTable.servings],
+        yieldLabel = this[RecipesTable.yieldLabel],
     )
 
     /** The three source columns as one value; null when they're all empty. */

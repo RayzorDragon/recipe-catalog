@@ -87,6 +87,18 @@ class KtorRecipeRepositoryTest {
     }
 
     @Test
+    fun getRecipes_recipeHasServingsAndYield_returnsThem() = runTest {
+        val repository = repositoryRespondingWith(
+            """[{"id":"pie","title":"Apple Pie","body":"","servings":8,"yield":"1 pie"}]""",
+        )
+
+        val recipe = repository.getRecipes().single()
+
+        assertEquals(8, recipe.servings)
+        assertEquals("1 pie", recipe.yieldLabel)
+    }
+
+    @Test
     fun getRecipes_baseUrlEndsWithSlash_requestsTheRecipesPath() = runTest {
         val urls = mutableListOf<String>()
         val repository = repositoryRespondingWith("[]", baseUrl = "http://test-server/", onRequestUrl = { urls += it })
@@ -99,7 +111,7 @@ class KtorRecipeRepositoryTest {
     @Test
     fun getRecipes_responseHasUnknownFields_ignoresThem() = runTest {
         val repository = repositoryRespondingWith(
-            """[{"id":"a","title":"Pancakes","body":"Mix and fry.","servings":4}]""",
+            """[{"id":"a","title":"Pancakes","body":"Mix and fry.","addedInAFutureVersion":true}]""",
         )
 
         val recipes = repository.getRecipes()

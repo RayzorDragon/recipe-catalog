@@ -142,6 +142,28 @@ class RecipeDetailScreenTest : ScreenTest() {
         onNodeWithText(getString(Res.string.recipe_steps_heading)).assertDoesNotExist()
     }
 
+    // "Serves 4" and "Serves 8 · 1 pie" are the acceptance criteria's wording (RC-25).
+    @Test
+    fun content_fourServings_showsServes4() = runComposeUiTest {
+        setContent { RecipeDetailScreen(recipe.copy(servings = 4), onBack = {}) }
+
+        onNodeWithText("Serves 4").assertIsDisplayed()
+    }
+
+    @Test
+    fun content_servingsAndYield_showsThemTogether() = runComposeUiTest {
+        setContent { RecipeDetailScreen(recipe.copy(servings = 8, yieldLabel = "1 pie"), onBack = {}) }
+
+        onNodeWithText("Serves 8 · 1 pie").assertIsDisplayed()
+    }
+
+    @Test
+    fun content_noServingsOrYield_showsNoServesLine() = runComposeUiTest {
+        setContent { RecipeDetailScreen(recipe.copy(servings = null, yieldLabel = null), onBack = {}) }
+
+        onNodeWithText("Serves", substring = true).assertDoesNotExist()
+    }
+
     @Test
     fun content_recipeWithoutNotesOrSource_hidesBothSections() = runComposeUiTest {
         setContent { RecipeDetailScreen(recipe.copy(notes = null, source = null), onBack = {}) }

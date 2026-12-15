@@ -30,12 +30,15 @@ import androidx.compose.ui.unit.dp
 import io.github.rayzordragon.recipecatalog.Recipe
 import io.github.rayzordragon.recipecatalog.RecipeSource
 import org.jetbrains.compose.resources.painterResource
+import org.jetbrains.compose.resources.pluralStringResource
 import org.jetbrains.compose.resources.stringResource
 import recipecatalog.app.shared.generated.resources.Res
 import recipecatalog.app.shared.generated.resources.ic_arrow_back
 import recipecatalog.app.shared.generated.resources.navigate_back
 import recipecatalog.app.shared.generated.resources.recipe_ingredients_heading
 import recipecatalog.app.shared.generated.resources.recipe_notes_heading
+import recipecatalog.app.shared.generated.resources.recipe_serves
+import recipecatalog.app.shared.generated.resources.recipe_serves_and_yield
 import recipecatalog.app.shared.generated.resources.recipe_source_heading
 import recipecatalog.app.shared.generated.resources.source_by_author
 import recipecatalog.app.shared.generated.resources.source_name_by_author
@@ -43,9 +46,9 @@ import recipecatalog.app.shared.generated.resources.recipe_steps_heading
 import recipecatalog.app.shared.generated.resources.step_number
 
 /**
- * One recipe: its title in the top bar, then its ingredient list and numbered
- * steps, its text, and its notes and source. Sections the recipe has no
- * content for are left out, not shown empty.
+ * One recipe: its title in the top bar, then how many it serves, its
+ * ingredient list and numbered steps, its text, and its notes and source.
+ * Sections the recipe has no content for are left out, not shown empty.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -75,6 +78,15 @@ fun RecipeDetailScreen(
                 .verticalScroll(rememberScrollState())
                 .padding(horizontal = 16.dp, vertical = 8.dp),
         ) {
+            val servingsLine = servingsLine(recipe.servings, recipe.yieldLabel)
+            if (servingsLine != null) {
+                Text(
+                    servingsLine,
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                Spacer(Modifier.height(16.dp))
+            }
             if (recipe.ingredients.isNotEmpty()) {
                 SectionHeading(stringResource(Res.string.recipe_ingredients_heading))
                 recipe.ingredients.forEach { ingredient ->
@@ -157,4 +169,15 @@ private fun SourceCredit(credit: String?, url: String?) {
         withLink(LinkAnnotation.Url(url, linkStyles)) { append(credit ?: url) }
     }
     Text(text, style = style)
+}
+
+/** "Serves 4", "Serves 8 · 1 pie" or just the yield; null when the recipe has neither. */
+@Composable
+private fun servingsLine(servings: Int?, yieldLabel: String?): String? {
+    val serves = servings?.let { pluralStringResource(Res.plurals.recipe_serves, it, it) }
+    val made = yieldLabel?.takeIf { it.isNotBlank() }
+    return when {
+        serves != null && made != null -> stringResource(Res.string.recipe_serves_and_yield, serves, made)
+        else -> serves ?: made
+    }
 }
