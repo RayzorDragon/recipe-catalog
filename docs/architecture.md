@@ -35,6 +35,7 @@ Android (MainActivity)        iOS (iosApp, SwiftUI host)
 | [4. Dependency injection](#adr-4-dependency-injection) | Constructor injection always; Koin's runtime DSL with a `verify()` test, from the second ViewModel; manual wiring on the server |
 | [5. Navigation](#adr-5-navigation) | Navigation 3 (Navigation Compose 2.10 as fallback); typed routes that carry ids; one back stack owned by the app root |
 | [6. Testing](#adr-6-testing) | Names are `subject_situation_expectedResult`; arrange/act/assert; hand-written fakes, no mocking library; shared logic tested in `commonTest` |
+| [7. UI testing](#adr-7-ui-testing) | Compose UI tests for every screen in `commonTest` (Robolectric on Android, simulator on iOS); a few Maestro end-to-end flows; no Cucumber or Appium |
 
 Each ADR is marked **Accepted** with the date it was agreed. Parts marked *(planned)* describe code that arrives with the ticket that first needs it; until then the current code is correct as it is.
 
@@ -262,6 +263,7 @@ Test names were free-form sentences (`startsLoadingThenShowsTheRecipes`, `` `fea
    | `:core` models and logic | `core/src/commonTest` | Plain tests; they run on JVM, Android and iOS. |
    | ViewModels, use cases | `app/shared/src/commonTest` | Against fake repositories, with `StandardTestDispatcher` as `Dispatchers.Main`. |
    | App data layer | `app/shared/src/commonTest` | The real Ktor client on a `MockEngine`. |
+   | Screens | `app/shared/src/commonTest` | Compose UI tests (ADR 7). |
    | Server routes | `server/src/test` | `testApplication` with `FakeRecipeRepository`. |
    | Server repositories, migrations | `server/src/test` | A real Postgres 18 in Docker (Testcontainers), one empty database per test. |
    | Architecture rules | `architecture-test` | Konsist reading the whole repo. |
@@ -279,3 +281,47 @@ Test names were free-form sentences (`startsLoadingThenShowsTheRecipes`, `` `fea
 - The existing tests were renamed to this pattern and laid out as arrange/act/assert in RC-104; no test logic changed. `InMemoryRecipeRepository` became `FakeRecipeRepository`.
 - Writing a fake costs a small class per interface. Keeping interfaces small (ADR 2) keeps fakes small.
 - The name check counts the parts, not their meaning: a name like `a_b_c` passes. Code review checks that each part says something.
+
+---
+
+## ADR 7. UI testing
+
+**Status:** Accepted, 2026-12-15
+
+### Context
+
+ViewModels and the data layer have tests (ADR 6), but nothing checked what the screens show or what a tap does. We wanted UI tests that run on both platforms without writing each one twice, and a way to check the installed apps against a real server. The options considered were Compose UI tests, XCUITest, Espresso, Maestro, Appium, Cucumber and screenshot tests.
+
+### Decision
+
+**Two layers.**
+
+1. **Compose UI tests for every screen, in `app/shared/src/commonTest`.**
+   - They test the stateless `XScreen`: set a UiState, check what is shown, tap, and check which callback fired and with what. No ViewModel, repository or fake is involved; ViewModels have their own tests (ADR 2, ADR 6).
+   - Each test class extends `ScreenTest` and uses `runComposeUiTest` (`@OptIn(ExperimentalTestApi::class)`). `ScreenTest` is an `expect` class: on Android it runs the class with Robolectric (through `AndroidJUnit4`), which supplies the Android runtime Compose needs in a host test; on iOS it does nothing.
+   - Find nodes by the text the user sees, read from the shared string resources with `getString(Res.string.…)`, or by content description for icons. Add a `testTag` only where text is not unique or not stable (user-entered or translated content). Names follow ADR 6, with the subject being what is shown or tapped: `content_error_showsErrorMessageAndRetry`, `retryButton_tapped_callsOnRetryOnce`.
+   - They run in the existing `:app:shared:testAndroidHostTest` and `:app:shared:iosSimulatorArm64Test` tasks, so CI runs them on both platforms with no extra job.
+2. **A few Maestro end-to-end flows** *(planned: RC-106)*, one per user journey (browse, later add/edit and sign in), in `app/maestro/`, named like tests (`recipeList_serverHasRecipes_opensRecipeDetail.yaml`). They drive the installed debug apps on an Android emulator and an iOS simulator against the real server and Postgres. They are slow, so CI runs them nightly and on demand, not on every pull request.
+
+**XCUITest or Espresso** only for a native screen (ADR 1, Tier 3), which Compose tests can't reach.
+
+**Spike results (December 2026)**, Compose Multiplatform 1.13.0, Kotlin 2.5.0:
+
+- `runComposeUiTest` works in `commonTest` on the iOS simulator as it is, string resources included.
+- On Android host tests it fails without Robolectric ("Method getMainLooper … not mocked"). It needs Robolectric 4.18.1 (which has an Android 17 runtime for compileSdk 37), `androidx.test.ext:junit` for the runner, and `androidx.compose.ui:ui-test-manifest` for the activity the test starts. The manifest's version must match the `androidx.compose.ui` version Compose Multiplatform resolves to on Android (1.13.0).
+- Maestro 2.14.0 ran the same flow on a Pixel 9 emulator (Android 17) and an iPhone 17 simulator (iOS 27.2): it found the Compose list items and recipe text by their text, and the back icon by its content description, on both. Two notes for RC-106: the emulator must be unlocked first (`adb shell wm dismiss-keyguard`), and on a fresh Android install the flow has to tap Allow on the local network prompt.
+
+### Alternatives considered
+
+- **XCUITest and Espresso for everything.** Each covers one platform, so every UI test is written twice, in Swift and Kotlin. Kept only for native screens.
+- **Android instrumented Compose tests** (on an emulator) instead of Robolectric. Closer to a real device, but they need an emulator in every CI run and only cover Android. Maestro covers the real-device check.
+- **Cucumber (Gherkin).** No Kotlin/Native or iOS runner, and every step needs glue code per platform. Our Jira acceptance criteria are already Given/When/Then; each important one maps to a Compose UI test or a Maestro flow with a matching name instead.
+- **Appium.** Covers both platforms, but needs a WebDriver server and drivers per platform, and is slow and prone to timing failures. Maestro covers the same ground with much less setup.
+- **Screenshot tests** (Roborazzi, Paparazzi). They catch visual regressions but render only on the JVM, as Android. Revisit when theming (RC-15) arrives.
+
+### Consequences
+
+- `RecipeListScreen` and `RecipeDetailScreen` have Compose UI tests; every new screen gets them in the same ticket.
+- The Compose test API is marked experimental, so a Compose Multiplatform upgrade may need small test changes.
+- Robolectric must support the project's compileSdk. When compileSdk goes up, Robolectric may need to go up with it.
+- Android UI tests run in Robolectric's simulated Android, not on a device. Maestro (RC-106) is the check on real Android and iOS runtimes.
