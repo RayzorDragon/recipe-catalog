@@ -23,3 +23,6 @@ node_modules/
 
 # NAS deploy secrets (deploy/nas/.env.example is the template)
 deploy/nas/.env
+
+# Local runs of deploy/nas/backup-db.sh
+deploy/nas/backups/
