@@ -37,6 +37,7 @@ jobs:
         run: >-
           ./gradlew
           :server:test
+          :architecture-test:test
           :core:jvmTest
           :core:testAndroidHostTest
           :app:shared:testAndroidHostTest

@@ -13,6 +13,7 @@ The MVP (Jira epic RC-1) is done: the server returns 3 recipes, each a single te
 | `:app:androidApp` | Android application entry point (`MainActivity`). Depends on `:app:shared`. |
 | `app/iosApp` | Xcode project, iOS entry point (not a Gradle module). Embeds the `Shared` framework. |
 | `:server` | Ktor server on Netty (JVM). Depends on `:core`. Entry point `ApplicationKt.main`, port 8080. Stores recipes in PostgreSQL through `RecipeRepository` (Exposed, HikariCP); Flyway migrations in `server/src/main/resources/db/migration` run on startup. Packaged by `server/Dockerfile`; `.github/workflows/server-image.yml` publishes `ghcr.io/rayzordragon/recipe-catalog-server` from `main`. |
+| `:architecture-test` | JVM test-only module. `ArchitectureTest` (Konsist) reads the whole repo's source and checks the rules in `docs/architecture.md`. |
 
 Package root for all modules: `io.github.rayzordragon.recipecatalog`.
 
@@ -22,6 +23,7 @@ Package root for all modules: `io.github.rayzordragon.recipecatalog`.
 docker compose -f deploy/dev/docker-compose.yml up -d   # local Postgres for :server:run (127.0.0.1:5432, no password)
 ./gradlew :server:run                          # start the server on http://localhost:8080
 ./gradlew :server:test                         # server tests (Postgres tests use Testcontainers, so Docker must be running)
+./gradlew :architecture-test:test             # architecture rules (docs/architecture.md)
 ./gradlew :server:buildFatJar && docker build -t recipe-catalog-server server   # server Docker image
 ./gradlew :app:androidApp:assembleDebug        # build the Android debug APK
 ./gradlew :app:shared:testAndroidHostTest      # shared tests on the JVM (Android host)
@@ -30,6 +32,24 @@ docker compose -f deploy/dev/docker-compose.yml up -d   # local Postgres for :se
 ```
 
 In Android Studio, the run dropdown has `app.androidApp`, `app.iosApp` and `server` (shared config in `.run/server.run.xml`).
+
+## Architecture
+
+Follow [docs/architecture.md](docs/architecture.md) (five ADRs). To break a rule, change its ADR first, in its own PR. In short:
+
+- **Compose first.** Go native only for a stated reason, at the lowest tier: platform service interface (no view) → native component via `expect` composable / Swift `NativeViewFactory` → native screen on a shared ViewModel. Never a second, native navigation stack.
+- **ViewModels and UiState use no UI types** (no Compose UI/foundation/material, no resource lookups); screens turn state into UI.
+- **Native views** get text from the shared Compose resources and colours/type from the shared theme, as parameters; logic stays in shared Kotlin.
+- **Layers:** stateless `XScreen` ← `XRoute` (gets the ViewModel) → ViewModel → optional use case (only for shared or complex logic) → repository interface. Nothing above the repository knows about Ktor or HTTP.
+- **One `StateFlow<XUiState>` per screen.** Events are public functions; one-off effects (navigate after save, snackbar) are fields in UiState, not Channels.
+- **Errors:** the data layer maps failures to a sealed `DataError`; always rethrow `CancellationException`.
+- **Packages in `:app:shared`:** `data`, `designsystem`, `platform`, `navigation`, and one package per feature (`recipes`, …). Features never import each other; only the app root and `navigation/` know every feature.
+- **`:core`** holds the API models and pure logic shared with the server (e.g. validation); no Compose, Ktor, database or platform code.
+- **Server:** routes (HTTP only) → service (only when there's logic) → repository.
+- **DI:** constructor injection only; classes never call `get()`/`inject()`. Koin (runtime DSL plus a `verify()` test) arrives with the second ViewModel; the server wires by hand in `main`. Swift never touches Koin.
+- **Navigation:** Navigation 3 (Navigation Compose 2.10 if the multiplatform artifact isn't stable). `@Serializable` routes carry ids, not objects; one back stack owned by the app root; features raise callbacks instead of pushing other features' routes.
+- **Planned pieces** (Route classes, `DataError`, Koin, Navigation 3, feature modules) arrive with the ticket that first needs them; don't add them early.
+- `./gradlew :architecture-test:test` checks the rules it can read from imports; CI runs it.
 
 ## Environment
 

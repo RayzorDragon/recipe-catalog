@@ -29,5 +29,6 @@ dependencyResolutionManagement {
 
 include(":app:androidApp")
 include(":app:shared")
+include(":architecture-test")
 include(":core")
 include(":server")
