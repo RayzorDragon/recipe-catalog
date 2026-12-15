@@ -1,0 +1,109 @@
+package io.github.rayzordragon.recipecatalog
+
+import io.ktor.client.call.*
+import io.ktor.client.plugins.contentnegotiation.*
+import io.ktor.client.request.*
+import io.ktor.serialization.kotlinx.json.*
+import io.ktor.server.testing.*
+import kotlinx.coroutines.runBlocking
+import org.junit.AfterClass
+import org.testcontainers.postgresql.PostgreSQLContainer
+import java.sql.DriverManager
+import java.util.concurrent.atomic.AtomicInteger
+import kotlin.test.*
+
+/**
+ * Runs against a real Postgres in Docker (Testcontainers), using the same
+ * major version as the NAS. Each test gets its own empty database.
+ */
+class PostgresRecipeRepositoryTest {
+
+    companion object {
+        private val postgres = PostgreSQLContainer("postgres:18").apply { start() }
+        private val databaseCount = AtomicInteger()
+
+        @JvmStatic
+        @AfterClass
+        fun stopPostgres() = postgres.stop()
+    }
+
+    /** Creates an empty database and returns how to reach it. */
+    private fun emptyDatabase(): DatabaseConfig {
+        val name = "test_${databaseCount.incrementAndGet()}"
+        DriverManager.getConnection(postgres.jdbcUrl, postgres.username, postgres.password).use {
+            it.createStatement().execute("CREATE DATABASE $name")
+        }
+        val url = postgres.jdbcUrl.replace(Regex("/${postgres.databaseName}(\\?|$)"), "/$name$1")
+        return DatabaseConfig(url, postgres.username, postgres.password)
+    }
+
+    private fun withRepository(block: suspend (RecipeRepository) -> Unit) {
+        openDatabase(emptyDatabase()).use { dataSource ->
+            runBlocking { block(PostgresRecipeRepository(dataSource)) }
+        }
+    }
+
+    @Test
+    fun migrationsCreateTheSchemaAndSeedTheMvpRecipes() = withRepository { recipes ->
+        assertEquals(sampleRecipes, recipes.all())
+    }
+
+    @Test
+    fun migratingAnUpToDateDatabaseChangesNothing() {
+        val config = emptyDatabase()
+        openDatabase(config).close()
+        openDatabase(config).use { dataSource ->
+            runBlocking { assertEquals(sampleRecipes, PostgresRecipeRepository(dataSource).all()) }
+        }
+    }
+
+    @Test
+    fun savedRecipeReadsBackUnchanged() = withRepository { recipes ->
+        val recipe = Recipe(
+            id = "tricky-text",
+            title = "Crème brûlée – \"Grandma's\" 🍮",
+            body = """
+                Ingredients:
+                - ½ cup sugar
+                - 1/3 cup cream, plus 1 ¾ cups
+                - 2.5 ml vanilla; a pinch of salt\n (literal backslash-n)
+
+                Steps:
+                3. Out-of-order numbers stay as written.
+                1. Tabs	and  double  spaces stay too.
+                2. 'Quotes', ${'$'}dollar${'$'} and 100% — kept.
+            """.trimIndent() + "\n\n",
+        )
+
+        recipes.save(recipe)
+
+        assertEquals(recipe, recipes.byId(recipe.id))
+        assertEquals(sampleRecipes + recipe, recipes.all())
+    }
+
+    @Test
+    fun savingAnExistingIdReplacesItAndKeepsItsPlace() = withRepository { recipes ->
+        val first = sampleRecipes.first()
+        val edited = first.copy(title = "Fluffy Pancakes", body = "New body")
+
+        recipes.save(edited)
+
+        assertEquals(listOf(edited) + sampleRecipes.drop(1), recipes.all())
+    }
+
+    @Test
+    fun unknownIdIsNull() = withRepository { recipes ->
+        assertNull(recipes.byId("no-such-recipe"))
+    }
+
+    @Test
+    fun recipesEndpointServesTheDatabase() {
+        openDatabase(emptyDatabase()).use { dataSource ->
+            testApplication {
+                application { module(PostgresRecipeRepository(dataSource)) }
+                val client = createClient { install(ContentNegotiation) { json() } }
+                assertEquals(sampleRecipes, client.get("/recipes").body<List<Recipe>>())
+            }
+        }
+    }
+}

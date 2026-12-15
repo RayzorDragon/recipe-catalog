@@ -55,6 +55,12 @@ In Android Studio, pick a configuration from the run dropdown and press ▶:
 - **app.iosApp:** the iOS app on a simulator
 - **server:** the backend on <http://localhost:8080>
 
+The server stores recipes in PostgreSQL. Start a local one in Docker first; it listens on `127.0.0.1:5432` only, and the server creates its tables and the sample recipes on first start:
+
+```bash
+docker compose -f deploy/dev/docker-compose.yml up -d
+```
+
 Or from the command line:
 
 ```bash
@@ -68,11 +74,17 @@ To run the iOS app outside Android Studio, open [`app/iosApp`](./app/iosApp) in 
 
 The server ships as a Docker image for amd64 and arm64, published to [GitHub Container Registry](https://github.com/RayzorDragon/recipe-catalog/pkgs/container/recipe-catalog-server) on every merge to `main`.
 
-```bash
-docker run --rm -p 8080:8080 ghcr.io/rayzordragon/recipe-catalog-server:latest
-```
+It reads its config from the environment and keeps no state of its own:
 
-It reads `PORT` (default 8080) and `LOG_LEVEL` (default `INFO`) from the environment and keeps no state. To build it locally:
+| Variable | Meaning |
+| --- | --- |
+| `DATABASE_URL` | PostgreSQL JDBC URL, e.g. `jdbc:postgresql://db:5432/recipe_catalog` (required) |
+| `DATABASE_USER` | Database user (required) |
+| `DATABASE_PASSWORD` | Database password (optional for databases that trust local connections) |
+| `PORT` | Port to listen on (default 8080) |
+| `LOG_LEVEL` | Log level (default `INFO`) |
+
+To build it locally:
 
 ```bash
 ./gradlew :server:buildFatJar
@@ -81,14 +93,14 @@ docker build -t recipe-catalog-server server
 
 ### Deployment
 
-For the MVP the server runs on a Synology NAS, reachable only through a Cloudflare Tunnel: no open ports, no mounted folders, and a Docker network with no route out. The NAS pulls new images from GHCR on a schedule. Setup steps are in [`deploy/nas/README.md`](./deploy/nas/README.md). Because the server is stateless and configured by environment variables, the same image can move to Google Cloud Run later.
+For the MVP the server runs on a Synology NAS, reachable only through a Cloudflare Tunnel, next to its PostgreSQL database: no open ports, no mounted folders, and a Docker network with no route out. The NAS pulls new images from GHCR on a schedule. Setup steps are in [`deploy/nas/README.md`](./deploy/nas/README.md). Because the server is stateless and configured by environment variables, the same image can move to Google Cloud Run later.
 
 Debug builds of the apps talk to the local dev server. Release builds use the public address set in `gradle.properties` (Android) and `app/iosApp/Configuration/Config.xcconfig` (iOS).
 
 ### Run the tests
 
 ```bash
-./gradlew :server:test                         # server
+./gradlew :server:test                         # server (needs Docker for its Postgres tests)
 ./gradlew :app:shared:testAndroidHostTest      # shared code on the JVM
 ./gradlew :app:shared:iosSimulatorArm64Test    # shared code on the iOS simulator
 ```

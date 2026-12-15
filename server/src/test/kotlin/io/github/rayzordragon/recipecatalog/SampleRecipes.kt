@@ -1,8 +1,8 @@
 package io.github.rayzordragon.recipecatalog
 
 /**
- * The recipes the MVP serves. Hard-coded until recipes move to a database
- * (epic RC-12).
+ * The three MVP recipes as the V2 migration seeds them. Tests compare the
+ * database against this copy, so the seed can't drift unnoticed.
  */
 val sampleRecipes: List<Recipe> = listOf(
     Recipe(

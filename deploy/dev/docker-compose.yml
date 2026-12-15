@@ -1,0 +1,23 @@
+# Postgres for local development, used by `./gradlew :server:run`:
+#   docker compose -f deploy/dev/docker-compose.yml up -d
+#
+# Listens on 127.0.0.1 only and trusts local connections, so there is no
+# password to keep. Never use this setup anywhere else: the NAS project in
+# deploy/nas/ sets a real password from its .env.
+name: recipe-catalog-dev
+
+services:
+  db:
+    image: postgres:18
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: recipe_catalog
+      POSTGRES_USER: recipe_catalog
+      POSTGRES_HOST_AUTH_METHOD: trust
+    ports:
+      - "127.0.0.1:5432:5432"
+    volumes:
+      - dev-data:/var/lib/postgresql
+
+volumes:
+  dev-data:
