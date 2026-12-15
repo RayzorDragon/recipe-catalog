@@ -35,7 +35,7 @@ In Android Studio, the run dropdown has `app.androidApp`, `app.iosApp` and `serv
 
 ## Architecture
 
-Follow [docs/architecture.md](docs/architecture.md) (six ADRs). To break a rule, change its ADR first, in its own PR. In short:
+Follow [docs/architecture.md](docs/architecture.md) (seven ADRs). To break a rule, change its ADR first, in its own PR. In short:
 
 - **Compose first.** Go native only for a stated reason, at the lowest tier: platform service interface (no view) → native component via `expect` composable / Swift `NativeViewFactory` → native screen on a shared ViewModel. Never a second, native navigation stack.
 - **ViewModels and UiState use no UI types** (no Compose UI/foundation/material, no resource lookups); screens turn state into UI.
@@ -53,13 +53,14 @@ Follow [docs/architecture.md](docs/architecture.md) (six ADRs). To break a rule,
 
 ## Testing
 
-Follow ADR 6 in [docs/architecture.md](docs/architecture.md#adr-6-testing). In short:
+Follow ADR 6 and ADR 7 in [docs/architecture.md](docs/architecture.md#adr-6-testing). In short:
 
 - **Names:** `subject_situation_expectedResult`, three lowerCamelCase parts, e.g. `formatText_noTextProvided_returnsEmptyString`. The subject is the function, event or endpoint; the class name says which class. No backticked names.
 - **Body:** arrange, act, assert as three blocks separated by blank lines, with one action.
 - **Fakes, not mocks:** hand-written `FakeX` classes implementing our interfaces; no MockK, Mockito, Mokkery or Mockative. Ktor's `MockEngine` and `testApplication` are fine.
 - **Where:** shared code (`:core`, ViewModels, use cases, the app data layer) is tested in `commonTest` so it runs on iOS too; server routes with `testApplication`; server repositories against Testcontainers Postgres.
 - Every ViewModel, repository and route has tests. `./gradlew :architecture-test:test` checks names and mocking imports.
+- **Screens (ADR 7):** every screen has Compose UI tests in `app/shared/src/commonTest`. They extend `ScreenTest` (Robolectric on Android, nothing on iOS), use `runComposeUiTest`, pass a UiState to the stateless `XScreen` and check what's shown and which callback fires. Find nodes by resource text (`getString(Res.string.…)`) or content description; `testTag` only when text won't do. They run in `testAndroidHostTest` and `iosSimulatorArm64Test`.
 
 ## Environment
 

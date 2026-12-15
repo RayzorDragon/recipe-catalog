@@ -68,6 +68,12 @@ kotlin {
             implementation(libs.kotlin.test)
             implementation(libs.ktor.clientMock)
             implementation(libs.kotlinx.coroutines.test)
+            implementation(libs.compose.uiTest)
+        }
+        getByName("androidHostTest").dependencies {
+            implementation(libs.androidx.testExtJunit)
+            implementation(libs.robolectric)
+            implementation(libs.androidx.compose.uiTestManifest)
         }
         getByName("androidDeviceTest").dependencies {
             implementation(libs.androidx.testRunner)
