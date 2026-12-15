@@ -17,7 +17,15 @@ tasks.test {
     inputs.files(
         rootProject.fileTree(rootDir) {
             include("**/src/**/*.kt")
+            include("**/composeResources/**/*.xml")
             exclude("**/build/**", "architecture-test/**")
         },
     ).withPropertyName("checkedSources").withPathSensitivity(PathSensitivity.RELATIVE)
+
+    // LocalizationTest writes the missing-translations report and its GitHub
+    // warning lines here; CI prints both. Declared as an output so a cached
+    // run restores them.
+    val translationReportDir = layout.buildDirectory.dir("reports/translations")
+    outputs.dir(translationReportDir).withPropertyName("translationReportDir")
+    systemProperty("translationReportDir", translationReportDir.get().asFile.absolutePath)
 }

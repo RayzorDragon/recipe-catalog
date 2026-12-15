@@ -272,7 +272,7 @@ class ArchitectureTest {
             .takeIf { it != packageName }
             ?.substringBefore('.')
 
-    private companion object {
+    internal companion object {
         const val ROOT_PACKAGE = "io.github.rayzordragon.recipecatalog"
         const val DATA = "data"
         const val DESIGNSYSTEM = "designsystem"
