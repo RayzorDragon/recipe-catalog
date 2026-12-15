@@ -23,6 +23,29 @@ fun Recipe.validate(): List<FieldError> = buildList {
     steps.forEachIndexed { index, step ->
         if (step.isBlank()) add(FieldError("steps[$index]", "A step can't be empty."))
     }
+    if (!LANGUAGE_TAG.matches(language)) {
+        add(FieldError("language", "Language must be a code like \"en\" or \"pt-BR\"."))
+    }
+    source?.let { addAll(it.validate("source")) }
+}
+
+/**
+ * The BCP 47 tags the app needs: a 2–3 letter language, then optionally a
+ * script (`zh-Hant`) and a region (`pt-BR`, `es-419`). Case matters, as the
+ * standard writes it, so each language has one spelling.
+ */
+private val LANGUAGE_TAG = Regex("[a-z]{2,3}(-[A-Z][a-z]{3})?(-([A-Z]{2}|[0-9]{3}))?")
+
+/** An http or https address with a host, and nothing that can't appear in a URL. */
+private val WEB_URL = Regex("https?://[^\\s/?#]+[^\\s]*", RegexOption.IGNORE_CASE)
+
+private fun RecipeSource.validate(path: String): List<FieldError> = buildList {
+    if (name.isNullOrBlank() && author.isNullOrBlank() && url.isNullOrBlank()) {
+        add(FieldError(path, "A source needs a name, an author or a URL. Leave it out otherwise."))
+    }
+    if (url != null && !WEB_URL.matches(url)) {
+        add(FieldError("$path.url", "URL must be a web address starting with http:// or https://."))
+    }
 }
 
 private fun Ingredient.validate(path: String): List<FieldError> = buildList {

@@ -99,6 +99,32 @@ class ApplicationTest {
     }
 
     @Test
+    fun receiveValidRecipe_invalidLanguage_responds400NamingTheField() = testValidation {
+        val body = """{"id":"a","title":"A","body":"","steps":["Pour."],"language":"english"}"""
+
+        val response = client.post("/validate") {
+            contentType(ContentType.Application.Json)
+            setBody(body)
+        }
+
+        assertEquals(HttpStatusCode.BadRequest, response.status)
+        val errors = Json.decodeFromString<ValidationErrors>(response.bodyAsText()).errors
+        assertEquals(listOf("language"), errors.map { it.field })
+    }
+
+    @Test
+    fun getRecipes_recipeWithoutNotesOrSource_sendsThemAsNullAndLanguageAsEn() = testApplication {
+        application { module(FakeRecipeRepository(listOf(Recipe("a", "A", "")))) }
+
+        val response = client.get("/recipes")
+
+        val fields = Json.parseToJsonElement(response.bodyAsText()).jsonArray.single().jsonObject
+        assertEquals(JsonNull, fields["notes"])
+        assertEquals(JsonNull, fields["source"])
+        assertEquals("en", fields.getValue("language").jsonPrimitive.content)
+    }
+
+    @Test
     fun receiveValidRecipe_unitNotOnTheList_responds400NamingTheField() = testValidation {
         val body = """{"id":"a","title":"A","body":"","ingredients":[{"name":"milk","quantity":2,"unit":"cups"}],"steps":["Pour."]}"""
 

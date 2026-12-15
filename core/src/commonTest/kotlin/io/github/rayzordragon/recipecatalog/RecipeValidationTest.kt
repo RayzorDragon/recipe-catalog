@@ -20,6 +20,53 @@ class RecipeValidationTest {
         assertEquals(emptyList(), errors)
     }
 
+    private val valid = Recipe("a", "A", "", steps = listOf("Mix."))
+
+    @Test
+    fun validate_wellFormedLanguageTags_returnsNoErrors() {
+        val tags = listOf("en", "fr", "fil", "pt-BR", "zh-Hant", "zh-Hant-TW", "es-419")
+
+        val errors = tags.flatMap { valid.copy(language = it).validate() }
+
+        assertEquals(emptyList(), errors)
+    }
+
+    @Test
+    fun validate_malformedLanguage_namesTheLanguageField() {
+        val tags = listOf("", "english", "EN", "en_US", "en-us", "e", "en-")
+
+        val errors = tags.map { valid.copy(language = it).validate().map(FieldError::field) }
+
+        assertEquals(List(tags.size) { listOf("language") }, errors)
+    }
+
+    @Test
+    fun validate_sourceWithOnlyAName_returnsNoErrors() {
+        val recipe = valid.copy(source = RecipeSource(name = "Grandma's card box"))
+
+        val errors = recipe.validate()
+
+        assertEquals(emptyList(), errors)
+    }
+
+    @Test
+    fun validate_emptySource_namesTheSourceField() {
+        val recipe = valid.copy(source = RecipeSource(name = " ", author = null, url = ""))
+
+        val errors = recipe.validate()
+
+        assertEquals(listOf("source", "source.url"), errors.map { it.field })
+    }
+
+    @Test
+    fun validate_sourceUrlNotAWebAddress_namesTheUrlField() {
+        val urls = listOf("example.com", "ftp://example.com", "javascript:alert(1)", "https://", "https://exa mple.com")
+
+        val errors = urls.map { valid.copy(source = RecipeSource(name = "Site", url = it)).validate().map(FieldError::field) }
+
+        assertEquals(List(urls.size) { listOf("source.url") }, errors)
+    }
+
     @Test
     fun validate_noSteps_namesTheStepsField() {
         val recipe = Recipe("a", "A", "", steps = emptyList())

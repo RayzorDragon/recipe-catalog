@@ -2,6 +2,8 @@ package io.github.rayzordragon.recipecatalog.recipes
 
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalUriHandler
+import androidx.compose.ui.platform.UriHandler
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.getBoundsInRoot
@@ -16,11 +18,14 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.runComposeUiTest
 import io.github.rayzordragon.recipecatalog.Ingredient
 import io.github.rayzordragon.recipecatalog.Recipe
+import io.github.rayzordragon.recipecatalog.RecipeSource
 import io.github.rayzordragon.recipecatalog.ScreenTest
 import org.jetbrains.compose.resources.getString
 import recipecatalog.app.shared.generated.resources.Res
 import recipecatalog.app.shared.generated.resources.navigate_back
 import recipecatalog.app.shared.generated.resources.recipe_ingredients_heading
+import recipecatalog.app.shared.generated.resources.recipe_notes_heading
+import recipecatalog.app.shared.generated.resources.recipe_source_heading
 import recipecatalog.app.shared.generated.resources.recipe_steps_heading
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -138,6 +143,66 @@ class RecipeDetailScreenTest : ScreenTest() {
     }
 
     @Test
+    fun content_recipeWithoutNotesOrSource_hidesBothSections() = runComposeUiTest {
+        setContent { RecipeDetailScreen(recipe.copy(notes = null, source = null), onBack = {}) }
+
+        onNodeWithText(getString(Res.string.recipe_notes_heading)).assertDoesNotExist()
+        onNodeWithText(getString(Res.string.recipe_source_heading)).assertDoesNotExist()
+    }
+
+    @Test
+    fun content_blankNotesAndEmptySource_hidesBothSections() = runComposeUiTest {
+        setContent { RecipeDetailScreen(recipe.copy(notes = "  ", source = RecipeSource()), onBack = {}) }
+
+        onNodeWithText(getString(Res.string.recipe_notes_heading)).assertDoesNotExist()
+        onNodeWithText(getString(Res.string.recipe_source_heading)).assertDoesNotExist()
+    }
+
+    @Test
+    fun content_recipeWithNotesAndSource_showsThemUnderTheirHeadings() = runComposeUiTest {
+        val withExtras = recipe.copy(
+            notes = "Rest the batter for 10 minutes.",
+            source = RecipeSource(name = "Salt, Fat, Acid, Heat", author = "Samin Nosrat"),
+        )
+        setContent { RecipeDetailScreen(withExtras, onBack = {}) }
+
+        onNodeWithText(getString(Res.string.recipe_notes_heading)).performScrollTo().assertIsDisplayed()
+        onNodeWithText("Rest the batter for 10 minutes.").performScrollTo().assertIsDisplayed()
+        onNodeWithText(getString(Res.string.recipe_source_heading)).performScrollTo().assertIsDisplayed()
+        onNodeWithText("Salt, Fat, Acid, Heat, by Samin Nosrat").performScrollTo().assertIsDisplayed()
+    }
+
+    @Test
+    fun content_sourceWithOnlyAnAuthor_creditsTheAuthor() = runComposeUiTest {
+        setContent { RecipeDetailScreen(recipe.copy(source = RecipeSource(author = "Ana")), onBack = {}) }
+
+        onNodeWithText("By Ana").performScrollTo().assertIsDisplayed()
+    }
+
+    @Test
+    fun sourceLink_tapped_opensTheUrl() = runComposeUiTest {
+        val opened = mutableListOf<String>()
+        val source = RecipeSource(name = "Example Kitchen", url = "https://example.com/pancakes")
+        setContent {
+            CompositionLocalProvider(LocalUriHandler provides RecordingUriHandler(opened)) {
+                RecipeDetailScreen(recipe.copy(source = source), onBack = {})
+            }
+        }
+
+        onNodeWithText("Example Kitchen").performScrollTo().performClick()
+
+        assertEquals(listOf("https://example.com/pancakes"), opened)
+    }
+
+    @Test
+    fun content_sourceWithOnlyAUrl_showsTheAddressAsTheLink() = runComposeUiTest {
+        val source = RecipeSource(url = "https://example.com/pancakes")
+        setContent { RecipeDetailScreen(recipe.copy(source = source), onBack = {}) }
+
+        onNodeWithText("https://example.com/pancakes").performScrollTo().assertIsDisplayed()
+    }
+
+    @Test
     fun backButton_tapped_callsOnBackOnce() = runComposeUiTest {
         var backs = 0
         setContent { RecipeDetailScreen(recipe, onBack = { backs++ }) }
@@ -145,5 +210,11 @@ class RecipeDetailScreenTest : ScreenTest() {
         onNodeWithContentDescription(getString(Res.string.navigate_back)).performClick()
 
         assertEquals(1, backs, "onBack should be called once")
+    }
+
+    private class RecordingUriHandler(private val opened: MutableList<String>) : UriHandler {
+        override fun openUri(uri: String) {
+            opened += uri
+        }
     }
 }

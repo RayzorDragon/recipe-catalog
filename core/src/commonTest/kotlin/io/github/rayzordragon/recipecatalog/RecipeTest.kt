@@ -19,6 +19,9 @@ class RecipeTest {
             Ingredient("salt", note = "to taste"),
         ),
         steps = listOf("Mix the batter.", "Cook on a hot pan."),
+        notes = "Rest the batter for 10 minutes.",
+        language = "en-GB",
+        source = RecipeSource(name = "Family cookbook", author = "Ana", url = "https://example.com/pancakes"),
     )
 
     @Test
@@ -36,7 +39,10 @@ class RecipeTest {
 
         val fields = Json.parseToJsonElement(json).jsonObject
 
-        assertEquals(setOf("id", "title", "body", "ingredients", "steps"), fields.keys)
+        assertEquals(
+            setOf("id", "title", "body", "ingredients", "steps", "notes", "language", "source"),
+            fields.keys,
+        )
         assertEquals("Pancakes", fields.getValue("title").jsonPrimitive.content)
     }
 
@@ -78,6 +84,29 @@ class RecipeTest {
 
         assertEquals(emptyList(), decoded.ingredients)
         assertEquals(emptyList(), decoded.steps)
+    }
+
+    @Test
+    fun decodeFromString_noLanguageField_isEnglish() {
+        val json = """{"id":"a","title":"A","body":"one"}"""
+
+        val decoded = Json.decodeFromString<Recipe>(json)
+
+        assertEquals("en", decoded.language)
+    }
+
+    @Test
+    fun json_recipeWithNotesAndSource_keepsThemUnchanged() {
+        val original = Recipe(
+            "a", "A", "",
+            notes = "Rest the batter for 10 minutes.",
+            language = "pt-BR",
+            source = RecipeSource(name = "Family cookbook", author = "Ana", url = "https://example.com/r/1"),
+        )
+
+        val decoded = Json.decodeFromString<Recipe>(Json.encodeToString(original))
+
+        assertEquals(original, decoded)
     }
 
     @Test
