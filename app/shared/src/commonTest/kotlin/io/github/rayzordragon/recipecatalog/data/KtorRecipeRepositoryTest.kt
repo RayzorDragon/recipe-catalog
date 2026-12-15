@@ -2,6 +2,7 @@ package io.github.rayzordragon.recipecatalog.data
 
 import io.github.rayzordragon.recipecatalog.Ingredient
 import io.github.rayzordragon.recipecatalog.Recipe
+import io.github.rayzordragon.recipecatalog.RecipeSource
 import io.ktor.client.engine.mock.MockEngine
 import io.ktor.client.engine.mock.respond
 import io.ktor.client.plugins.ServerResponseException
@@ -69,6 +70,20 @@ class KtorRecipeRepositoryTest {
         val recipes = repository.getRecipes()
 
         assertEquals(listOf("Chop.", "Simmer.", "Serve."), recipes.single().steps)
+    }
+
+    @Test
+    fun getRecipes_recipeHasNotesLanguageAndSource_returnsThem() = runTest {
+        val repository = repositoryRespondingWith(
+            """[{"id":"a","title":"Soup","body":"","notes":"Freezes well.","language":"fr",""" +
+                """"source":{"name":"Le Livre","author":null,"url":"https://example.com/soupe"}}]""",
+        )
+
+        val recipe = repository.getRecipes().single()
+
+        assertEquals("Freezes well.", recipe.notes)
+        assertEquals("fr", recipe.language)
+        assertEquals(RecipeSource(name = "Le Livre", url = "https://example.com/soupe"), recipe.source)
     }
 
     @Test

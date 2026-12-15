@@ -25,11 +25,16 @@ interface RecipeRepository {
     suspend fun save(recipe: Recipe)
 }
 
-/** The `recipes` table, created by the V1 migration. */
+/** The `recipes` table, created by the V1 migration; V5 added notes, language and source. */
 private object RecipesTable : Table("recipes") {
     val id = text("id")
     val title = text("title")
     val body = text("body")
+    val notes = text("notes").nullable()
+    val language = text("language")
+    val sourceName = text("source_name").nullable()
+    val sourceAuthor = text("source_author").nullable()
+    val sourceUrl = text("source_url").nullable()
     val addedOrder = long("added_order").databaseGenerated()
     override val primaryKey = PrimaryKey(id)
 }
@@ -80,6 +85,11 @@ class PostgresRecipeRepository(dataSource: DataSource) : RecipeRepository {
                 it[id] = recipe.id
                 it[title] = recipe.title
                 it[body] = recipe.body
+                it[notes] = recipe.notes
+                it[language] = recipe.language
+                it[sourceName] = recipe.source?.name
+                it[sourceAuthor] = recipe.source?.author
+                it[sourceUrl] = recipe.source?.url
             }
             // Replace the whole lists: simpler than diffing, and keeps positions 0..n-1.
             IngredientsTable.deleteWhere { recipeId eq recipe.id }
@@ -130,7 +140,18 @@ class PostgresRecipeRepository(dataSource: DataSource) : RecipeRepository {
         body = this[RecipesTable.body],
         ingredients = ingredients,
         steps = steps,
+        notes = this[RecipesTable.notes],
+        language = this[RecipesTable.language],
+        source = recipeSource(
+            name = this[RecipesTable.sourceName],
+            author = this[RecipesTable.sourceAuthor],
+            url = this[RecipesTable.sourceUrl],
+        ),
     )
+
+    /** The three source columns as one value; null when they're all empty. */
+    private fun recipeSource(name: String?, author: String?, url: String?): RecipeSource? =
+        if (name == null && author == null && url == null) null else RecipeSource(name, author, url)
 
     private fun ResultRow.toIngredient() = Ingredient(
         name = this[IngredientsTable.name],

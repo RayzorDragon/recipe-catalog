@@ -19,21 +19,33 @@ import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.text.LinkAnnotation
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.TextLinkStyles
+import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.text.style.TextDecoration
+import androidx.compose.ui.text.withLink
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import io.github.rayzordragon.recipecatalog.Recipe
+import io.github.rayzordragon.recipecatalog.RecipeSource
 import org.jetbrains.compose.resources.painterResource
 import org.jetbrains.compose.resources.stringResource
 import recipecatalog.app.shared.generated.resources.Res
 import recipecatalog.app.shared.generated.resources.ic_arrow_back
 import recipecatalog.app.shared.generated.resources.navigate_back
 import recipecatalog.app.shared.generated.resources.recipe_ingredients_heading
+import recipecatalog.app.shared.generated.resources.recipe_notes_heading
+import recipecatalog.app.shared.generated.resources.recipe_source_heading
+import recipecatalog.app.shared.generated.resources.source_by_author
+import recipecatalog.app.shared.generated.resources.source_name_by_author
 import recipecatalog.app.shared.generated.resources.recipe_steps_heading
 import recipecatalog.app.shared.generated.resources.step_number
 
 /**
  * One recipe: its title in the top bar, then its ingredient list and numbered
- * steps (when it has them) and its text.
+ * steps, its text, and its notes and source. Sections the recipe has no
+ * content for are left out, not shown empty.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -64,28 +76,33 @@ fun RecipeDetailScreen(
                 .padding(horizontal = 16.dp, vertical = 8.dp),
         ) {
             if (recipe.ingredients.isNotEmpty()) {
-                Text(
-                    stringResource(Res.string.recipe_ingredients_heading),
-                    modifier = Modifier.semantics { heading() },
-                    style = MaterialTheme.typography.titleMedium,
-                )
+                SectionHeading(stringResource(Res.string.recipe_ingredients_heading))
                 recipe.ingredients.forEach { ingredient ->
                     IngredientRow(ingredient, Modifier.padding(vertical = 4.dp))
                 }
                 Spacer(Modifier.height(16.dp))
             }
             if (recipe.steps.isNotEmpty()) {
-                Text(
-                    stringResource(Res.string.recipe_steps_heading),
-                    modifier = Modifier.semantics { heading() },
-                    style = MaterialTheme.typography.titleMedium,
-                )
+                SectionHeading(stringResource(Res.string.recipe_steps_heading))
                 recipe.steps.forEachIndexed { index, step ->
                     StepRow(number = index + 1, text = step, Modifier.padding(vertical = 6.dp))
                 }
                 Spacer(Modifier.height(16.dp))
             }
             Text(recipe.body, style = MaterialTheme.typography.bodyLarge)
+            val notes = recipe.notes
+            if (!notes.isNullOrBlank()) {
+                Spacer(Modifier.height(16.dp))
+                SectionHeading(stringResource(Res.string.recipe_notes_heading))
+                Text(notes, style = MaterialTheme.typography.bodyLarge)
+            }
+            val source = recipe.source
+            val credit = source?.creditText()
+            if (source != null && (credit != null || !source.url.isNullOrBlank())) {
+                Spacer(Modifier.height(16.dp))
+                SectionHeading(stringResource(Res.string.recipe_source_heading))
+                SourceCredit(credit, source.url)
+            }
         }
     }
 }
@@ -101,4 +118,43 @@ private fun StepRow(number: Int, text: String, modifier: Modifier = Modifier) {
         Spacer(Modifier.width(8.dp))
         Text(text, modifier = Modifier.weight(1f), style = MaterialTheme.typography.bodyLarge)
     }
+}
+
+@Composable
+private fun SectionHeading(text: String) {
+    Text(text, modifier = Modifier.semantics { heading() }, style = MaterialTheme.typography.titleMedium)
+}
+
+/** "Name, by Author", "Name" or "By Author"; null when the source names neither. */
+@Composable
+private fun RecipeSource.creditText(): String? {
+    val name = name?.takeIf { it.isNotBlank() }
+    val author = author?.takeIf { it.isNotBlank() }
+    return when {
+        name != null && author != null -> stringResource(Res.string.source_name_by_author, name, author)
+        name != null -> name
+        author != null -> stringResource(Res.string.source_by_author, author)
+        else -> null
+    }
+}
+
+/**
+ * The credit line. With a [url] the whole line is a link that opens in the
+ * browser (through the platform's UriHandler); without a credit the address
+ * itself is the link text.
+ */
+@Composable
+private fun SourceCredit(credit: String?, url: String?) {
+    val style = MaterialTheme.typography.bodyLarge
+    if (url.isNullOrBlank()) {
+        Text(credit.orEmpty(), style = style)
+        return
+    }
+    val linkStyles = TextLinkStyles(
+        style = SpanStyle(color = MaterialTheme.colorScheme.primary, textDecoration = TextDecoration.Underline),
+    )
+    val text = buildAnnotatedString {
+        withLink(LinkAnnotation.Url(url, linkStyles)) { append(credit ?: url) }
+    }
+    Text(text, style = style)
 }

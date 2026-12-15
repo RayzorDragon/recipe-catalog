@@ -21,4 +21,29 @@ data class Recipe(
      * least one; recipes not yet structured (RC-23) have none.
      */
     val steps: List<String> = emptyList(),
+    /** Tips and variations, in the author's words. Null when there are none. */
+    val notes: String? = null,
+    /**
+     * The language the recipe is written in, as a BCP 47 tag such as `en` or
+     * `pt-BR` ([validate] checks the form). Translations (RC-17) treat this as
+     * the original language, so it never changes when a translation is added.
+     */
+    val language: String = DEFAULT_LANGUAGE,
+    /** Where the recipe came from, for credit. Null when it's the cook's own. */
+    val source: RecipeSource? = null,
+) {
+    companion object {
+        /** The language of recipes written before [language] existed. */
+        const val DEFAULT_LANGUAGE = "en"
+    }
+}
+
+/** Credit for a recipe taken from elsewhere: a book, site or person. Any part may be missing. */
+@Serializable
+data class RecipeSource(
+    /** The book, site or publication, e.g. "Salt, Fat, Acid, Heat". */
+    val name: String? = null,
+    val author: String? = null,
+    /** A web page for the recipe; [validate] allows only http and https. */
+    val url: String? = null,
 )

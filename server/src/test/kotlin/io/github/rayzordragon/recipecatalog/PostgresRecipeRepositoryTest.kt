@@ -167,6 +167,40 @@ class PostgresRecipeRepositoryTest {
     }
 
     @Test
+    fun save_recipeWithNotesLanguageAndSource_readsThemBack() = withRepository { recipes ->
+        val recipe = Recipe(
+            "feijoada", "Feijoada", "",
+            steps = listOf("Soak the beans."),
+            notes = "Better the next day.",
+            language = "pt-BR",
+            source = RecipeSource(name = "Family cookbook", author = "Ana", url = "https://example.com/feijoada"),
+        )
+
+        recipes.save(recipe)
+
+        assertEquals(recipe, recipes.byId("feijoada"))
+        assertEquals(sampleRecipes + recipe, recipes.all())
+    }
+
+    @Test
+    fun save_sourceWithOnlyAnAuthor_readsBackWithoutNameOrUrl() = withRepository { recipes ->
+        val recipe = Recipe("a", "A", "", source = RecipeSource(author = "Ana"))
+
+        recipes.save(recipe)
+
+        assertEquals(RecipeSource(author = "Ana"), recipes.byId("a")?.source)
+    }
+
+    @Test
+    fun save_malformedLanguage_throwsAndSavesNothing() = withRepository { recipes ->
+        val recipe = Recipe("a", "A", "", language = "english")
+
+        assertFails { recipes.save(recipe) }
+
+        assertNull(recipes.byId("a"))
+    }
+
+    @Test
     fun byId_unknownId_returnsNull() = withRepository { recipes ->
         val recipe = recipes.byId("no-such-recipe")
 
