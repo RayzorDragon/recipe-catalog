@@ -30,19 +30,18 @@ class KtorRecipeRepositoryTest {
     }
 
     @Test
-    fun parsesTheRecipesFromTheServer() = runTest {
+    fun getRecipes_serverReturnsRecipes_returnsThemParsed() = runTest {
         val repository = repositoryRespondingWith(
             """[{"id":"a","title":"Pancakes","body":"Mix and fry."},{"id":"b","title":"Soup","body":"Simmer."}]""",
         )
 
-        assertEquals(
-            listOf(Recipe("a", "Pancakes", "Mix and fry."), Recipe("b", "Soup", "Simmer.")),
-            repository.getRecipes(),
-        )
+        val recipes = repository.getRecipes()
+
+        assertEquals(listOf(Recipe("a", "Pancakes", "Mix and fry."), Recipe("b", "Soup", "Simmer.")), recipes)
     }
 
     @Test
-    fun requestsTheRecipesPathOnTheBaseUrl() = runTest {
+    fun getRecipes_baseUrlEndsWithSlash_requestsTheRecipesPath() = runTest {
         val urls = mutableListOf<String>()
         val repository = repositoryRespondingWith("[]", baseUrl = "http://test-server/", onRequestUrl = { urls += it })
 
@@ -52,16 +51,18 @@ class KtorRecipeRepositoryTest {
     }
 
     @Test
-    fun ignoresFieldsTheAppDoesNotKnowYet() = runTest {
+    fun getRecipes_responseHasUnknownFields_ignoresThem() = runTest {
         val repository = repositoryRespondingWith(
             """[{"id":"a","title":"Pancakes","body":"Mix and fry.","servings":4}]""",
         )
 
-        assertEquals(listOf(Recipe("a", "Pancakes", "Mix and fry.")), repository.getRecipes())
+        val recipes = repository.getRecipes()
+
+        assertEquals(listOf(Recipe("a", "Pancakes", "Mix and fry.")), recipes)
     }
 
     @Test
-    fun throwsWhenTheServerReturnsAnError() = runTest {
+    fun getRecipes_serverReturns500_throwsServerResponseException() = runTest {
         val repository = repositoryRespondingWith("oops", status = HttpStatusCode.InternalServerError)
 
         assertFailsWith<ServerResponseException> { repository.getRecipes() }

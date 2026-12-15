@@ -40,8 +40,10 @@ class RecipeListViewModelTest {
     }
 
     @Test
-    fun startsLoadingThenShowsTheRecipes() = runTest(dispatcher) {
-        val viewModel = RecipeListViewModel(FakeRepository { recipes })
+    fun init_repositoryReturnsRecipes_showsLoadingThenRecipes() = runTest(dispatcher) {
+        val repository = FakeRepository { recipes }
+
+        val viewModel = RecipeListViewModel(repository)
 
         assertEquals(RecipeListUiState.Loading, viewModel.uiState.value)
         advanceUntilIdle()
@@ -49,21 +51,22 @@ class RecipeListViewModelTest {
     }
 
     @Test
-    fun showsAnErrorWhenLoadingFails() = runTest(dispatcher) {
-        val viewModel = RecipeListViewModel(FakeRepository { throw IllegalStateException("offline") })
+    fun init_repositoryThrows_showsError() = runTest(dispatcher) {
+        val repository = FakeRepository { throw IllegalStateException("offline") }
 
+        val viewModel = RecipeListViewModel(repository)
         advanceUntilIdle()
 
         assertEquals(RecipeListUiState.Error, viewModel.uiState.value)
     }
 
     @Test
-    fun retryAfterAnErrorLoadsTheRecipes() = runTest(dispatcher) {
+    fun load_afterAnError_showsLoadingThenRecipes() = runTest(dispatcher) {
         val repository = FakeRepository { throw IllegalStateException("offline") }
         val viewModel = RecipeListViewModel(repository)
         advanceUntilIdle()
-
         repository.result = { recipes }
+
         viewModel.load()
 
         assertEquals(RecipeListUiState.Loading, viewModel.uiState.value)

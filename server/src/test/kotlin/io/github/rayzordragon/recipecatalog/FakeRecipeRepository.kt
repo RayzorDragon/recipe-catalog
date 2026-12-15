@@ -1,7 +1,7 @@
 package io.github.rayzordragon.recipecatalog
 
-/** A [RecipeRepository] for route tests that don't need a database. */
-class InMemoryRecipeRepository(initial: List<Recipe> = emptyList()) : RecipeRepository {
+/** An in-memory [RecipeRepository] fake for route tests that don't need a database. */
+class FakeRecipeRepository(initial: List<Recipe> = emptyList()) : RecipeRepository {
     private val recipes = LinkedHashMap<String, Recipe>().apply { initial.forEach { put(it.id, it) } }
 
     override suspend fun all() = recipes.values.toList()

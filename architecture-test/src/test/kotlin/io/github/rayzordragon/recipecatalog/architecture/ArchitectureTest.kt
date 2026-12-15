@@ -18,7 +18,7 @@ import kotlin.test.fail
 class ArchitectureTest {
 
     @Test
-    fun `ViewModels and their UiState use no UI types`() {
+    fun viewModels_inAppShared_importNoUiTypes() {
         val viewModelFiles = appProductionFiles.filter { file ->
             file.classes().any { cls ->
                 cls.name.endsWith("ViewModel") || cls.parents().any { it.name == "ViewModel" }
@@ -35,7 +35,7 @@ class ArchitectureTest {
     }
 
     @Test
-    fun `data layer uses no UI and no feature code`() {
+    fun dataPackage_inAppShared_importsNoUiOrFeatureCode() {
         val dataFiles = appProductionFiles.filter { it.appSubpackage() == DATA }
         requireFound(dataFiles, "files in the app's data package")
 
@@ -55,7 +55,7 @@ class ArchitectureTest {
     }
 
     @Test
-    fun `features do not import other features`() {
+    fun featurePackages_inAppShared_importNoOtherFeature() {
         val featureFiles = appProductionFiles.filter { file ->
             file.appSubpackage().let { it != null && it !in NON_FEATURE_PACKAGES }
         }
@@ -77,7 +77,7 @@ class ArchitectureTest {
     }
 
     @Test
-    fun `core uses no Compose, Ktor, database or platform APIs`() {
+    fun core_productionSource_importsNoComposeKtorDatabaseOrPlatformApis() {
         val coreFiles = productionFiles.filter { it.relativePath().startsWith("core/") }
         requireFound(coreFiles, "files in :core")
 
@@ -90,7 +90,7 @@ class ArchitectureTest {
     }
 
     @Test
-    fun `core build declares no Compose, Ktor or Android dependencies`() {
+    fun coreBuildFile_dependencies_declareNoComposeKtorOrAndroidLibraries() {
         val buildFile = File(projectRoot, "core/build.gradle.kts")
         val violations = buildFile.readLines()
             .mapIndexedNotNull { index, line ->
@@ -106,6 +106,37 @@ class ArchitectureTest {
         assertNone(
             rule = ":core depends on no Compose, Ktor or AndroidX library (ADR 3)",
             violations = violations,
+        )
+    }
+
+    @Test
+    fun testFunctions_allModules_followSubjectSituationExpectedNames() {
+        val testFunctions = testFiles.flatMap { file ->
+            file.functions(includeNested = true, includeLocal = false)
+                .filter { function -> function.annotations.any { it.name == "Test" } }
+                .map { file to it }
+        }
+        requireFound(testFunctions.map { it.first }.distinct(), "test files with @Test functions")
+
+        val violations = testFunctions
+            .filterNot { (_, function) -> TEST_NAME.matches(function.name) }
+            .map { (file, function) -> "${file.relativePath()}: ${function.name}" }
+        assertNone(
+            rule = "Test names are subject_situation_expectedResult: three lowerCamelCase parts " +
+                "joined by single underscores, e.g. formatText_noTextProvided_returnsEmptyString (ADR 6)",
+            violations = violations,
+        )
+    }
+
+    @Test
+    fun testFiles_allModules_importNoMockingLibrary() {
+        requireFound(testFiles, "test files")
+
+        assertNoImports(
+            rule = "Tests use hand-written fakes, not a mocking library (ADR 6): " +
+                "no MockK, Mockito, Mokkery or Mockative",
+            files = testFiles,
+            forbidden = MOCKING_IMPORTS,
         )
     }
 
@@ -168,6 +199,15 @@ class ArchitectureTest {
             Regex("""(java|javax)\..+"""),
         )
 
+        val TEST_NAME = Regex("""^[a-z][a-zA-Z0-9]*_[a-z][a-zA-Z0-9]*_[a-z][a-zA-Z0-9]*$""")
+
+        val MOCKING_IMPORTS = listOf(
+            Regex("""io\.mockk\..+"""),
+            Regex("""org\.mockito\..+"""),
+            Regex("""dev\.mokkery\..+"""),
+            Regex("""io\.mockative\..+"""),
+        )
+
         val CORE_FORBIDDEN_DEPENDENCY = Regex("""^(compose|ktor|androidx)\b""")
 
         val projectRoot: File by lazy {
@@ -177,6 +217,10 @@ class ArchitectureTest {
 
         val productionFiles: List<KoFileDeclaration> by lazy {
             Konsist.scopeFromProduction().files.filterNot { it.path.contains("/build/") }
+        }
+
+        val testFiles: List<KoFileDeclaration> by lazy {
+            Konsist.scopeFromTest().files.filterNot { it.path.contains("/build/") }
         }
 
         val appProductionFiles: List<KoFileDeclaration> by lazy {

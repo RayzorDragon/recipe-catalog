@@ -35,7 +35,7 @@ In Android Studio, the run dropdown has `app.androidApp`, `app.iosApp` and `serv
 
 ## Architecture
 
-Follow [docs/architecture.md](docs/architecture.md) (five ADRs). To break a rule, change its ADR first, in its own PR. In short:
+Follow [docs/architecture.md](docs/architecture.md) (six ADRs). To break a rule, change its ADR first, in its own PR. In short:
 
 - **Compose first.** Go native only for a stated reason, at the lowest tier: platform service interface (no view) → native component via `expect` composable / Swift `NativeViewFactory` → native screen on a shared ViewModel. Never a second, native navigation stack.
 - **ViewModels and UiState use no UI types** (no Compose UI/foundation/material, no resource lookups); screens turn state into UI.
@@ -50,6 +50,16 @@ Follow [docs/architecture.md](docs/architecture.md) (five ADRs). To break a rule
 - **Navigation:** Navigation 3 (Navigation Compose 2.10 if the multiplatform artifact isn't stable). `@Serializable` routes carry ids, not objects; one back stack owned by the app root; features raise callbacks instead of pushing other features' routes.
 - **Planned pieces** (Route classes, `DataError`, Koin, Navigation 3, feature modules) arrive with the ticket that first needs them; don't add them early.
 - `./gradlew :architecture-test:test` checks the rules it can read from imports; CI runs it.
+
+## Testing
+
+Follow ADR 6 in [docs/architecture.md](docs/architecture.md#adr-6-testing). In short:
+
+- **Names:** `subject_situation_expectedResult`, three lowerCamelCase parts, e.g. `formatText_noTextProvided_returnsEmptyString`. The subject is the function, event or endpoint; the class name says which class. No backticked names.
+- **Body:** arrange, act, assert as three blocks separated by blank lines, with one action.
+- **Fakes, not mocks:** hand-written `FakeX` classes implementing our interfaces; no MockK, Mockito, Mokkery or Mockative. Ktor's `MockEngine` and `testApplication` are fine.
+- **Where:** shared code (`:core`, ViewModels, use cases, the app data layer) is tested in `commonTest` so it runs on iOS too; server routes with `testApplication`; server repositories against Testcontainers Postgres.
+- Every ViewModel, repository and route has tests. `./gradlew :architecture-test:test` checks names and mocking imports.
 
 ## Environment
 
