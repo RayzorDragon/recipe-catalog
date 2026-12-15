@@ -43,6 +43,14 @@ jobs:
           :app:shared:testAndroidHostTest
           :app:androidApp:assembleDebug
 
+      # LocalizationTest lists strings each language lacks (they show in
+      # English); put the list on the run's summary page.
+      - name: Translation report
+        if: always()
+        run: |
+          cat architecture-test/build/reports/translations/annotations.txt || true
+          cat architecture-test/build/reports/translations/missing.md >> "$GITHUB_STEP_SUMMARY" || true
+
       - name: Upload test reports
         if: failure()
         uses: actions/upload-artifact@v7
