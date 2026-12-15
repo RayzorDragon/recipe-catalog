@@ -1,0 +1,42 @@
+package io.github.rayzordragon.recipecatalog
+
+import com.zaxxer.hikari.HikariConfig
+import com.zaxxer.hikari.HikariDataSource
+import org.flywaydb.core.Flyway
+
+/**
+ * Opens a connection pool and brings the schema up to date by running the
+ * Flyway migrations in `src/main/resources/db/migration`.
+ *
+ * Startup waits for the database for up to about two minutes (it may still be
+ * starting after a NAS reboot). After that, the pool replaces broken
+ * connections on its own, so a database restart needs no server restart.
+ */
+fun openDatabase(config: DatabaseConfig): HikariDataSource {
+    val dataSource = HikariDataSource(
+        HikariConfig().apply {
+            jdbcUrl = config.url
+            username = config.user
+            password = config.password
+            maximumPoolSize = 5
+            poolName = "recipe-catalog"
+            // While the database is down, fail requests after 5 s instead of 30.
+            connectionTimeout = 5_000
+            // Don't fail on start if the database is down: Flyway's retries
+            // below decide how long to wait.
+            initializationFailTimeout = -1
+        },
+    )
+    try {
+        Flyway.configure()
+            .dataSource(dataSource)
+            .connectRetries(12)
+            .connectRetriesInterval(10)
+            .load()
+            .migrate()
+    } catch (e: Exception) {
+        dataSource.close()
+        throw e
+    }
+    return dataSource
+}

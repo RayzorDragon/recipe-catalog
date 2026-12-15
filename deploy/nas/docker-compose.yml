@@ -3,12 +3,50 @@
 name: recipe-catalog
 
 services:
+  db:
+    image: postgres:18
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: recipe_catalog
+      POSTGRES_USER: recipe_catalog
+      # From .env next to this file, never committed.
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env (see README.md)}
+    # Runs as the image's postgres user from the start, so it needs no
+    # capabilities. A new named volume takes that user's ownership from the image.
+    user: postgres
+    volumes:
+      - db-data:/var/lib/postgresql
+    # No published ports: only the server, on the internal network, can reach
+    # it. Nothing outside the NAS (or on the LAN) can connect.
+    networks: [internal]
+    read_only: true
+    tmpfs:
+      - /tmp
+      - /var/run/postgresql:uid=999,gid=999,mode=0775
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    shm_size: 128m
+    healthcheck:
+      test: ["CMD", "pg_isready", "-U", "recipe_catalog", "-d", "recipe_catalog"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 30s
+    cpu_shares: 512
+    mem_limit: 512m
+
   server:
     image: ghcr.io/rayzordragon/recipe-catalog-server:latest
     restart: unless-stopped
     environment:
       PORT: "8080"
       LOG_LEVEL: ${LOG_LEVEL:-INFO}
+      DATABASE_URL: jdbc:postgresql://db:5432/recipe_catalog
+      DATABASE_USER: recipe_catalog
+      DATABASE_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env (see README.md)}
+    depends_on:
+      db:
+        condition: service_healthy
     # No published ports and no volumes: only cloudflared can reach it, and it
     # sees nothing on the NAS. The image's HEALTHCHECK reports its state.
     networks: [internal]
@@ -45,3 +83,8 @@ networks:
   internal:
     internal: true
   egress: {}
+
+volumes:
+  # The database files, in Docker's storage on the NAS volume. Survives
+  # container updates and restarts; removed only by `docker compose down -v`.
+  db-data:

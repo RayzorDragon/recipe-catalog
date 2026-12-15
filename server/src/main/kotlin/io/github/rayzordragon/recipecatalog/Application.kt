@@ -11,8 +11,13 @@ import io.ktor.server.routing.*
 const val DEFAULT_PORT = 8080
 
 fun main() {
-    embeddedServer(Netty, port = portFrom(System.getenv("PORT")), host = "0.0.0.0", module = Application::module)
-        .start(wait = true)
+    val port = portFrom(System.getenv("PORT"))
+    val dataSource = openDatabase(DatabaseConfig.fromEnvironment())
+    val recipes = PostgresRecipeRepository(dataSource)
+    embeddedServer(Netty, port = port, host = "0.0.0.0") {
+        monitor.subscribe(ApplicationStopped) { dataSource.close() }
+        module(recipes)
+    }.start(wait = true)
 }
 
 /**
@@ -26,7 +31,7 @@ fun portFrom(value: String?): Int {
     return port
 }
 
-fun Application.module() {
+fun Application.module(recipes: RecipeRepository) {
     install(ContentNegotiation) {
         json()
     }
@@ -38,7 +43,7 @@ fun Application.module() {
             call.respondText("OK")
         }
         get("/recipes") {
-            call.respond(sampleRecipes)
+            call.respond(recipes.all())
         }
     }
 }

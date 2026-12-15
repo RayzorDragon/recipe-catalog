@@ -12,7 +12,7 @@ import kotlin.test.*
 class ApplicationTest {
 
     private fun testApp(block: suspend ApplicationTestBuilder.() -> Unit) = testApplication {
-        application { module() }
+        application { module(InMemoryRecipeRepository(sampleRecipes)) }
         block()
     }
 

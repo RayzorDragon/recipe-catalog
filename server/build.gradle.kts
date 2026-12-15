@@ -16,7 +16,29 @@ dependencies {
     implementation(libs.ktor.serverNetty)
     implementation(libs.ktor.serverContentNegotiation)
     implementation(libs.ktor.serializationKotlinxJson)
+    implementation(libs.exposed.core)
+    implementation(libs.exposed.jdbc)
+    implementation(libs.flyway.core)
+    implementation(libs.flyway.postgresql)
+    implementation(libs.hikaricp)
+    implementation(libs.postgresql)
     testImplementation(libs.ktor.serverTestHost)
     testImplementation(libs.ktor.clientContentNegotiation)
     testImplementation(libs.kotlin.testJunit)
+    testImplementation(libs.testcontainers.postgresql)
+}
+
+// `./gradlew :server:run` talks to the local dev database from
+// deploy/dev/docker-compose.yml unless DATABASE_URL and DATABASE_USER are set.
+// That database accepts local connections without a password.
+tasks.named<JavaExec>("run") {
+    environment(
+        "DATABASE_URL",
+        providers.environmentVariable("DATABASE_URL")
+            .orElse("jdbc:postgresql://localhost:5432/recipe_catalog").get(),
+    )
+    environment(
+        "DATABASE_USER",
+        providers.environmentVariable("DATABASE_USER").orElse("recipe_catalog").get(),
+    )
 }

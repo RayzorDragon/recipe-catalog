@@ -5,8 +5,10 @@
 #   ./gradlew :server:buildFatJar
 #   docker build -t recipe-catalog-server server
 #
-# Config comes only from environment variables (PORT, LOG_LEVEL); the server
-# keeps no state on disk, so the same image runs on the NAS and on Cloud Run.
+# Config comes only from environment variables (DATABASE_URL, DATABASE_USER,
+# DATABASE_PASSWORD, PORT, LOG_LEVEL); recipes live in PostgreSQL and the
+# server keeps no state on disk, so the same image runs on the NAS and on
+# Cloud Run.
 
 FROM eclipse-temurin:21-jre-noble
 
