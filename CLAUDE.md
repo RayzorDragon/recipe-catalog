@@ -74,6 +74,8 @@ Follow ADR 6 and ADR 7 in [docs/architecture.md](docs/architecture.md#adr-6-test
 
 - **Jira project RC.** Every change belongs to a ticket. Branch names: `RC-<n>-short-description`. Commit subjects start with the key: `RC-<n> Add …`.
 - **Never commit to `main` directly.** Work on a branch, push, open a PR, and let the user review and merge.
+- **Ticket labels and order:** `needs-external` marks tickets that need an outside account, service, key or hosting change (developer accounts, Firebase, APNs/FCM, email, an AI API, app stores, the NAS, a domain). `needs-human` marks tickets that need a person's design, language skills or decision. Order comes from priority and the "blocks" links between tickets. Label new tickets that fit either description.
+- **`/next-ticket`** (`.claude/skills/next-ticket/`) builds the next ticket: it finishes a merged ticket, picks the highest-priority unlabelled To Do ticket whose blockers are Done, builds it, opens a PR and stops. It handles one ticket at a time and never merges. `/next-ticket RC-<n>` builds a given ticket.
 - `.claude/settings.json` makes Claude Code ask before every `git push` and blocks force pushes, `git reset --hard` and `gh pr merge`. Merging is always the user's call.
 - Dependabot opens weekly update PRs (`deps: …`) for Gradle and GitHub Actions. They're the one exception to the `RC-<n>` naming; review them like any other PR once CI passes.
 - All user-facing strings go in Compose resources (`app/shared/src/commonMain/composeResources/values/strings.xml`) and are read with `stringResource(Res.string.…)`. No hard-coded UI text; localization is planned.
