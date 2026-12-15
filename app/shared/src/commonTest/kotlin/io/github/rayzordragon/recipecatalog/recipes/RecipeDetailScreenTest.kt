@@ -1,6 +1,14 @@
 package io.github.rayzordragon.recipecatalog.recipes
 
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.ExperimentalTestApi
+import androidx.compose.ui.test.getBoundsInRoot
+import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performSemanticsAction
+import androidx.compose.ui.text.TextLayoutResult
+import androidx.compose.ui.unit.Density
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
@@ -13,8 +21,11 @@ import org.jetbrains.compose.resources.getString
 import recipecatalog.app.shared.generated.resources.Res
 import recipecatalog.app.shared.generated.resources.navigate_back
 import recipecatalog.app.shared.generated.resources.recipe_ingredients_heading
+import recipecatalog.app.shared.generated.resources.recipe_steps_heading
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
+import kotlin.test.assertTrue
 
 @OptIn(ExperimentalTestApi::class)
 class RecipeDetailScreenTest : ScreenTest() {
@@ -76,6 +87,54 @@ class RecipeDetailScreenTest : ScreenTest() {
         setContent { RecipeDetailScreen(recipe, onBack = {}) }
 
         onNodeWithText(getString(Res.string.recipe_ingredients_heading)).assertDoesNotExist()
+    }
+
+    private val fiveSteps = listOf(
+        "Whisk the dry ingredients.",
+        "Whisk the wet ingredients.",
+        "Combine them.",
+        "Heat the pan.",
+        "Cook until golden.",
+    )
+
+    @Test
+    fun content_fiveSteps_showsThemNumberedOneToFiveInOrder() = runComposeUiTest {
+        setContent { RecipeDetailScreen(recipe.copy(steps = fiveSteps), onBack = {}) }
+
+        onNodeWithText(getString(Res.string.recipe_steps_heading)).assertIsDisplayed()
+        val stepTops = fiveSteps.map { onNodeWithText(it, useUnmergedTree = true).getBoundsInRoot().top }
+        val numberTops = (1..5).map { onNodeWithText("$it.", useUnmergedTree = true).getBoundsInRoot().top }
+        assertEquals(stepTops.sorted(), stepTops, "steps should be shown in order")
+        assertEquals(stepTops, numberTops, "each number should sit beside its step")
+    }
+
+    @Test
+    fun content_longStepAtLargestTextSize_wrapsFullyWithoutClipping() = runComposeUiTest {
+        val longStep = "Fold the whipped egg whites into the batter in three additions, " +
+            "turning the bowl a quarter turn each time and stopping as soon as no white streaks remain."
+        setContent {
+            // 3x covers iOS's largest accessibility size; Android tops out at 2x.
+            val density = LocalDensity.current
+            CompositionLocalProvider(LocalDensity provides Density(density.density, fontScale = 3f)) {
+                RecipeDetailScreen(recipe.copy(steps = listOf("Preheat.", longStep)), onBack = {})
+            }
+        }
+
+        val step = onNodeWithText(longStep, useUnmergedTree = true).performScrollTo()
+
+        val layouts = mutableListOf<TextLayoutResult>()
+        step.performSemanticsAction(SemanticsActions.GetTextLayoutResult) { it(layouts) }
+        val layout = layouts.single()
+        assertTrue(layout.lineCount > 3, "the step should wrap onto several lines, had ${layout.lineCount}")
+        assertFalse(layout.hasVisualOverflow, "no part of the step should be cut off")
+        step.assertIsDisplayed()
+    }
+
+    @Test
+    fun content_recipeWithoutSteps_showsNoStepsHeading() = runComposeUiTest {
+        setContent { RecipeDetailScreen(recipe, onBack = {}) }
+
+        onNodeWithText(getString(Res.string.recipe_steps_heading)).assertDoesNotExist()
     }
 
     @Test

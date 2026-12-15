@@ -15,8 +15,14 @@ data class ValidationErrors(val errors: List<FieldError>)
  * empty list if it's valid. The server runs this before saving; the recipe
  * form (RC-13) can run the same checks before sending.
  */
-fun Recipe.validate(): List<FieldError> = ingredients.flatMapIndexed { index, ingredient ->
-    ingredient.validate("ingredients[$index]")
+fun Recipe.validate(): List<FieldError> = buildList {
+    ingredients.forEachIndexed { index, ingredient -> addAll(ingredient.validate("ingredients[$index]")) }
+    if (steps.isEmpty()) {
+        add(FieldError("steps", "At least one step is required."))
+    }
+    steps.forEachIndexed { index, step ->
+        if (step.isBlank()) add(FieldError("steps[$index]", "A step can't be empty."))
+    }
 }
 
 private fun Ingredient.validate(path: String): List<FieldError> = buildList {

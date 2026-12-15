@@ -5,7 +5,7 @@ import kotlin.test.assertEquals
 
 class RecipeValidationTest {
 
-    private fun recipeWith(vararg ingredients: Ingredient) = Recipe("a", "A", "", ingredients.toList())
+    private fun recipeWith(vararg ingredients: Ingredient) = Recipe("a", "A", "", ingredients.toList(), steps = listOf("Mix."))
 
     @Test
     fun validate_validIngredients_returnsNoErrors() {
@@ -18,6 +18,25 @@ class RecipeValidationTest {
         val errors = recipe.validate()
 
         assertEquals(emptyList(), errors)
+    }
+
+    @Test
+    fun validate_noSteps_namesTheStepsField() {
+        val recipe = Recipe("a", "A", "", steps = emptyList())
+
+        val errors = recipe.validate()
+
+        assertEquals(listOf(FieldError("steps", "At least one step is required.")), errors)
+    }
+
+    @Test
+    fun validate_emptyOrWhitespaceStep_namesThatStep() {
+        val recipe = Recipe("a", "A", "", steps = listOf("Mix.", "", "Bake.", " \t\n "))
+
+        val errors = recipe.validate()
+
+        assertEquals(listOf("steps[1]", "steps[3]"), errors.map { it.field })
+        assertEquals("A step can't be empty.", errors.first().message)
     }
 
     @Test

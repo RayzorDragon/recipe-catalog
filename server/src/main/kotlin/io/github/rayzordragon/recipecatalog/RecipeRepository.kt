@@ -21,7 +21,7 @@ interface RecipeRepository {
 
     suspend fun byId(id: String): Recipe?
 
-    /** Adds [recipe], or replaces the one with the same id, ingredients included. */
+    /** Adds [recipe], or replaces the one with the same id, ingredients and steps included. */
     suspend fun save(recipe: Recipe)
 }
 
@@ -45,21 +45,33 @@ private object IngredientsTable : Table("recipe_ingredients") {
     override val primaryKey = PrimaryKey(recipeId, position)
 }
 
+/** The `recipe_steps` table, created by the V4 migration. */
+private object StepsTable : Table("recipe_steps") {
+    val recipeId = text("recipe_id")
+    val position = integer("position")
+    val text = text("text")
+    override val primaryKey = PrimaryKey(recipeId, position)
+}
+
 class PostgresRecipeRepository(dataSource: DataSource) : RecipeRepository {
     private val database = Database.connect(dataSource)
 
     override suspend fun all(): List<Recipe> = query {
         val ingredients = ingredientsByRecipe()
+        val steps = stepsByRecipe()
         RecipesTable.selectAll()
             .orderBy(RecipesTable.addedOrder)
-            .map { it.toRecipe(ingredients[it[RecipesTable.id]].orEmpty()) }
+            .map {
+                val id = it[RecipesTable.id]
+                it.toRecipe(ingredients[id].orEmpty(), steps[id].orEmpty())
+            }
     }
 
     override suspend fun byId(id: String): Recipe? = query {
         RecipesTable.selectAll()
             .where { RecipesTable.id eq id }
             .singleOrNull()
-            ?.toRecipe(ingredientsByRecipe(id)[id].orEmpty())
+            ?.toRecipe(ingredientsByRecipe(id)[id].orEmpty(), stepsByRecipe(id)[id].orEmpty())
     }
 
     override suspend fun save(recipe: Recipe) {
@@ -69,7 +81,7 @@ class PostgresRecipeRepository(dataSource: DataSource) : RecipeRepository {
                 it[title] = recipe.title
                 it[body] = recipe.body
             }
-            // Replace the whole list: simpler than diffing, and keeps positions 0..n-1.
+            // Replace the whole lists: simpler than diffing, and keeps positions 0..n-1.
             IngredientsTable.deleteWhere { recipeId eq recipe.id }
             IngredientsTable.batchInsert(recipe.ingredients.withIndex()) { (index, ingredient) ->
                 this[IngredientsTable.recipeId] = recipe.id
@@ -78,6 +90,12 @@ class PostgresRecipeRepository(dataSource: DataSource) : RecipeRepository {
                 this[IngredientsTable.quantity] = ingredient.quantity
                 this[IngredientsTable.unit] = ingredient.unit
                 this[IngredientsTable.note] = ingredient.note
+            }
+            StepsTable.deleteWhere { recipeId eq recipe.id }
+            StepsTable.batchInsert(recipe.steps.withIndex()) { (index, step) ->
+                this[StepsTable.recipeId] = recipe.id
+                this[StepsTable.position] = index
+                this[StepsTable.text] = step
             }
         }
     }
@@ -94,11 +112,24 @@ class PostgresRecipeRepository(dataSource: DataSource) : RecipeRepository {
             .groupBy({ it[IngredientsTable.recipeId] }, { it.toIngredient() })
     }
 
-    private fun ResultRow.toRecipe(ingredients: List<Ingredient>) = Recipe(
+    /** Step texts in order, grouped by recipe id: for one recipe, or all if [onlyRecipeId] is null. */
+    private fun stepsByRecipe(onlyRecipeId: String? = null): Map<String, List<String>> {
+        val rows = if (onlyRecipeId == null) {
+            StepsTable.selectAll()
+        } else {
+            StepsTable.selectAll().where { StepsTable.recipeId eq onlyRecipeId }
+        }
+        return rows
+            .orderBy(StepsTable.recipeId to SortOrder.ASC, StepsTable.position to SortOrder.ASC)
+            .groupBy({ it[StepsTable.recipeId] }, { it[StepsTable.text] })
+    }
+
+    private fun ResultRow.toRecipe(ingredients: List<Ingredient>, steps: List<String>) = Recipe(
         id = this[RecipesTable.id],
         title = this[RecipesTable.title],
         body = this[RecipesTable.body],
         ingredients = ingredients,
+        steps = steps,
     )
 
     private fun ResultRow.toIngredient() = Ingredient(
