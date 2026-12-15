@@ -20,6 +20,14 @@
     <!-- The number before each step: "1." -->
     <string name="step_number">%1$d.</string>
 
+    <!-- Servings and yield under the title (RC-25): "Serves 4" -->
+    <plurals name="recipe_serves">
+        <item quantity="one">Serves %1$d</item>
+        <item quantity="other">Serves %1$d</item>
+    </plurals>
+    <!-- Servings and yield together: "Serves 8 · 1 pie" -->
+    <string name="recipe_serves_and_yield">%1$s · %2$s</string>
+
     <!-- Recipe notes and source credit (RC-21). -->
     <string name="recipe_notes_heading">Notes</string>
     <string name="recipe_source_heading">Source</string>

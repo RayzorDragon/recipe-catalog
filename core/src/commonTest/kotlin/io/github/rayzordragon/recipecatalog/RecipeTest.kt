@@ -3,6 +3,7 @@ package io.github.rayzordragon.recipecatalog
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.int
 import kotlinx.serialization.json.jsonPrimitive
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -22,6 +23,8 @@ class RecipeTest {
         notes = "Rest the batter for 10 minutes.",
         language = "en-GB",
         source = RecipeSource(name = "Family cookbook", author = "Ana", url = "https://example.com/pancakes"),
+        servings = 4,
+        yieldLabel = "12 pancakes",
     )
 
     @Test
@@ -40,7 +43,7 @@ class RecipeTest {
         val fields = Json.parseToJsonElement(json).jsonObject
 
         assertEquals(
-            setOf("id", "title", "body", "ingredients", "steps", "notes", "language", "source"),
+            setOf("id", "title", "body", "ingredients", "steps", "notes", "language", "source", "servings", "yield"),
             fields.keys,
         )
         assertEquals("Pancakes", fields.getValue("title").jsonPrimitive.content)
@@ -84,6 +87,16 @@ class RecipeTest {
 
         assertEquals(emptyList(), decoded.ingredients)
         assertEquals(emptyList(), decoded.steps)
+    }
+
+    @Test
+    fun encodeToString_recipeWithServingsAndYield_writesThemAsANumberAndYield() {
+        val json = Json.encodeToString(recipe)
+
+        val fields = Json.parseToJsonElement(json).jsonObject
+
+        assertEquals(4, fields.getValue("servings").jsonPrimitive.int)
+        assertEquals("12 pancakes", fields.getValue("yield").jsonPrimitive.content)
     }
 
     @Test

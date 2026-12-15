@@ -201,6 +201,24 @@ class PostgresRecipeRepositoryTest {
     }
 
     @Test
+    fun save_recipeWithServingsAndYield_readsThemBack() = withRepository { recipes ->
+        val recipe = Recipe("pie", "Apple Pie", "", steps = listOf("Bake."), servings = 8, yieldLabel = "1 pie")
+
+        recipes.save(recipe)
+
+        assertEquals(recipe, recipes.byId("pie"))
+    }
+
+    @Test
+    fun save_zeroServings_throwsAndSavesNothing() = withRepository { recipes ->
+        val recipe = Recipe("a", "A", "", servings = 0)
+
+        assertFails { recipes.save(recipe) }
+
+        assertNull(recipes.byId("a"))
+    }
+
+    @Test
     fun byId_unknownId_returnsNull() = withRepository { recipes ->
         val recipe = recipes.byId("no-such-recipe")
 

@@ -5,7 +5,7 @@ import kotlin.test.assertEquals
 
 class RecipeValidationTest {
 
-    private fun recipeWith(vararg ingredients: Ingredient) = Recipe("a", "A", "", ingredients.toList(), steps = listOf("Mix."))
+    private fun recipeWith(vararg ingredients: Ingredient) = Recipe("a", "A", "", ingredients.toList(), steps = listOf("Mix."), servings = 4)
 
     @Test
     fun validate_validIngredients_returnsNoErrors() {
@@ -20,7 +20,7 @@ class RecipeValidationTest {
         assertEquals(emptyList(), errors)
     }
 
-    private val valid = Recipe("a", "A", "", steps = listOf("Mix."))
+    private val valid = Recipe("a", "A", "", steps = listOf("Mix."), servings = 4)
 
     @Test
     fun validate_wellFormedLanguageTags_returnsNoErrors() {
@@ -68,8 +68,44 @@ class RecipeValidationTest {
     }
 
     @Test
+    fun validate_servingsZeroOrNegative_namesTheServingsField() {
+        val servings = listOf(0, -1, Int.MIN_VALUE)
+
+        val errors = servings.map { valid.copy(servings = it).validate().map(FieldError::field) }
+
+        assertEquals(List(servings.size) { listOf("servings") }, errors)
+    }
+
+    @Test
+    fun validate_noServings_namesTheServingsField() {
+        val recipe = valid.copy(servings = null)
+
+        val errors = recipe.validate()
+
+        assertEquals(listOf(FieldError("servings", "Servings is required.")), errors)
+    }
+
+    @Test
+    fun validate_oneServingWithYield_returnsNoErrors() {
+        val recipe = valid.copy(servings = 1, yieldLabel = "1 loaf")
+
+        val errors = recipe.validate()
+
+        assertEquals(emptyList(), errors)
+    }
+
+    @Test
+    fun validate_blankYield_namesTheYieldField() {
+        val recipe = valid.copy(yieldLabel = "  ")
+
+        val errors = recipe.validate()
+
+        assertEquals(listOf("yield"), errors.map { it.field })
+    }
+
+    @Test
     fun validate_noSteps_namesTheStepsField() {
-        val recipe = Recipe("a", "A", "", steps = emptyList())
+        val recipe = Recipe("a", "A", "", steps = emptyList(), servings = 4)
 
         val errors = recipe.validate()
 
@@ -78,7 +114,7 @@ class RecipeValidationTest {
 
     @Test
     fun validate_emptyOrWhitespaceStep_namesThatStep() {
-        val recipe = Recipe("a", "A", "", steps = listOf("Mix.", "", "Bake.", " \t\n "))
+        val recipe = Recipe("a", "A", "", steps = listOf("Mix.", "", "Bake.", " \t\n "), servings = 4)
 
         val errors = recipe.validate()
 

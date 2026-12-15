@@ -86,7 +86,7 @@ class ApplicationTest {
 
     @Test
     fun receiveValidRecipe_blankStep_responds400NamingTheStep() = testValidation {
-        val body = """{"id":"a","title":"A","body":"","steps":["Pour.","   "]}"""
+        val body = """{"id":"a","title":"A","body":"","steps":["Pour.","   "],"servings":2}"""
 
         val response = client.post("/validate") {
             contentType(ContentType.Application.Json)
@@ -99,8 +99,35 @@ class ApplicationTest {
     }
 
     @Test
+    fun receiveValidRecipe_servingsZeroOrNegative_responds400NamingTheField() = testValidation {
+        val statuses = listOf(0, -3).map { servings ->
+            val body = """{"id":"a","title":"A","body":"","steps":["Pour."],"servings":$servings}"""
+            client.post("/validate") {
+                contentType(ContentType.Application.Json)
+                setBody(body)
+            }
+        }
+
+        assertEquals(listOf(HttpStatusCode.BadRequest, HttpStatusCode.BadRequest), statuses.map { it.status })
+        val fields = statuses.map { Json.decodeFromString<ValidationErrors>(it.bodyAsText()).errors.map(FieldError::field) }
+        assertEquals(listOf(listOf("servings"), listOf("servings")), fields)
+    }
+
+    @Test
+    fun receiveValidRecipe_servingsNotAWholeNumber_responds400() = testValidation {
+        val body = """{"id":"a","title":"A","body":"","steps":["Pour."],"servings":2.5}"""
+
+        val response = client.post("/validate") {
+            contentType(ContentType.Application.Json)
+            setBody(body)
+        }
+
+        assertEquals(HttpStatusCode.BadRequest, response.status)
+    }
+
+    @Test
     fun receiveValidRecipe_invalidLanguage_responds400NamingTheField() = testValidation {
-        val body = """{"id":"a","title":"A","body":"","steps":["Pour."],"language":"english"}"""
+        val body = """{"id":"a","title":"A","body":"","steps":["Pour."],"servings":2,"language":"english"}"""
 
         val response = client.post("/validate") {
             contentType(ContentType.Application.Json)
@@ -126,7 +153,7 @@ class ApplicationTest {
 
     @Test
     fun receiveValidRecipe_unitNotOnTheList_responds400NamingTheField() = testValidation {
-        val body = """{"id":"a","title":"A","body":"","ingredients":[{"name":"milk","quantity":2,"unit":"cups"}],"steps":["Pour."]}"""
+        val body = """{"id":"a","title":"A","body":"","ingredients":[{"name":"milk","quantity":2,"unit":"cups"}],"steps":["Pour."],"servings":2}"""
 
         val response = client.post("/validate") {
             contentType(ContentType.Application.Json)
@@ -140,7 +167,7 @@ class ApplicationTest {
 
     @Test
     fun receiveValidRecipe_validRecipe_passesItOn() = testValidation {
-        val body = """{"id":"a","title":"A","body":"","ingredients":[{"name":"milk","quantity":2,"unit":"cup"}],"steps":["Pour."]}"""
+        val body = """{"id":"a","title":"A","body":"","ingredients":[{"name":"milk","quantity":2,"unit":"cup"}],"steps":["Pour."],"servings":2}"""
 
         val response = client.post("/validate") {
             contentType(ContentType.Application.Json)
