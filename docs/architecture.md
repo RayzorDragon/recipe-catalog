@@ -153,7 +153,7 @@ Everything app-side is in one module, `:app:shared`. Feature modules give enforc
    io.github.rayzordragon.recipecatalog
    ├── App.kt, navigation/   the only place that knows every feature
    ├── data/                 repositories, HTTP client, DataError
-   ├── designsystem/         theme and shared components
+   ├── designsystem/         theme (the only place colors and sizes are written) and shared components
    ├── platform/             Tier 1 services and Tier 2 expect composables (ADR 1)
    └── recipes/              feature: list and detail (later editor/, auth/, …)
    ```

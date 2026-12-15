@@ -1,6 +1,5 @@
 package io.github.rayzordragon.recipecatalog
 
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -13,6 +12,7 @@ import androidx.navigationevent.compose.NavigationBackHandler
 import androidx.navigationevent.compose.rememberNavigationEventState
 import io.github.rayzordragon.recipecatalog.data.KtorRecipeRepository
 import io.github.rayzordragon.recipecatalog.data.createHttpClient
+import io.github.rayzordragon.recipecatalog.designsystem.RecipeCatalogTheme
 import io.github.rayzordragon.recipecatalog.recipes.RecipeDetailScreen
 import io.github.rayzordragon.recipecatalog.recipes.RecipeListScreen
 import io.github.rayzordragon.recipecatalog.recipes.RecipeListUiState
@@ -25,7 +25,7 @@ import io.github.rayzordragon.recipecatalog.recipes.RecipeListViewModel
  */
 @Composable
 fun App(apiBaseUrl: String) {
-    MaterialTheme {
+    RecipeCatalogTheme {
         val viewModel = viewModel {
             val client = createHttpClient()
             RecipeListViewModel(KtorRecipeRepository(client, apiBaseUrl)).also { it.addCloseable(client) }
