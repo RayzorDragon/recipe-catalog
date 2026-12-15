@@ -18,6 +18,7 @@ class RecipeTest {
             Ingredient("acorn squash", quantity = 2.0),
             Ingredient("salt", note = "to taste"),
         ),
+        steps = listOf("Mix the batter.", "Cook on a hot pan."),
     )
 
     @Test
@@ -35,7 +36,7 @@ class RecipeTest {
 
         val fields = Json.parseToJsonElement(json).jsonObject
 
-        assertEquals(setOf("id", "title", "body", "ingredients"), fields.keys)
+        assertEquals(setOf("id", "title", "body", "ingredients", "steps"), fields.keys)
         assertEquals("Pancakes", fields.getValue("title").jsonPrimitive.content)
     }
 
@@ -52,6 +53,15 @@ class RecipeTest {
     }
 
     @Test
+    fun encodeToString_recipeWithSteps_writesThemAsAnOrderedArrayOfStrings() {
+        val json = Json.encodeToString(recipe)
+
+        val steps = Json.parseToJsonElement(json).jsonObject.getValue("steps").jsonArray
+
+        assertEquals(listOf("Mix the batter.", "Cook on a hot pan."), steps.map { it.jsonPrimitive.content })
+    }
+
+    @Test
     fun decodeFromString_jsonArrayOfRecipes_returnsThemInOrder() {
         val json = """[{"id":"a","title":"A","body":"one"},{"id":"b","title":"B","body":"two"}]"""
 
@@ -61,12 +71,13 @@ class RecipeTest {
     }
 
     @Test
-    fun decodeFromString_noIngredientsField_hasNoIngredients() {
+    fun decodeFromString_noStructuredFields_hasNoIngredientsOrSteps() {
         val json = """{"id":"a","title":"A","body":"one"}"""
 
         val decoded = Json.decodeFromString<Recipe>(json)
 
         assertEquals(emptyList(), decoded.ingredients)
+        assertEquals(emptyList(), decoded.steps)
     }
 
     @Test

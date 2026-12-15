@@ -61,6 +61,17 @@ class KtorRecipeRepositoryTest {
     }
 
     @Test
+    fun getRecipes_recipeHasSteps_returnsThemInOrder() = runTest {
+        val repository = repositoryRespondingWith(
+            """[{"id":"a","title":"Soup","body":"","steps":["Chop.","Simmer.","Serve."]}]""",
+        )
+
+        val recipes = repository.getRecipes()
+
+        assertEquals(listOf("Chop.", "Simmer.", "Serve."), recipes.single().steps)
+    }
+
+    @Test
     fun getRecipes_baseUrlEndsWithSlash_requestsTheRecipesPath() = runTest {
         val urls = mutableListOf<String>()
         val repository = repositoryRespondingWith("[]", baseUrl = "http://test-server/", onRequestUrl = { urls += it })

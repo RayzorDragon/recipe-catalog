@@ -15,6 +15,10 @@
     <string name="ingredient_counted_spoken">%1$s %2$s</string>
     <!-- "salt, to taste": the ingredient line, then its note. -->
     <string name="ingredient_with_note">%1$s, %2$s</string>
+    <!-- Recipe steps (RC-20). -->
+    <string name="recipe_steps_heading">Steps</string>
+    <!-- The number before each step: "1." -->
+    <string name="step_number">%1$d.</string>
 
     <!-- Screen-reader amounts: "1 and three quarters". -->
     <string name="quantity_spoken_mixed">%1$s and %2$s</string>

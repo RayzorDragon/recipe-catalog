@@ -137,6 +137,36 @@ class PostgresRecipeRepositoryTest {
     }
 
     @Test
+    fun save_recipeWithSteps_readsThemBackInOrder() = withRepository { recipes ->
+        val steps = (1..12).map { "Step $it: ${"stir ".repeat(it)}".trim() }
+        val recipe = Recipe("soup", "Soup", "", steps = steps)
+
+        recipes.save(recipe)
+
+        assertEquals(steps, recipes.byId("soup")?.steps)
+        assertEquals(sampleRecipes + recipe, recipes.all())
+    }
+
+    @Test
+    fun save_existingRecipeWithFewerSteps_replacesTheList() = withRepository { recipes ->
+        recipes.save(Recipe("a", "A", "", steps = listOf("One.", "Two.", "Three.")))
+        val edited = Recipe("a", "A", "", steps = listOf("Only."))
+
+        recipes.save(edited)
+
+        assertEquals(edited, recipes.byId("a"))
+    }
+
+    @Test
+    fun save_whitespaceOnlyStep_throwsAndSavesNothing() = withRepository { recipes ->
+        val recipe = Recipe("a", "A", "", steps = listOf("Mix.", "  "))
+
+        assertFails { recipes.save(recipe) }
+
+        assertNull(recipes.byId("a"))
+    }
+
+    @Test
     fun byId_unknownId_returnsNull() = withRepository { recipes ->
         val recipe = recipes.byId("no-such-recipe")
 

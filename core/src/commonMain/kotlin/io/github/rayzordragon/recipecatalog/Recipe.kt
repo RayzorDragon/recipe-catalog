@@ -16,4 +16,9 @@ data class Recipe(
     val body: String,
     /** In the order they're listed in the recipe. Empty for recipes not yet structured. */
     val ingredients: List<Ingredient> = emptyList(),
+    /**
+     * The instructions, one string per step, in order. [validate] requires at
+     * least one; recipes not yet structured (RC-23) have none.
+     */
+    val steps: List<String> = emptyList(),
 )

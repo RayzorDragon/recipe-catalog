@@ -73,8 +73,34 @@ class ApplicationTest {
     }
 
     @Test
+    fun getRecipes_recipeWithSteps_returnsThemAsAnOrderedArrayOfStrings() = testApplication {
+        val recipe = Recipe("soup", "Soup", "", steps = listOf("Chop.", "Simmer.", "Serve."))
+        application { module(FakeRecipeRepository(listOf(recipe))) }
+
+        val response = client.get("/recipes")
+
+        val steps = Json.parseToJsonElement(response.bodyAsText())
+            .jsonArray.single().jsonObject.getValue("steps").jsonArray
+        assertEquals(listOf("Chop.", "Simmer.", "Serve."), steps.map { it.jsonPrimitive.content })
+    }
+
+    @Test
+    fun receiveValidRecipe_blankStep_responds400NamingTheStep() = testValidation {
+        val body = """{"id":"a","title":"A","body":"","steps":["Pour.","   "]}"""
+
+        val response = client.post("/validate") {
+            contentType(ContentType.Application.Json)
+            setBody(body)
+        }
+
+        assertEquals(HttpStatusCode.BadRequest, response.status)
+        val errors = Json.decodeFromString<ValidationErrors>(response.bodyAsText()).errors
+        assertEquals(listOf("steps[1]"), errors.map { it.field })
+    }
+
+    @Test
     fun receiveValidRecipe_unitNotOnTheList_responds400NamingTheField() = testValidation {
-        val body = """{"id":"a","title":"A","body":"","ingredients":[{"name":"milk","quantity":2,"unit":"cups"}]}"""
+        val body = """{"id":"a","title":"A","body":"","ingredients":[{"name":"milk","quantity":2,"unit":"cups"}],"steps":["Pour."]}"""
 
         val response = client.post("/validate") {
             contentType(ContentType.Application.Json)
@@ -88,7 +114,7 @@ class ApplicationTest {
 
     @Test
     fun receiveValidRecipe_validRecipe_passesItOn() = testValidation {
-        val body = """{"id":"a","title":"A","body":"","ingredients":[{"name":"milk","quantity":2,"unit":"cup"}]}"""
+        val body = """{"id":"a","title":"A","body":"","ingredients":[{"name":"milk","quantity":2,"unit":"cup"}],"steps":["Pour."]}"""
 
         val response = client.post("/validate") {
             contentType(ContentType.Application.Json)
