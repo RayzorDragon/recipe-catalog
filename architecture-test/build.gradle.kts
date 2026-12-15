@@ -1,0 +1,23 @@
+// Architecture tests: check the whole repository's source against the rules
+// in docs/architecture.md. Konsist reads the source files, so this module
+// depends on no other module and has no main code.
+plugins {
+    alias(libs.plugins.kotlinJvm)
+}
+
+dependencies {
+    testImplementation(libs.konsist)
+    testImplementation(libs.kotlin.testJunit)
+}
+
+tasks.test {
+    // Konsist reads source files, which Gradle doesn't see as task inputs.
+    // Declare them so the tests rerun when any source changes, and are
+    // up to date (and cacheable) when none has.
+    inputs.files(
+        rootProject.fileTree(rootDir) {
+            include("**/src/**/*.kt")
+            exclude("**/build/**", "architecture-test/**")
+        },
+    ).withPropertyName("checkedSources").withPathSensitivity(PathSensitivity.RELATIVE)
+}

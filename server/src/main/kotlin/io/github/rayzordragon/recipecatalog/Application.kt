@@ -37,7 +37,7 @@ fun Application.module(recipes: RecipeRepository) {
     }
     routing {
         get("/") {
-            call.respondText(sayHello("Ktor"))
+            call.respondText("Hello, Ktor!")
         }
         get("/health") {
             call.respondText("OK")

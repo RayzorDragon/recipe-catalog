@@ -1,0 +1,235 @@
+# Architecture
+
+How the Recipe Catalog app and server are built, and why. Every change follows these rules; a change that needs to break one updates the ADR first, in its own pull request.
+
+The rules that can be read from the source are checked by `ArchitectureTest` in the `:architecture-test` module (`./gradlew :architecture-test:test`), which CI runs on every pull request.
+
+## Overview
+
+```
+Android (MainActivity)        iOS (iosApp, SwiftUI host)
+        │  apiBaseUrl               │  apiBaseUrl, native view factory
+        └──────────────┬────────────┘
+                       ▼
+:app:shared   App root ─ navigation ─ features (recipes, …)
+                                         │
+              Route ─► Screen (stateless Compose)
+                │
+              ViewModel ── StateFlow<UiState> ──► Screen
+                │  (use case, only when needed)
+              Repository interface (data) ─► Ktor client
+                       │ HTTP + JSON (:core models)
+                       ▼
+:server       routes ─► (service, when needed) ─► repository ─► PostgreSQL
+```
+
+- `:core` is the contract between app and server: the serializable API models and pure logic both sides need.
+- `:app:shared` holds the shared Compose UI, ViewModels and data layer for both apps, and builds the one `Shared` iOS framework.
+- The platform apps only start the shared app and pass in what differs per platform: the server address, and later native views and services (ADR 1).
+
+| ADR | Decision |
+| --- | --- |
+| [1. Platform-specific views](#adr-1-platform-specific-views) | Compose first; four tiers when something must be native; ViewModels have no UI types |
+| [2. Layering and presentation](#adr-2-layering-and-presentation) | Screen/Route → ViewModel → optional use case → repository; one `StateFlow<UiState>` per screen; typed `DataError` |
+| [3. Modules and packages](#adr-3-modules-and-packages) | Feature packages now, feature modules from the add/edit or login epic; features never import each other |
+| [4. Dependency injection](#adr-4-dependency-injection) | Constructor injection always; Koin's runtime DSL with a `verify()` test, from the second ViewModel; manual wiring on the server |
+| [5. Navigation](#adr-5-navigation) | Navigation 3 (Navigation Compose 2.10 as fallback); typed routes that carry ids; one back stack owned by the app root |
+
+Each ADR is marked **Accepted** with the date it was agreed. Parts marked *(planned)* describe code that arrives with the ticket that first needs it; until then the current code is correct as it is.
+
+---
+
+## ADR 1. Platform-specific views
+
+**Status:** Accepted, 2026-12-15
+
+### Context
+
+The UI is shared Compose Multiplatform code, but some things must be native to work or to feel right: system pickers and sheets, Sign in with Apple, maps, maybe a whole SwiftUI screen. Without a rule, each case would be solved differently, and UI types leaking into shared logic would make it impossible to move a screen to native later.
+
+### Decision
+
+**Compose is the default.** Something goes native only when Compose can't reasonably do it (camera, maps, Sign in with Apple), when users would notice and mind a non-native version (share sheet, photo picker), or for a measured accessibility, text input or performance problem. The ticket says which reason applies.
+
+**Use the lowest tier that works:**
+
+| Tier | What | How |
+| --- | --- | --- |
+| 0. Shared Compose | Everything by default | `commonMain` only. No `if (isIos)` branches in UI. |
+| 1. Platform service | No view of its own: share sheet, photo/document picker, haptics, keychain, Credential Manager | An interface in `commonMain` (`interface ShareService`), implemented in `androidMain` and `iosMain` (Kotlin calling UIKit, or Swift), passed in by the platform entry point. |
+| 2. Native component in a Compose screen | Sign in with Apple button, a map | `expect` composable in `commonMain`. Android `actual` in Compose or an Android View. iOS `actual` hosts a `UIViewController` from a `NativeViewFactory` interface that Swift implements (a `UIHostingController` around a SwiftUI view), using `UIKitViewController`. |
+| 3. Native screen, shared ViewModel | A whole screen that must be SwiftUI | A navigation destination that wraps the SwiftUI screen in `UIKitViewController`. The SwiftUI view observes the shared ViewModel through a small hand-written wrapper in `iosMain` (`fun watch(onEach: (UiState) -> Unit): Closeable`). Rare. |
+
+**ViewModels and their UiState use no UI types:** no Compose UI, foundation or material types (`Color`, `Painter`, `Modifier`, …) and no Compose resource lookups. Screens turn state into UI. This keeps every ViewModel usable from Compose, a wrapped UIKit view or SwiftUI. *Checked by `ArchitectureTest`.*
+
+**Native views follow the shared conventions.** Their text comes from the shared Compose resources and their colours and type from the shared theme, passed in as parameters, so localization and theming have one source. They only display; logic stays in shared Kotlin and is tested in `commonTest`.
+
+**Where the code lives:**
+
+- `app/shared/src/commonMain/.../platform/`: service interfaces and `expect` composables
+- `app/shared/src/androidMain/.../platform/` and `iosMain/.../platform/`: the `actual`s
+- `app/iosApp/iosApp/Platform/`: Swift implementations of `NativeViewFactory` and services
+
+There is never a second, native navigation stack (ADR 5).
+
+### Alternatives considered
+
+- **`expect`/`actual` only.** Works for UIKit, but Kotlin can't call SwiftUI, so SwiftUI components need the factory interface anyway.
+- **SKIE or KMP-NativeCoroutines for Swift to observe flows.** Nicer Swift APIs, but both are tied to exact Kotlin versions and can delay Kotlin upgrades. In December 2026 no SKIE release for Kotlin 2.5 could be confirmed ([SKIE intro](https://skie.touchlab.co/intro), [kotlinlang Slack](https://slack-chats.kotlinlang.org/t/34424949/any-word-on-when-skie-will-add-support-for-kotlin-2-4-20-off)). Kotlin 2.5's Swift export is still Beta ([what's new in Kotlin 2.5](https://kotlinlang.org/docs/whatsnew25.html)) and may replace the wrapper later.
+- **Fully native UI per platform.** Gives up the main benefit of Compose Multiplatform.
+
+### Consequences
+
+- Most roadmap items are Tier 1, not views: image picking (RC-29), sharing, Credential Manager.
+- Compose 1.13 sizes embedded UIKit and SwiftUI views to their content without opt-in ([Compose 1.13](https://kotlinlang.org/docs/multiplatform/whats-new-compose-113.html)).
+- The first Tier 2 or 3 view adds `NativeViewFactory` and a parameter to `MainViewController`, the same way `ApiBaseUrl` is passed today.
+
+---
+
+## ADR 2. Layering and presentation
+
+**Status:** Accepted, 2026-12-15
+
+### Context
+
+The MVP has one screen with a ViewModel and a repository. Structured recipes, editing and login will add screens, error cases (offline vs. signed out) and logic shared between screens. We want one predictable shape without layers that only pass calls through.
+
+### Decision
+
+**App layers:**
+
+```
+Screen (stateless composable)  ◄── Route (gets the ViewModel, collects state)
+          │ calls                        ▲ UiState
+      ViewModel
+          │
+  [use case: only when needed]
+          │
+  Repository interface ─► implementations (Ktor today)
+```
+
+1. **Screen and Route.** `XScreen(uiState, onSomething, …)` is stateless and previewable. `XRoute` gets the ViewModel, collects its state with `collectAsStateWithLifecycle` and passes calls down. *(Route classes are planned: the wiring is in `App.kt` until navigation arrives.)*
+2. **Use cases are optional.** Add one only when two or more ViewModels share logic or the logic deserves its own tests (scaling servings, converting units). Otherwise a ViewModel calls the repository directly.
+3. **The repository is the boundary.** Nothing above it knows about Ktor, HTTP or a database. The app uses the `:core` models directly; if the API and the UI's needs diverge, the repository maps between them. A local cache, if ever added, goes behind it.
+4. **Typed errors.** The data layer turns failures into one sealed `DataError` (`Network`, `NotFound`, `Unauthorized`, `Server`), and a `runCatchingData { }` helper rethrows `CancellationException` in one place. ViewModels map `DataError` to UiState; screens pick the localized string. *(Planned: added with the first ticket that needs to tell errors apart, at the latest with login.)*
+
+**Presentation:**
+
+5. **One `StateFlow<XUiState>` per screen.** A sealed interface when states exclude each other (Loading / Success / Error); a data class when content and transient parts coexist (an edit form with fields, a saving flag and validation errors).
+6. **Events are public functions** (`load()`, `onTitleChanged(…)`, `save()`), not a sealed `onEvent`. They're simpler and callable from Swift if a screen goes to Tier 3. State flows down, calls go up, and only the ViewModel changes its state.
+7. **One-off effects are state.** "Navigate after save" or "show a snackbar" is a field in UiState (`savedRecipeId`); the Route reacts and calls `onSavedHandled()`. No `Channel` or `SharedFlow` effects, which lose events on rotation or in the background.
+8. **ViewModels** have no UI types (ADR 1), launch work in `viewModelScope`, always rethrow `CancellationException`, and are tested in `commonTest` against a fake repository.
+
+**Server:** `routes → service → repository`. Routes do HTTP only (parsing, status codes, auth). A service appears only for real logic (validation for add/edit, translation lookups); until then routes call `RecipeRepository` directly.
+
+### Alternatives considered
+
+- **Full Clean Architecture** (a use case for every call, separate domain models everywhere). More structure than the app needs; mostly pass-through code.
+- **MVI with a sealed event type and a reducer.** Predictable, but more boilerplate, and sealed classes are awkward to use from Swift without SKIE (ADR 1).
+- **`Channel`/`SharedFlow` for one-off effects.** Events can be lost when nothing is collecting; Google's guidance is to model them as state.
+
+### Consequences
+
+- `RecipeListViewModel` and `RecipeListScreen` already follow rules 5 to 8.
+- The data layer may not use UI, ViewModel or feature code. *Checked by `ArchitectureTest`.*
+
+---
+
+## ADR 3. Modules and packages
+
+**Status:** Accepted, 2026-12-15
+
+### Context
+
+Everything app-side is in one module, `:app:shared`. Feature modules give enforced boundaries and faster incremental builds but cost setup. One Kotlin/Native constraint shapes the choice: iOS should embed **one** Kotlin framework, since two frameworks each carry the Kotlin runtime and Swift sees their shared types as different types.
+
+### Decision
+
+1. **Feature packages now**, inside `:app:shared`. Each top-level package is a future module:
+
+   ```
+   io.github.rayzordragon.recipecatalog
+   ├── App.kt, navigation/   the only place that knows every feature
+   ├── data/                 repositories, HTTP client, DataError
+   ├── designsystem/         theme and shared components
+   ├── platform/             Tier 1 services and Tier 2 expect composables (ADR 1)
+   └── recipes/              feature: list and detail (later editor/, auth/, …)
+   ```
+
+2. **Dependency rules.** A feature may use `data`, `designsystem`, `platform` and `:core`, never another feature; moving between features goes through navigation (ADR 5). `data` uses no UI. *Checked by `ArchitectureTest`.* Any new top-level package is treated as a feature unless it is added to the shared list in the test.
+3. **Split into feature modules** (`:app:feature:recipes`, `:app:data`, `:app:designsystem`, …) at the start of the add/edit (RC-13) or login (RC-14) epic, whichever starts first, in one ticket. `:app:shared` stays the umbrella that builds and exports the one iOS framework. Each module then owns its Compose resources.
+4. **`:core` is the contract.** It holds the serializable API models and pure logic both sides need, such as validation rules for add/edit, so app and server reject the same input. It never holds Compose, Ktor, database or platform code. *Checked by `ArchitectureTest`, both imports and `core/build.gradle.kts` dependencies.*
+5. **The server stays one module**, with packages `routes/`, `service/` (when needed) and `data/`. Its files move into those packages the next time a server ticket touches them.
+
+### Alternatives considered
+
+- **Feature modules now.** Real enforcement, but setup cost before there's a second feature. The architecture tests give most of the enforcement today.
+- **Modules by layer** (`:app:data`, `:app:ui`, `:app:domain`). Every feature touches every module, so changes ripple everywhere.
+- **Several iOS frameworks.** Duplicated Kotlin runtime and incompatible types in Swift.
+
+### Consequences
+
+- Moving to modules later is mostly moving folders, because the package boundaries already hold.
+- When modules arrive, the string-resource rule in CLAUDE.md changes: each module has its own `composeResources`.
+
+---
+
+## ADR 4. Dependency injection
+
+**Status:** Accepted, 2026-12-15
+
+### Context
+
+`App.kt` builds the HTTP client, repository and ViewModel by hand; the server's `main` builds the repository and passes it to `module(recipes)`. That works for one screen. Login (a shared, authenticated HTTP client), more repositories and a ViewModel per screen will need wiring that scales.
+
+### Decision
+
+1. **Constructor injection, always.** Classes get dependencies as constructor parameters and never call `get()`, `inject()` or a global. Only the composition root and Routes resolve objects. ViewModels and repositories stay plain Kotlin, tests build them with fakes, and the DI library can be swapped without touching feature code.
+2. **App: Koin's runtime DSL**, one Koin module per package (`dataModule`, `platformModule`, `recipesModule`), which become each Gradle module's Koin module after the split (ADR 3). A JVM test runs Koin's `verify()` over the whole graph so a missing binding fails CI, not the app.
+3. **When:** at the first ticket that needs a second ViewModel, which is likely the detail screen loading a recipe by id (ADR 5). Until then the manual wiring in `App.kt` stays.
+4. **The platform boundary stays plain parameters.** Swift never touches Koin: `MainViewController(apiBaseUrl, nativeViewFactory)` and `MainActivity` pass values in, and Kotlin starts Koin with them.
+5. **Server: manual wiring** in `main`. When services appear, group them in one `ServerDependencies` class that `module(…)` receives. Revisit Ktor's DI plugin or Koin-Ktor only if that gets unwieldy.
+
+### Alternatives considered
+
+- **Metro** (compile-time, Dagger-like). Excellent, but a compiler plugin with an unstable plugin API; in December 2026 its Kotlin 2.5 support was only a dev-build range ([Metro compatibility](https://zacsweers.github.io/metro/latest/compatibility), [changelog](https://zacsweers.github.io/metro/changelog/)).
+- **Koin compiler plugin.** Checks the graph at build time, including on Kotlin/Native in recent versions ([Koin compile safety](https://insert-koin.io/docs/reference/koin-compiler/compile-safety), [releases](https://github.com/InsertKoinIO/koin-compiler-plugin/releases)), but is also tied to Kotlin versions. Can be adopted later once it supports the Kotlin version in use; rule 1 keeps that change small.
+- **Manual wiring for the whole app.** Fine now; tedious with many screens and scoped dependencies.
+
+### Consequences
+
+- No compiler plugin stands between the project and a Kotlin upgrade.
+- Missing bindings are caught by the `verify()` test instead of the compiler.
+
+---
+
+## ADR 5. Navigation
+
+**Status:** Accepted, 2026-12-15
+
+### Context
+
+Navigation is hand-rolled in `App.kt`: a saved `selectedId`, a `NavigationBackHandler`, and the detail screen gets the whole `Recipe` from the list's state. That won't scale to an editor, login, settings and deep links.
+
+### Decision
+
+**Use Navigation 3**, after checking at the ticket that adds it that the multiplatform artifact (`org.jetbrains.androidx.navigation3`) is stable. If it isn't, use **Navigation Compose 2.10** with the same rules except rule 3's owned back stack.
+
+1. **Routes are `@Serializable` keys that carry ids, never objects:** `RecipeDetail(recipeId: String)`. The detail screen gets its own ViewModel that loads by id. Deep links and process death then work without special cases.
+2. **Features declare their own routes and entries and raise callbacks** (`recipesEntries(onOpenRecipe = …)`); they never push another feature's route. `navigation/` at the app root turns callbacks into back-stack changes. This keeps ADR 3's "features never import each other" rule.
+3. **One back stack, owned by the app root**, saved across rotation and process death. Each destination has its own ViewModel scope, cleared when it's popped.
+4. **Native screens (ADR 1, Tier 3) are ordinary destinations** wrapping a `UIKitViewController`. Never a second, native stack.
+5. **Deep links and shared recipe links go through one parser** in `navigation/` that turns a URL into a back stack, added with the first ticket that needs it.
+
+### Alternatives considered
+
+- **Navigation Compose 2.x.** Mature, with iOS deep links built in ([deep links](https://kotlinlang.org/docs/multiplatform/compose-navigation-deep-links.html)), but the library owns the back stack and it's the older model. Kept as the fallback.
+- **Voyager / Decompose.** Decompose is solid but replaces Jetpack ViewModels, conflicting with ADR 2.
+
+Why Navigation 3: the back stack is plain state, which fits ADR 2 and can be tested as list operations; its scenes can show list and detail side by side on tablets and foldables; and the app already uses `androidx.navigationevent`, which it builds on. It has been stable on Android since November 2025 ([announcement](https://android-developers.googleblog.com/2025/11/jetpack-navigation-3-is-stable.html)); multiplatform support arrived as Alpha in Compose Multiplatform 1.10 ([CMP Navigation 3](https://kotlinlang.org/docs/multiplatform/compose-navigation-3.html), [CMP 1.10](https://kotlinlang.org/docs/multiplatform/whats-new-compose-110.html)), and its stability on iOS couldn't be confirmed in December 2026.
+
+### Consequences
+
+- Adding navigation also adds the detail ViewModel, the Route classes (ADR 2) and Koin (ADR 4); they belong in the same ticket.
+- Route keys must be registered for serialization on iOS so the back stack survives process death.
+- Navigation 3 has no built-in deep-link handling; rule 5's parser covers it.

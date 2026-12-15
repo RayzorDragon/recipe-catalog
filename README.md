@@ -36,6 +36,9 @@ flowchart LR
 | [`app/androidApp`](./app/androidApp) | Android application entry point. |
 | [`app/iosApp`](./app/iosApp) | Xcode project and iOS entry point that hosts the shared UI. |
 | [`server`](./server/src/main/kotlin) | Ktor server that serves the recipe API. |
+| [`architecture-test`](./architecture-test) | Architecture tests ([Konsist](https://docs.konsist.lemonappdev.com/)) that check the source against the rules below. |
+
+The design rules (how to handle platform-specific views, layering, modules, dependency injection and navigation) are written up as decision records in [`docs/architecture.md`](./docs/architecture.md).
 
 ## Getting started
 
@@ -101,6 +104,7 @@ Debug builds of the apps talk to the local dev server. Release builds use the pu
 
 ```bash
 ./gradlew :server:test                         # server (needs Docker for its Postgres tests)
+./gradlew :architecture-test:test             # architecture rules
 ./gradlew :app:shared:testAndroidHostTest      # shared code on the JVM
 ./gradlew :app:shared:iosSimulatorArm64Test    # shared code on the iOS simulator
 ```
