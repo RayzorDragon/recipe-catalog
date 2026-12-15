@@ -1,5 +1,6 @@
 package io.github.rayzordragon.recipecatalog.data
 
+import io.github.rayzordragon.recipecatalog.Ingredient
 import io.github.rayzordragon.recipecatalog.Recipe
 import io.ktor.client.engine.mock.MockEngine
 import io.ktor.client.engine.mock.respond
@@ -38,6 +39,25 @@ class KtorRecipeRepositoryTest {
         val recipes = repository.getRecipes()
 
         assertEquals(listOf(Recipe("a", "Pancakes", "Mix and fry."), Recipe("b", "Soup", "Simmer.")), recipes)
+    }
+
+    @Test
+    fun getRecipes_recipeHasIngredients_returnsThemInOrder() = runTest {
+        val repository = repositoryRespondingWith(
+            """[{"id":"a","title":"Squash","body":"","ingredients":[""" +
+                """{"name":"flour","quantity":1.75,"unit":"cup","note":null},""" +
+                """{"name":"acorn squash","quantity":2},""" +
+                """{"name":"salt","note":"to taste"}]}]""",
+        )
+
+        val recipes = repository.getRecipes()
+
+        val expected = listOf(
+            Ingredient("flour", quantity = 1.75, unit = "cup"),
+            Ingredient("acorn squash", quantity = 2.0),
+            Ingredient("salt", note = "to taste"),
+        )
+        assertEquals(expected, recipes.single().ingredients)
     }
 
     @Test

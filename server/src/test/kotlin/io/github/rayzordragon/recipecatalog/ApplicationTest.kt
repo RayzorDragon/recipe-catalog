@@ -6,7 +6,10 @@ import io.ktor.client.request.*
 import io.ktor.client.statement.*
 import io.ktor.http.*
 import io.ktor.serialization.kotlinx.json.*
+import io.ktor.server.response.*
+import io.ktor.server.routing.*
 import io.ktor.server.testing.*
+import kotlinx.serialization.json.*
 import kotlin.test.*
 
 class ApplicationTest {
@@ -45,6 +48,69 @@ class ApplicationTest {
         val recipes: List<Recipe> = response.body()
         assertEquals(3, recipes.size)
         assertEquals(sampleRecipes, recipes)
+    }
+
+    @Test
+    fun getRecipes_recipeWithIngredients_returnsThemInOrderWithNameAndQuantity() = testApplication {
+        val recipe = Recipe(
+            id = "squash",
+            title = "Roast Squash",
+            body = "",
+            ingredients = listOf(
+                Ingredient("flour", quantity = 1.75, unit = "cup"),
+                Ingredient("acorn squash", quantity = 2.0),
+                Ingredient("salt", note = "to taste"),
+            ),
+        )
+        application { module(FakeRecipeRepository(listOf(recipe))) }
+
+        val response = client.get("/recipes")
+
+        val ingredients = Json.parseToJsonElement(response.bodyAsText())
+            .jsonArray.single().jsonObject.getValue("ingredients").jsonArray.map { it.jsonObject }
+        assertEquals(listOf("flour", "acorn squash", "salt"), ingredients.map { it.getValue("name").jsonPrimitive.content })
+        assertEquals(listOf("1.75", "2.0", null), ingredients.map { it.getValue("quantity").jsonPrimitive.contentOrNull })
+    }
+
+    @Test
+    fun receiveValidRecipe_unitNotOnTheList_responds400NamingTheField() = testValidation {
+        val body = """{"id":"a","title":"A","body":"","ingredients":[{"name":"milk","quantity":2,"unit":"cups"}]}"""
+
+        val response = client.post("/validate") {
+            contentType(ContentType.Application.Json)
+            setBody(body)
+        }
+
+        assertEquals(HttpStatusCode.BadRequest, response.status)
+        val errors = Json.decodeFromString<ValidationErrors>(response.bodyAsText()).errors
+        assertEquals(listOf("ingredients[0].unit"), errors.map { it.field })
+    }
+
+    @Test
+    fun receiveValidRecipe_validRecipe_passesItOn() = testValidation {
+        val body = """{"id":"a","title":"A","body":"","ingredients":[{"name":"milk","quantity":2,"unit":"cup"}]}"""
+
+        val response = client.post("/validate") {
+            contentType(ContentType.Application.Json)
+            setBody(body)
+        }
+
+        assertEquals(HttpStatusCode.OK, response.status)
+        assertEquals("milk", response.bodyAsText())
+    }
+
+    /** The app plus a stand-in for the future write routes (RC-45), which call [receiveValidRecipe]. */
+    private fun testValidation(block: suspend ApplicationTestBuilder.() -> Unit) = testApplication {
+        application {
+            module(FakeRecipeRepository())
+            routing {
+                post("/validate") {
+                    val recipe = call.receiveValidRecipe() ?: return@post
+                    call.respondText(recipe.ingredients.single().name)
+                }
+            }
+        }
+        block()
     }
 
     @Test
