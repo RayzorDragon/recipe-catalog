@@ -1,0 +1,46 @@
+package io.github.rayzordragon.recipecatalog
+
+import kotlinx.serialization.Serializable
+
+/**
+ * One line of a recipe's ingredient list, e.g. 1.75 [IngredientUnit.CUP] of
+ * "flour", or 2 "acorn squash" with no unit.
+ */
+@Serializable
+data class Ingredient(
+    val name: String,
+    /**
+     * How much: a decimal such as 1.5 or 1.75, shown as a fraction where one
+     * fits. With no [unit] it's a count ("2 × acorn squash"). Null for
+     * ingredients without an amount, such as "salt, to taste".
+     */
+    val quantity: Double? = null,
+    /**
+     * An [IngredientUnit.code], or null. Kept as text on the wire so an app
+     * that doesn't know a unit added later can still show the recipe;
+     * [validate] rejects codes that aren't on the list.
+     */
+    val unit: String? = null,
+    /** Extra detail shown after the name, e.g. "diced" or "to taste". */
+    val note: String? = null,
+)
+
+/** The units an ingredient can be measured in. Counted ingredients have none. */
+enum class IngredientUnit(val code: String) {
+    GRAM("g"),
+    KILOGRAM("kg"),
+    MILLILITER("ml"),
+    LITER("l"),
+    TEASPOON("tsp"),
+    TABLESPOON("tbsp"),
+    CUP("cup"),
+    OUNCE("oz"),
+    POUND("lb"),
+    PINCH("pinch"),
+    ;
+
+    companion object {
+        /** The unit with this [code], or null if there's none. */
+        fun fromCode(code: String): IngredientUnit? = entries.firstOrNull { it.code == code }
+    }
+}

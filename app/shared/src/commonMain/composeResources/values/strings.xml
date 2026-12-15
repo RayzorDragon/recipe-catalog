@@ -4,4 +4,109 @@
     <string name="recipe_list_error">Couldn\'t load recipes. Check your connection and try again.</string>
     <string name="retry">Retry</string>
     <string name="navigate_back">Back</string>
+
+    <!-- Recipe ingredients (RC-19). %1$s is the amount, e.g. "1 ¾" or "2". -->
+    <string name="recipe_ingredients_heading">Ingredients</string>
+    <!-- "1 ¾ cups flour": amount, unit, name. -->
+    <string name="ingredient_measured">%1$s %2$s %3$s</string>
+    <!-- "2 × acorn squash": a count with no unit. -->
+    <string name="ingredient_counted">%1$s × %2$s</string>
+    <!-- Screen-reader version of ingredient_counted: "2 acorn squash". -->
+    <string name="ingredient_counted_spoken">%1$s %2$s</string>
+    <!-- "salt, to taste": the ingredient line, then its note. -->
+    <string name="ingredient_with_note">%1$s, %2$s</string>
+
+    <!-- Screen-reader amounts: "1 and three quarters". -->
+    <string name="quantity_spoken_mixed">%1$s and %2$s</string>
+    <string name="fraction_one_eighth">one eighth</string>
+    <string name="fraction_one_quarter">one quarter</string>
+    <string name="fraction_one_third">one third</string>
+    <string name="fraction_three_eighths">three eighths</string>
+    <string name="fraction_one_half">one half</string>
+    <string name="fraction_five_eighths">five eighths</string>
+    <string name="fraction_two_thirds">two thirds</string>
+    <string name="fraction_three_quarters">three quarters</string>
+    <string name="fraction_seven_eighths">seven eighths</string>
+
+    <!-- Units as shown, then as read by screen readers. -->
+    <plurals name="unit_g">
+        <item quantity="one">g</item>
+        <item quantity="other">g</item>
+    </plurals>
+    <plurals name="unit_kg">
+        <item quantity="one">kg</item>
+        <item quantity="other">kg</item>
+    </plurals>
+    <plurals name="unit_ml">
+        <item quantity="one">ml</item>
+        <item quantity="other">ml</item>
+    </plurals>
+    <plurals name="unit_l">
+        <item quantity="one">l</item>
+        <item quantity="other">l</item>
+    </plurals>
+    <plurals name="unit_tsp">
+        <item quantity="one">tsp</item>
+        <item quantity="other">tsp</item>
+    </plurals>
+    <plurals name="unit_tbsp">
+        <item quantity="one">tbsp</item>
+        <item quantity="other">tbsp</item>
+    </plurals>
+    <plurals name="unit_cup">
+        <item quantity="one">cup</item>
+        <item quantity="other">cups</item>
+    </plurals>
+    <plurals name="unit_oz">
+        <item quantity="one">oz</item>
+        <item quantity="other">oz</item>
+    </plurals>
+    <plurals name="unit_lb">
+        <item quantity="one">lb</item>
+        <item quantity="other">lb</item>
+    </plurals>
+    <plurals name="unit_pinch">
+        <item quantity="one">pinch</item>
+        <item quantity="other">pinches</item>
+    </plurals>
+    <plurals name="unit_g_spoken">
+        <item quantity="one">gram</item>
+        <item quantity="other">grams</item>
+    </plurals>
+    <plurals name="unit_kg_spoken">
+        <item quantity="one">kilogram</item>
+        <item quantity="other">kilograms</item>
+    </plurals>
+    <plurals name="unit_ml_spoken">
+        <item quantity="one">milliliter</item>
+        <item quantity="other">milliliters</item>
+    </plurals>
+    <plurals name="unit_l_spoken">
+        <item quantity="one">liter</item>
+        <item quantity="other">liters</item>
+    </plurals>
+    <plurals name="unit_tsp_spoken">
+        <item quantity="one">teaspoon</item>
+        <item quantity="other">teaspoons</item>
+    </plurals>
+    <plurals name="unit_tbsp_spoken">
+        <item quantity="one">tablespoon</item>
+        <item quantity="other">tablespoons</item>
+    </plurals>
+    <plurals name="unit_cup_spoken">
+        <item quantity="one">cup</item>
+        <item quantity="other">cups</item>
+    </plurals>
+    <plurals name="unit_oz_spoken">
+        <item quantity="one">ounce</item>
+        <item quantity="other">ounces</item>
+    </plurals>
+    <plurals name="unit_lb_spoken">
+        <item quantity="one">pound</item>
+        <item quantity="other">pounds</item>
+    </plurals>
+    <plurals name="unit_pinch_spoken">
+        <item quantity="one">pinch</item>
+        <item quantity="other">pinches</item>
+    </plurals>
 </resources>

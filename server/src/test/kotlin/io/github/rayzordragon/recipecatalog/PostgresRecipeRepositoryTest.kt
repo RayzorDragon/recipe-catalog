@@ -97,6 +97,46 @@ class PostgresRecipeRepositoryTest {
     }
 
     @Test
+    fun save_recipeWithIngredients_readsThemBackInOrder() = withRepository { recipes ->
+        val recipe = Recipe(
+            id = "squash",
+            title = "Roast Squash",
+            body = "",
+            ingredients = listOf(
+                Ingredient("flour", quantity = 1.75, unit = "cup"),
+                Ingredient("acorn squash", quantity = 2.0),
+                Ingredient("salt", note = "to taste"),
+                Ingredient("onion", quantity = 0.333, note = "diced"),
+            ),
+        )
+
+        recipes.save(recipe)
+
+        assertEquals(recipe, recipes.byId(recipe.id))
+        assertEquals(sampleRecipes + recipe, recipes.all())
+    }
+
+    @Test
+    fun save_existingRecipeWithFewerIngredients_replacesTheList() = withRepository { recipes ->
+        val original = Recipe("a", "A", "", listOf(Ingredient("x", 1.0), Ingredient("y", 2.0), Ingredient("z", 3.0)))
+        recipes.save(original)
+        val edited = original.copy(ingredients = listOf(Ingredient("z", 3.0, "g")))
+
+        recipes.save(edited)
+
+        assertEquals(edited, recipes.byId("a"))
+    }
+
+    @Test
+    fun save_unitNotOnTheList_throwsAndSavesNothing() = withRepository { recipes ->
+        val recipe = Recipe("a", "A", "", listOf(Ingredient("milk", 2.0, "cups")))
+
+        assertFails { recipes.save(recipe) }
+
+        assertNull(recipes.byId("a"))
+    }
+
+    @Test
     fun byId_unknownId_returnsNull() = withRepository { recipes ->
         val recipe = recipes.byId("no-such-recipe")
 

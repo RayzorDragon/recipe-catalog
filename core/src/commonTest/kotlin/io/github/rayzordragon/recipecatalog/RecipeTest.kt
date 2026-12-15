@@ -1,6 +1,7 @@
 package io.github.rayzordragon.recipecatalog
 
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import kotlin.test.Test
@@ -12,6 +13,11 @@ class RecipeTest {
         id = "pancakes",
         title = "Pancakes",
         body = "Mix flour, milk and eggs.\nCook on a hot pan.",
+        ingredients = listOf(
+            Ingredient("flour", quantity = 1.75, unit = "cup"),
+            Ingredient("acorn squash", quantity = 2.0),
+            Ingredient("salt", note = "to taste"),
+        ),
     )
 
     @Test
@@ -29,8 +35,20 @@ class RecipeTest {
 
         val fields = Json.parseToJsonElement(json).jsonObject
 
-        assertEquals(setOf("id", "title", "body"), fields.keys)
+        assertEquals(setOf("id", "title", "body", "ingredients"), fields.keys)
         assertEquals("Pancakes", fields.getValue("title").jsonPrimitive.content)
+    }
+
+    @Test
+    fun encodeToString_recipeWithIngredients_keepsTheirOrderAndFields() {
+        val json = Json.encodeToString(recipe)
+
+        val ingredients = Json.parseToJsonElement(json).jsonObject.getValue("ingredients").jsonArray
+
+        assertEquals(listOf("flour", "acorn squash", "salt"), ingredients.map { it.jsonObject.getValue("name").jsonPrimitive.content })
+        val flour = ingredients[0].jsonObject
+        assertEquals("1.75", flour.getValue("quantity").jsonPrimitive.content)
+        assertEquals("cup", flour.getValue("unit").jsonPrimitive.content)
     }
 
     @Test
@@ -40,5 +58,30 @@ class RecipeTest {
         val recipes = Json.decodeFromString<List<Recipe>>(json)
 
         assertEquals(listOf("a", "b"), recipes.map { it.id })
+    }
+
+    @Test
+    fun decodeFromString_noIngredientsField_hasNoIngredients() {
+        val json = """{"id":"a","title":"A","body":"one"}"""
+
+        val decoded = Json.decodeFromString<Recipe>(json)
+
+        assertEquals(emptyList(), decoded.ingredients)
+    }
+
+    @Test
+    fun fromCode_everyUnit_findsItByItsCode() {
+        val codes = listOf("g", "kg", "ml", "l", "tsp", "tbsp", "cup", "oz", "lb", "pinch")
+
+        val units = codes.map { IngredientUnit.fromCode(it) }
+
+        assertEquals(IngredientUnit.entries.toList(), units)
+    }
+
+    @Test
+    fun fromCode_unknownCode_returnsNull() {
+        val unit = IngredientUnit.fromCode("cups")
+
+        assertEquals(null, unit)
     }
 }

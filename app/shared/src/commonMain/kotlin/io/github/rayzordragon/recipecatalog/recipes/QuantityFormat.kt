@@ -1,0 +1,72 @@
+package io.github.rayzordragon.recipecatalog.recipes
+
+import kotlin.math.abs
+import kotlin.math.floor
+import kotlin.math.roundToLong
+
+/** The cooking fractions a quantity is rounded to, each shown as one character. */
+enum class Fraction(val numerator: Int, val denominator: Int, val glyph: String) {
+    ONE_EIGHTH(1, 8, "⅛"),
+    ONE_QUARTER(1, 4, "¼"),
+    ONE_THIRD(1, 3, "⅓"),
+    THREE_EIGHTHS(3, 8, "⅜"),
+    ONE_HALF(1, 2, "½"),
+    FIVE_EIGHTHS(5, 8, "⅝"),
+    TWO_THIRDS(2, 3, "⅔"),
+    THREE_QUARTERS(3, 4, "¾"),
+    SEVEN_EIGHTHS(7, 8, "⅞"),
+    ;
+
+    val value: Double get() = numerator.toDouble() / denominator
+}
+
+/** A quantity as it's shown: a whole number and a fraction, or a decimal when no fraction fits. */
+sealed interface DisplayQuantity {
+    /** [whole] is 0 only when there's a [fraction], as in "½". */
+    data class Mixed(val whole: Int, val fraction: Fraction? = null) : DisplayQuantity
+
+    data class Decimal(val text: String) : DisplayQuantity
+}
+
+/** How close a quantity must be to a [Fraction] to be shown as one: 0.33 reads as ⅓. */
+private const val TOLERANCE = 0.01
+
+/** Splits [quantity] for display: 1.75 is 1 ¾, 2.0 is 2, 0.3 stays a decimal. */
+fun displayQuantity(quantity: Double): DisplayQuantity {
+    val whole = floor(quantity).toInt()
+    val rest = quantity - whole
+    return when {
+        rest < TOLERANCE && whole > 0 -> DisplayQuantity.Mixed(whole)
+        rest > 1 - TOLERANCE -> DisplayQuantity.Mixed(whole + 1)
+        else -> Fraction.entries.firstOrNull { abs(rest - it.value) < TOLERANCE }
+            ?.let { DisplayQuantity.Mixed(whole, it) }
+            ?: DisplayQuantity.Decimal(decimalText(quantity))
+    }
+}
+
+/** The visible text: "1 ¾", "½", "2" or "0.3". */
+fun DisplayQuantity.text(): String = when (this) {
+    is DisplayQuantity.Decimal -> text
+    is DisplayQuantity.Mixed -> when {
+        fraction == null -> whole.toString()
+        whole == 0 -> fraction.glyph
+        else -> "$whole ${fraction.glyph}"
+    }
+}
+
+/**
+ * Whether a unit after [quantity] takes its plural form: "½ cup", "1 cup",
+ * "1 ¾ cups". This is the English rule; RC-67 formats by locale.
+ */
+fun takesPluralUnit(quantity: Double): Boolean = when (val shown = displayQuantity(quantity)) {
+    is DisplayQuantity.Mixed -> shown.whole > 1 || (shown.whole == 1 && shown.fraction != null)
+    is DisplayQuantity.Decimal -> quantity > 1
+}
+
+/** Up to two decimals, without trailing zeros. RC-67 adds the locale's separator. */
+private fun decimalText(quantity: Double): String {
+    val hundredths = (quantity * 100).roundToLong()
+    val whole = hundredths / 100
+    val decimals = (hundredths % 100).toString().padStart(2, '0').trimEnd('0')
+    return if (decimals.isEmpty()) whole.toString() else "$whole.$decimals"
+}
