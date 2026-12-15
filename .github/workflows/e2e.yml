@@ -149,14 +149,15 @@ jobs:
           xcrun simctl bootstatus "$udid" -b
 
       # Debug builds point at http://localhost:8080, which the simulator shares
-      # with the runner. Building for the booted simulator builds only its
-      # architecture, which matches the arm64 Kotlin framework.
+      # with the runner. The project has no shared scheme (the one Android
+      # Studio uses lives in git-ignored xcuserdata), so build the target
+      # directly, for arm64 only to match the Kotlin framework.
       - name: Build and install the debug app
         run: |
-          xcodebuild -project app/iosApp/iosApp.xcodeproj -scheme app.iosApp \
-            -configuration Debug -destination "id=$SIMULATOR_UDID" \
-            -derivedDataPath build/ios-e2e CODE_SIGNING_ALLOWED=NO build -quiet
-          xcrun simctl install "$SIMULATOR_UDID" build/ios-e2e/Build/Products/Debug-iphonesimulator/RecipeCatalog.app
+          xcodebuild -project app/iosApp/iosApp.xcodeproj -target iosApp \
+            -configuration Debug -sdk iphonesimulator -arch arm64 \
+            CODE_SIGNING_ALLOWED=NO SYMROOT="$PWD/build/ios-e2e" build -quiet
+          xcrun simctl install "$SIMULATOR_UDID" build/ios-e2e/Debug-iphonesimulator/RecipeCatalog.app
 
       - name: Install Maestro
         run: .github/scripts/install-maestro.sh
