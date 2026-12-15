@@ -1,0 +1,180 @@
+name: End-to-end
+
+# Runs the Maestro flows in app/maestro (ADR 7) against the installed debug
+# apps, the server and Postgres, on an Android emulator and an iOS simulator.
+# They take several minutes, so they run nightly and on demand, plus on pull
+# requests that change the flows or this workflow. A failure turns the run
+# red; it is not a required check, so it never blocks a merge.
+on:
+  schedule:
+    - cron: '0 6 * * *'  # 06:00 UTC daily
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - app/maestro/**
+      - .github/workflows/e2e.yml
+      - .github/scripts/**
+
+concurrency:
+  group: e2e-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+env:
+  MAESTRO_CLI_NO_ANALYTICS: 1
+  MAESTRO_CLI_ANALYSIS_NOTIFICATION_DISABLED: true
+  DATABASE_URL: jdbc:postgresql://localhost:5432/recipe_catalog
+  DATABASE_USER: recipe_catalog
+
+jobs:
+  android:
+    name: Android emulator
+    # Android emulators need KVM, which only the Linux runners offer.
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    services:
+      # Same major version as the NAS, the dev compose file and the tests.
+      postgres:
+        image: postgres:18
+        env:
+          POSTGRES_DB: recipe_catalog
+          POSTGRES_USER: recipe_catalog
+          POSTGRES_HOST_AUTH_METHOD: trust
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U recipe_catalog"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-java@v6
+        with:
+          distribution: zulu
+          java-version: 21
+
+      - uses: gradle/actions/setup-gradle@v6
+
+      - name: Build the server and the debug app
+        run: ./gradlew :server:buildFatJar :app:androidApp:assembleDebug
+
+      - name: Start the server
+        run: .github/scripts/start-server.sh
+
+      - name: Install Maestro
+        run: .github/scripts/install-maestro.sh
+
+      - name: Enable KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+
+      # Android 17, like the local Pixel 9 emulator. The emulator reaches the
+      # server at 10.0.2.2:8080, the debug build's address.
+      - name: Run the flows
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: '37.0'
+          target: google_apis
+          arch: x86_64
+          script: |
+            adb install app/androidApp/build/outputs/apk/debug/androidApp-debug.apk
+            adb shell input keyevent KEYCODE_WAKEUP
+            adb shell wm dismiss-keyguard
+            maestro test app/maestro --test-output-dir maestro-output --format junit --output maestro-output/report.xml
+
+      - name: Upload Maestro report and screenshots
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: e2e-android
+          path: |
+            maestro-output/
+            server.log
+          retention-days: 14
+
+  ios:
+    name: iOS simulator
+    runs-on: macos-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-java@v6
+        with:
+          distribution: zulu
+          java-version: 21
+
+      - uses: gradle/actions/setup-gradle@v6
+
+      - name: Cache Kotlin/Native
+        uses: actions/cache@v6
+        with:
+          path: ~/.konan
+          key: konan-${{ runner.os }}-${{ hashFiles('gradle/libs.versions.toml') }}
+          restore-keys: konan-${{ runner.os }}-
+
+      # macOS runners have no Docker, so Postgres comes from Homebrew, pinned
+      # to the same major version (18) as everywhere else.
+      - name: Start Postgres 18
+        run: |
+          brew install postgresql@18
+          echo "$(brew --prefix postgresql@18)/bin" >> "$GITHUB_PATH"
+          brew services start postgresql@18
+          pg="$(brew --prefix postgresql@18)/bin"
+          until "$pg/pg_isready" -q; do sleep 1; done
+          "$pg/createuser" recipe_catalog
+          "$pg/createdb" -O recipe_catalog recipe_catalog
+
+      - name: Build and start the server
+        run: |
+          ./gradlew :server:buildFatJar
+          .github/scripts/start-server.sh
+
+      - name: Boot an iPhone simulator
+        run: |
+          udid=$(xcrun simctl list devices available -j | python3 -c '
+          import json, sys
+          devices = json.load(sys.stdin)["devices"]
+          phones = [d for runtime, ds in devices.items() if "iOS" in runtime for d in ds if d["name"].startswith("iPhone")]
+          print(phones[-1]["udid"])
+          ')
+          echo "SIMULATOR_UDID=$udid" >> "$GITHUB_ENV"
+          xcrun simctl boot "$udid"
+          xcrun simctl bootstatus "$udid" -b
+
+      # Debug builds point at http://localhost:8080, which the simulator shares
+      # with the runner. The project has no shared scheme (the one Android
+      # Studio uses lives in git-ignored xcuserdata), so build the target
+      # directly, for arm64 only to match the Kotlin framework.
+      - name: Build and install the debug app
+        run: |
+          xcodebuild -project app/iosApp/iosApp.xcodeproj -target iosApp \
+            -configuration Debug -sdk iphonesimulator -arch arm64 \
+            CODE_SIGNING_ALLOWED=NO SYMROOT="$PWD/build/ios-e2e" build -quiet
+          xcrun simctl install "$SIMULATOR_UDID" build/ios-e2e/Debug-iphonesimulator/RecipeCatalog.app
+
+      - name: Install Maestro
+        run: .github/scripts/install-maestro.sh
+
+      - name: Run the flows
+        run: >-
+          maestro --device "$SIMULATOR_UDID" test
+          -e APP_ID=io.github.rayzordragon.recipecatalog.RecipeCatalog
+          app/maestro --test-output-dir maestro-output
+          --format junit --output maestro-output/report.xml
+
+      - name: Upload Maestro report and screenshots
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: e2e-ios
+          path: |
+            maestro-output/
+            server.log
+          retention-days: 14

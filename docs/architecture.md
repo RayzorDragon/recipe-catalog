@@ -301,7 +301,10 @@ ViewModels and the data layer have tests (ADR 6), but nothing checked what the s
    - Each test class extends `ScreenTest` and uses `runComposeUiTest` (`@OptIn(ExperimentalTestApi::class)`). `ScreenTest` is an `expect` class: on Android it runs the class with Robolectric (through `AndroidJUnit4`), which supplies the Android runtime Compose needs in a host test; on iOS it does nothing.
    - Find nodes by the text the user sees, read from the shared string resources with `getString(Res.string.…)`, or by content description for icons. Add a `testTag` only where text is not unique or not stable (user-entered or translated content). Names follow ADR 6, with the subject being what is shown or tapped: `content_error_showsErrorMessageAndRetry`, `retryButton_tapped_callsOnRetryOnce`.
    - They run in the existing `:app:shared:testAndroidHostTest` and `:app:shared:iosSimulatorArm64Test` tasks, so CI runs them on both platforms with no extra job.
-2. **A few Maestro end-to-end flows** *(planned: RC-106)*, one per user journey (browse, later add/edit and sign in), in `app/maestro/`, named like tests (`recipeList_serverHasRecipes_opensRecipeDetail.yaml`). They drive the installed debug apps on an Android emulator and an iOS simulator against the real server and Postgres. They are slow, so CI runs them nightly and on demand, not on every pull request.
+2. **A few Maestro end-to-end flows**, one per user journey (browse, later add/edit and sign in), in `app/maestro/`, named like tests (`recipeList_serverHasRecipes_opensRecipeDetail.yaml`). They drive the installed debug apps on an Android emulator and an iOS simulator against the real server and Postgres. They are slow, so the `End-to-end` workflow (`.github/workflows/e2e.yml`) runs them nightly, on demand, and on pull requests that change the flows or the workflow; it isn't a required check, so a failure turns the run red without blocking a merge.
+   - Android runs on a Linux runner (emulators need KVM) with Postgres 18 as a service container; iOS runs on a macOS runner with Postgres 18 from Homebrew, because macOS runners have no Docker. Both start the server's fat jar and upload Maestro's JUnit report, screenshots and the server log.
+   - The apps have different IDs, so a flow names its app in `launchApp`: Android by default, iOS with `-e APP_ID=io.github.rayzordragon.recipecatalog.RecipeCatalog`. `launchApp` grants runtime permissions up front (`permissions: all: allow`), which covers Android 17's local network prompt.
+   - The Maestro CLI version and its SHA-256 are pinned in `.github/scripts/install-maestro.sh`.
 
 **XCUITest or Espresso** only for a native screen (ADR 1, Tier 3), which Compose tests can't reach.
 
@@ -309,7 +312,7 @@ ViewModels and the data layer have tests (ADR 6), but nothing checked what the s
 
 - `runComposeUiTest` works in `commonTest` on the iOS simulator as it is, string resources included.
 - On Android host tests it fails without Robolectric ("Method getMainLooper … not mocked"). It needs Robolectric 4.18.1 (which has an Android 17 runtime for compileSdk 37), `androidx.test.ext:junit` for the runner, and `androidx.compose.ui:ui-test-manifest` for the activity the test starts. The manifest's version must match the `androidx.compose.ui` version Compose Multiplatform resolves to on Android (1.13.0).
-- Maestro 2.14.0 ran the same flow on a Pixel 9 emulator (Android 17) and an iPhone 17 simulator (iOS 27.2): it found the Compose list items and recipe text by their text, and the back icon by its content description, on both. Two notes for RC-106: the emulator must be unlocked first (`adb shell wm dismiss-keyguard`), and on a fresh Android install the flow has to tap Allow on the local network prompt.
+- Maestro 2.14.0 ran the same flow on a Pixel 9 emulator (Android 17) and an iPhone 17 simulator (iOS 27.2): it found the Compose list items and recipe text by their text, and the back icon by its content description, on both. The emulator must be awake and unlocked first (`adb shell input keyevent KEYCODE_WAKEUP`, `adb shell wm dismiss-keyguard`); otherwise Maestro sees a black screen. On a fresh Android install the local network prompt doesn't appear, because `launchApp` grants permissions.
 
 ### Alternatives considered
 
@@ -324,4 +327,4 @@ ViewModels and the data layer have tests (ADR 6), but nothing checked what the s
 - `RecipeListScreen` and `RecipeDetailScreen` have Compose UI tests; every new screen gets them in the same ticket.
 - The Compose test API is marked experimental, so a Compose Multiplatform upgrade may need small test changes.
 - Robolectric must support the project's compileSdk. When compileSdk goes up, Robolectric may need to go up with it.
-- Android UI tests run in Robolectric's simulated Android, not on a device. Maestro (RC-106) is the check on real Android and iOS runtimes.
+- Android UI tests run in Robolectric's simulated Android, not on a device. The Maestro flows are the check on real Android and iOS runtimes.

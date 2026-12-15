@@ -29,6 +29,7 @@ docker compose -f deploy/dev/docker-compose.yml up -d   # local Postgres for :se
 ./gradlew :app:shared:testAndroidHostTest      # shared tests on the JVM (Android host)
 ./gradlew :app:shared:iosSimulatorArm64Test    # shared tests on the iOS simulator
 ./gradlew :app:shared:linkDebugFrameworkIosSimulatorArm64   # compile the iOS framework
+maestro test app/maestro                       # end-to-end flows on a running emulator (iOS: add -e APP_ID=io.github.rayzordragon.recipecatalog.RecipeCatalog); needs the server running
 ```
 
 In Android Studio, the run dropdown has `app.androidApp`, `app.iosApp` and `server` (shared config in `.run/server.run.xml`).
@@ -61,6 +62,7 @@ Follow ADR 6 and ADR 7 in [docs/architecture.md](docs/architecture.md#adr-6-test
 - **Where:** shared code (`:core`, ViewModels, use cases, the app data layer) is tested in `commonTest` so it runs on iOS too; server routes with `testApplication`; server repositories against Testcontainers Postgres.
 - Every ViewModel, repository and route has tests. `./gradlew :architecture-test:test` checks names and mocking imports.
 - **Screens (ADR 7):** every screen has Compose UI tests in `app/shared/src/commonTest`. They extend `ScreenTest` (Robolectric on Android, nothing on iOS), use `runComposeUiTest`, pass a UiState to the stateless `XScreen` and check what's shown and which callback fires. Find nodes by resource text (`getString(Res.string.…)`) or content description; `testTag` only when text won't do. They run in `testAndroidHostTest` and `iosSimulatorArm64Test`.
+- **End-to-end (ADR 7):** Maestro flows in `app/maestro/`, one per user journey, named like tests. The `End-to-end` workflow runs them nightly, on demand, and on PRs that touch them; it isn't a required check. A new journey (add/edit, sign in) adds a flow.
 
 ## Environment
 
