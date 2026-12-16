@@ -86,6 +86,7 @@ It reads its config from the environment and keeps no state of its own:
 | `DATABASE_PASSWORD` | Database password (optional for databases that trust local connections) |
 | `PORT` | Port to listen on (default 8080) |
 | `LOG_LEVEL` | Log level (default `INFO`) |
+| `CLIENT_IP_HEADER` | Header the proxy in front puts the client's address in, e.g. `CF-Connecting-IP`; rate limits count per address (default: none, use the connection's address). Set it only when that proxy is the only way in |
 
 To build it locally:
 

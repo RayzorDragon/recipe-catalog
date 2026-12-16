@@ -41,6 +41,10 @@ services:
     environment:
       PORT: "8080"
       LOG_LEVEL: ${LOG_LEVEL:-INFO}
+      # Rate limits count per client. Every request arrives from cloudflared,
+      # which puts the client's address in this header. Safe to trust only
+      # because cloudflared is the server's only way in (no published ports).
+      CLIENT_IP_HEADER: CF-Connecting-IP
       DATABASE_URL: jdbc:postgresql://db:5432/recipe_catalog
       DATABASE_USER: recipe_catalog
       DATABASE_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env (see README.md)}

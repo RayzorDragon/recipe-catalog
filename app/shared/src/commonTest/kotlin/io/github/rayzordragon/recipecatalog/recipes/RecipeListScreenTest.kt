@@ -10,6 +10,7 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.runComposeUiTest
 import io.github.rayzordragon.recipecatalog.Recipe
+import io.github.rayzordragon.recipecatalog.data.DataError
 import io.github.rayzordragon.recipecatalog.ScreenTest
 import org.jetbrains.compose.resources.getString
 import recipecatalog.app.shared.generated.resources.Res
@@ -17,6 +18,7 @@ import recipecatalog.app.shared.generated.resources.clear_filter
 import recipecatalog.app.shared.generated.resources.recipe_list_filter_empty
 import recipecatalog.app.shared.generated.resources.recipe_list_empty
 import recipecatalog.app.shared.generated.resources.recipe_list_error
+import recipecatalog.app.shared.generated.resources.recipe_list_error_too_many_requests
 import recipecatalog.app.shared.generated.resources.recipe_list_title
 import recipecatalog.app.shared.generated.resources.retry
 import kotlin.test.Test
@@ -53,9 +55,17 @@ class RecipeListScreenTest : ScreenTest() {
 
     @Test
     fun content_error_showsErrorMessageAndRetry() = runComposeUiTest {
-        setContent { RecipeListScreen(RecipeListUiState.Error, onRetry = {}, onRecipeClick = {}) }
+        setContent { RecipeListScreen(RecipeListUiState.Error(DataError.Network), onRetry = {}, onRecipeClick = {}) }
 
         onNodeWithText(getString(Res.string.recipe_list_error)).assertIsDisplayed()
+        onNodeWithText(getString(Res.string.retry)).assertIsDisplayed()
+    }
+
+    @Test
+    fun content_tooManyRequests_asksToSlowDownAndOffersRetry() = runComposeUiTest {
+        setContent { RecipeListScreen(RecipeListUiState.Error(DataError.TooManyRequests), onRetry = {}, onRecipeClick = {}) }
+
+        onNodeWithText(getString(Res.string.recipe_list_error_too_many_requests)).assertIsDisplayed()
         onNodeWithText(getString(Res.string.retry)).assertIsDisplayed()
     }
 
@@ -74,7 +84,7 @@ class RecipeListScreenTest : ScreenTest() {
     @Test
     fun retryButton_tapped_callsOnRetryOnce() = runComposeUiTest {
         var retries = 0
-        setContent { RecipeListScreen(RecipeListUiState.Error, onRetry = { retries++ }, onRecipeClick = {}) }
+        setContent { RecipeListScreen(RecipeListUiState.Error(DataError.Network), onRetry = { retries++ }, onRecipeClick = {}) }
 
         onNodeWithText(getString(Res.string.retry)).performClick()
 

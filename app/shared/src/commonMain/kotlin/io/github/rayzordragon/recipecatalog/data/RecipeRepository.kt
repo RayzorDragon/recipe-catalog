@@ -10,7 +10,9 @@ import io.ktor.client.request.parameter
 interface RecipeRepository {
     /**
      * Fetches all recipes, or with a [tag] only those that have it (the server
-     * filters). Throws if the server can't be reached or returns an error.
+     * filters).
+     *
+     * @throws DataException if the server can't be reached or answers with an error.
      */
     suspend fun getRecipes(tag: String? = null): List<Recipe>
 }
@@ -28,8 +30,9 @@ class KtorRecipeRepository(
 
     private val baseUrl = baseUrl.trimEnd('/')
 
-    override suspend fun getRecipes(tag: String?): List<Recipe> =
+    override suspend fun getRecipes(tag: String?): List<Recipe> = runCatchingData {
         client.get("$baseUrl/recipes") {
             if (tag != null) parameter("tag", tag)
         }.body()
+    }
 }

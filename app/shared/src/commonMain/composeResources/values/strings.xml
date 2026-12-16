@@ -1,7 +1,9 @@
 <resources>
     <string name="recipe_list_title">Recipes</string>
     <string name="recipe_list_empty">No recipes yet.</string>
-    <string name="recipe_list_error">Couldn\'t load recipes. Check your connection and try again.</string>
+    <string name="recipe_list_error">Couldn’t load recipes. Check your connection and try again.</string>
+    <!-- The server answered 429: this phone sent too many requests in a minute (RC-37). -->
+    <string name="recipe_list_error_too_many_requests">You’re going a bit fast. Wait a minute, then try again.</string>
     <string name="retry">Retry</string>
     <!-- Tag filter on the recipe list (RC-28). %1$s is the tag, e.g. "dessert". -->
     <string name="recipe_list_filter_empty">No recipes are tagged “%1$s”.</string>

@@ -29,6 +29,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.style.TextAlign
 import io.github.rayzordragon.recipecatalog.Recipe
+import io.github.rayzordragon.recipecatalog.data.DataError
 import io.github.rayzordragon.recipecatalog.designsystem.spacing
 import org.jetbrains.compose.resources.painterResource
 import org.jetbrains.compose.resources.stringResource
@@ -38,6 +39,7 @@ import recipecatalog.app.shared.generated.resources.ic_check
 import recipecatalog.app.shared.generated.resources.recipe_list_filter_empty
 import recipecatalog.app.shared.generated.resources.recipe_list_empty
 import recipecatalog.app.shared.generated.resources.recipe_list_error
+import recipecatalog.app.shared.generated.resources.recipe_list_error_too_many_requests
 import recipecatalog.app.shared.generated.resources.recipe_list_title
 import recipecatalog.app.shared.generated.resources.retry
 
@@ -61,7 +63,7 @@ fun RecipeListScreen(
         Box(Modifier.fillMaxSize().padding(padding)) {
             when (uiState) {
                 RecipeListUiState.Loading -> CircularProgressIndicator(Modifier.align(Alignment.Center))
-                RecipeListUiState.Error -> LoadError(onRetry, Modifier.align(Alignment.Center))
+                is RecipeListUiState.Error -> LoadError(uiState.error, onRetry, Modifier.align(Alignment.Center))
                 is RecipeListUiState.Success -> Column(Modifier.fillMaxSize()) {
                     if (uiState.tags.isNotEmpty()) {
                         TagFilter(uiState.tags, uiState.selectedTag, onTagClick)
@@ -150,14 +152,18 @@ private fun RecipeList(recipes: List<Recipe>, onRecipeClick: (Recipe) -> Unit) {
 }
 
 @Composable
-private fun LoadError(onRetry: () -> Unit, modifier: Modifier = Modifier) {
+private fun LoadError(error: DataError, onRetry: () -> Unit, modifier: Modifier = Modifier) {
+    val message = when (error) {
+        DataError.TooManyRequests -> Res.string.recipe_list_error_too_many_requests
+        else -> Res.string.recipe_list_error
+    }
     Column(
         modifier.padding(MaterialTheme.spacing.large),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(MaterialTheme.spacing.medium),
     ) {
         Text(
-            stringResource(Res.string.recipe_list_error),
+            stringResource(message),
             style = MaterialTheme.typography.bodyLarge,
             textAlign = TextAlign.Center,
         )

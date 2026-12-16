@@ -37,7 +37,8 @@ Files in this folder:
   pulls it. There's no self-hosted runner and no inbound deploy hook.
 
 The server stays stateless and reads its config from environment variables
-(`DATABASE_URL`, `DATABASE_USER`, `DATABASE_PASSWORD`, `PORT`, `LOG_LEVEL`), so
+(`DATABASE_URL`, `DATABASE_USER`, `DATABASE_PASSWORD`, `PORT`, `LOG_LEVEL`,
+`CLIENT_IP_HEADER`), so
 the same image can move to Google Cloud Run with a managed Postgres later
 without changes. On start it creates or updates the database tables itself
 (Flyway migrations in `server/src/main/resources/db/migration`).

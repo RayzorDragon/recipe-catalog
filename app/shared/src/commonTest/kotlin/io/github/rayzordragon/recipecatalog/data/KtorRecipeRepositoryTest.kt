@@ -5,7 +5,7 @@ import io.github.rayzordragon.recipecatalog.Recipe
 import io.github.rayzordragon.recipecatalog.RecipeSource
 import io.ktor.client.engine.mock.MockEngine
 import io.ktor.client.engine.mock.respond
-import io.ktor.client.plugins.ServerResponseException
+import kotlinx.io.IOException
 import io.ktor.http.HttpHeaders
 import io.ktor.http.HttpStatusCode
 import io.ktor.http.headersOf
@@ -138,10 +138,71 @@ class KtorRecipeRepositoryTest {
         assertEquals(listOf(Recipe("a", "Pancakes", "Mix and fry.")), recipes)
     }
 
+    private suspend fun errorOf(repository: KtorRecipeRepository): DataError =
+        assertFailsWith<DataException> { repository.getRecipes() }.error
+
     @Test
-    fun getRecipes_serverReturns500_throwsServerResponseException() = runTest {
+    fun getRecipes_serverReturns500_failsWithServer() = runTest {
         val repository = repositoryRespondingWith("oops", status = HttpStatusCode.InternalServerError)
 
-        assertFailsWith<ServerResponseException> { repository.getRecipes() }
+        val error = errorOf(repository)
+
+        assertEquals(DataError.Server, error)
+    }
+
+    @Test
+    fun getRecipes_serverReturns429_failsWithTooManyRequests() = runTest {
+        val repository = repositoryRespondingWith("", status = HttpStatusCode.TooManyRequests)
+
+        val error = errorOf(repository)
+
+        assertEquals(DataError.TooManyRequests, error)
+    }
+
+    @Test
+    fun getRecipes_serverReturns429_asksOnlyOnce() = runTest {
+        var requests = 0
+        val repository = repositoryRespondingWith("", status = HttpStatusCode.TooManyRequests, onRequestUrl = { requests++ })
+
+        errorOf(repository)
+
+        assertEquals(1, requests, "the app shouldn't retry on its own")
+    }
+
+    @Test
+    fun getRecipes_serverReturns401_failsWithUnauthorized() = runTest {
+        val repository = repositoryRespondingWith("", status = HttpStatusCode.Unauthorized)
+
+        val error = errorOf(repository)
+
+        assertEquals(DataError.Unauthorized, error)
+    }
+
+    @Test
+    fun getRecipes_serverReturns404_failsWithNotFound() = runTest {
+        val repository = repositoryRespondingWith("", status = HttpStatusCode.NotFound)
+
+        val error = errorOf(repository)
+
+        assertEquals(DataError.NotFound, error)
+    }
+
+    @Test
+    fun getRecipes_bodyIsNotRecipes_failsWithServer() = runTest {
+        val repository = repositoryRespondingWith("""{"not":"a list"}""")
+
+        val error = errorOf(repository)
+
+        assertEquals(DataError.Server, error)
+    }
+
+    @Test
+    fun getRecipes_serverUnreachable_failsWithNetwork() = runTest {
+        val engine = MockEngine { throw IOException("Connection refused") }
+        val repository = KtorRecipeRepository(createHttpClient(engine), "http://test-server")
+
+        val error = errorOf(repository)
+
+        assertEquals(DataError.Network, error)
     }
 }
