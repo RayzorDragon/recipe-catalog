@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="12 12 84 84" width="1024" height="1024">
+<defs></defs><rect x="12" y="12" width="84" height="84" fill="#EADDFF"/>
+<g transform="translate(3.84 7.36) scale(0.88)">
+  <path d="M37,50 H81 L85,29 H41 Z" fill="#9A82DB" stroke="#EADDFF" stroke-width="2.0" stroke-linejoin="round" stroke-linecap="round"/>
+  <path d="M30,56 L37,50 H81 L74,56 Z" fill="#21005D"/>
+  <path d="M47,51 V40 a2,2 0 0 1 2,-2 H51 V35 a2,2 0 0 1 2,-2 H59 a2,2 0 0 1 2,2 V38 H75 a2,2 0 0 1 2,2 V51 Z" fill="#F3EDF7" stroke="#21005D" stroke-width="1.6" stroke-linejoin="round" stroke-linecap="round"/>
+  <path d="M41,57 V44 a2,2 0 0 1 2,-2 H69 a2,2 0 0 1 2,2 V57 Z" fill="#FFFFFF" stroke="#21005D" stroke-width="1.6" stroke-linejoin="round" stroke-linecap="round"/>
+  <path d="M44.5,46.5 H67.5" fill="none" stroke="#B3261E" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"/>
+  <path d="M44.5,50.5 H64 M44.5,54 H60" fill="none" stroke="#7D5260" stroke-width="1.5" stroke-linejoin="round" stroke-linecap="round"/>
+  <path d="M74,56 L81,50 V72 L74,78 Z" fill="#4F378B"/>
+  <path d="M31.5,56 H72.5 a1.5,1.5 0 0 1 1.5,1.5 V76.5 a1.5,1.5 0 0 1 -1.5,1.5 H31.5 a1.5,1.5 0 0 1 -1.5,-1.5 V57.5 a1.5,1.5 0 0 1 1.5,-1.5 Z" fill="#6750A4"/>
+  <path d="M45.5,63 H58.5 a1.5,1.5 0 0 1 1.5,1.5 V68.5 a1.5,1.5 0 0 1 -1.5,1.5 H45.5 a1.5,1.5 0 0 1 -1.5,-1.5 V64.5 a1.5,1.5 0 0 1 1.5,-1.5 Z" fill="none" stroke="#EADDFF" stroke-width="2.0" stroke-linejoin="round" stroke-linecap="round"/>
+</g>
+</svg>

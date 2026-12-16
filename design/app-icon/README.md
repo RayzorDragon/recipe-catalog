@@ -1,0 +1,31 @@
+# App icon
+
+The app icon is a recipe box with index cards (RC-60). One drawing in `generate.py` produces every
+version:
+
+| Output | Where | What it is |
+| --- | --- | --- |
+| Adaptive icon (Android 8+) | `app/androidApp/src/main/res/drawable/ic_launcher_{background,foreground}.xml` | Vector background and foreground layers |
+| Themed icon (Android 13+) | `app/androidApp/src/main/res/drawable/ic_launcher_monochrome.xml` | One-colour layer; parts are separated by real gaps, since only its alpha is used |
+| Legacy icons (Android 7) | `app/androidApp/src/main/res/mipmap-*/ic_launcher{,_round}.png` | 48–192 px PNGs |
+| iOS icon | `app/iosApp/iosApp/Assets.xcassets/AppIcon.appiconset/` | 1024 px light, dark and tinted PNGs, no alpha channel |
+
+Colours are Material 3's baseline purple until brand colours are chosen (RC-109).
+
+## Changing the icon
+
+1. Edit the palettes or paths in `generate.py`, then run it from the repository root:
+
+   ```bash
+   python3 design/app-icon/generate.py
+   ```
+
+   This rewrites the Android vector layers and the SVG masters in `svg/`.
+
+2. Serve the repository root (for example `python3 -m http.server`), open
+   `design/app-icon/render.html`, and save each PNG at the path shown under it.
+
+3. Remove the alpha channel from the three iOS PNGs; the App Store rejects icons that have one.
+   For example, open each in Preview, choose File → Export and untick Alpha.
+
+4. Build both apps and check that the asset catalog reports no warnings.
