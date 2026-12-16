@@ -3,6 +3,8 @@ package io.github.rayzordragon.recipecatalog.recipes
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import io.github.rayzordragon.recipecatalog.Recipe
+import io.github.rayzordragon.recipecatalog.data.DataError
+import io.github.rayzordragon.recipecatalog.data.DataException
 import io.github.rayzordragon.recipecatalog.data.RecipeRepository
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -30,10 +32,10 @@ sealed interface RecipeListUiState {
     ) : RecipeListUiState
 
     /**
-     * Loading failed. Carries no message on purpose: the screen picks a
-     * localized string resource for it.
+     * Loading failed because of [error]. Carries no message on purpose: the
+     * screen picks a localized string resource for it.
      */
-    data object Error : RecipeListUiState
+    data class Error(val error: DataError) : RecipeListUiState
 }
 
 /**
@@ -90,8 +92,10 @@ class RecipeListViewModel(
                 RecipeListUiState.Success(recipes, (allTags + listOfNotNull(tag)).distinct().sorted(), tag)
             } catch (e: CancellationException) {
                 throw e
-            } catch (e: Exception) {
-                RecipeListUiState.Error
+            } catch (e: DataException) {
+                // No automatic retry, also not after TooManyRequests: retrying
+                // right away would only hit the limit again. The user retries.
+                RecipeListUiState.Error(e.error)
             }
         }
     }

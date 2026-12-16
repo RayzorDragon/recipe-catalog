@@ -59,13 +59,15 @@ class LocalizationTest {
                             "${file.path} $name: number each placeholder (%1\$s, %2\$s) so translators can reorder them: \"$text\""
                         !entry.isPlural && StringResources.isCountInWords(text) ->
                             "${file.path} $name: a count with words needs <plurals>, so each language can inflect it: \"$text\""
+                        "\\'" in text || "\\\"" in text ->
+                            "${file.path} $name: Compose shows \\' and \\\" with the backslash; write ’ or “ ” instead: \"$text\""
                         else -> null
                     }
                 }
             } + file.entries.filter { (_, entry) -> entry.isPlural && "other" !in entry.quantities }
                 .map { (name, _) -> "${file.path} $name: <plurals> needs an \"other\" item" }
         }
-        assertNone("String resources use positional placeholders, and counts use plurals", violations)
+        assertNone("String resources use positional placeholders, counts use plurals, and quotes need no backslash", violations)
     }
 
     @Test

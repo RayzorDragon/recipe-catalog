@@ -1,6 +1,8 @@
 package io.github.rayzordragon.recipecatalog.recipes
 
 import io.github.rayzordragon.recipecatalog.Recipe
+import io.github.rayzordragon.recipecatalog.data.DataError
+import io.github.rayzordragon.recipecatalog.data.DataException
 import io.github.rayzordragon.recipecatalog.data.RecipeRepository
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -65,17 +67,28 @@ class RecipeListViewModelTest {
 
     @Test
     fun init_repositoryThrows_showsError() = runTest(dispatcher) {
-        val repository = FakeRepository { throw IllegalStateException("offline") }
+        val repository = FakeRepository { throw DataException(DataError.Network) }
 
         val viewModel = RecipeListViewModel(repository)
         advanceUntilIdle()
 
-        assertEquals(RecipeListUiState.Error, viewModel.uiState.value)
+        assertEquals(RecipeListUiState.Error(DataError.Network), viewModel.uiState.value)
+    }
+
+    @Test
+    fun init_tooManyRequests_showsThatErrorWithoutRetrying() = runTest(dispatcher) {
+        val repository = FakeRepository { throw DataException(DataError.TooManyRequests) }
+
+        val viewModel = RecipeListViewModel(repository)
+        advanceUntilIdle()
+
+        assertEquals(RecipeListUiState.Error(DataError.TooManyRequests), viewModel.uiState.value)
+        assertEquals(1, repository.calls)
     }
 
     @Test
     fun load_afterAnError_showsLoadingThenRecipes() = runTest(dispatcher) {
-        val repository = FakeRepository { throw IllegalStateException("offline") }
+        val repository = FakeRepository { throw DataException(DataError.Network) }
         val viewModel = RecipeListViewModel(repository)
         advanceUntilIdle()
         repository.result = { recipes }

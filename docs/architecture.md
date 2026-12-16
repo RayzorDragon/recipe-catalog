@@ -113,7 +113,7 @@ Screen (stateless composable)  ◄── Route (gets the ViewModel, collects sta
 1. **Screen and Route.** `XScreen(uiState, onSomething, …)` is stateless and previewable. `XRoute` gets the ViewModel, collects its state with `collectAsStateWithLifecycle` and passes calls down. *(Route classes are planned: the wiring is in `App.kt` until navigation arrives.)*
 2. **Use cases are optional.** Add one only when two or more ViewModels share logic or the logic deserves its own tests (scaling servings, converting units). Otherwise a ViewModel calls the repository directly.
 3. **The repository is the boundary.** Nothing above it knows about Ktor, HTTP or a database. The app uses the `:core` models directly; if the API and the UI's needs diverge, the repository maps between them. A local cache, if ever added, goes behind it.
-4. **Typed errors.** The data layer turns failures into one sealed `DataError` (`Network`, `NotFound`, `Unauthorized`, `Server`), and a `runCatchingData { }` helper rethrows `CancellationException` in one place. ViewModels map `DataError` to UiState; screens pick the localized string. *(Planned: added with the first ticket that needs to tell errors apart, at the latest with login.)*
+4. **Typed errors.** The data layer turns failures into one sealed `DataError` (`Network`, `NotFound`, `Unauthorized`, `TooManyRequests`, `Server`), thrown as a `DataException`, and a `runCatchingData { }` helper rethrows `CancellationException` in one place. ViewModels map `DataError` to UiState; screens pick the localized string. The app never retries on its own after an error; the user does, with a Retry button.
 
 **Presentation:**
 

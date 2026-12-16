@@ -16,7 +16,7 @@ fun main() {
     val recipes = PostgresRecipeRepository(dataSource)
     embeddedServer(Netty, port = port, host = "0.0.0.0") {
         monitor.subscribe(ApplicationStopped) { dataSource.close() }
-        module(recipes)
+        module(recipes, RateLimitConfig.fromEnvironment())
     }.start(wait = true)
 }
 
@@ -31,10 +31,11 @@ fun portFrom(value: String?): Int {
     return port
 }
 
-fun Application.module(recipes: RecipeRepository) {
+fun Application.module(recipes: RecipeRepository, rateLimits: RateLimitConfig = RateLimitConfig()) {
     install(ContentNegotiation) {
         json()
     }
+    installRateLimits(rateLimits)
     routing {
         get("/") {
             call.respondText("Hello, Ktor!")
@@ -42,11 +43,14 @@ fun Application.module(recipes: RecipeRepository) {
         get("/health") {
             call.respondText("OK")
         }
-        get("/recipes") {
-            // ?tag= filters by one tag, matched like stored tags ("Dessert " finds "dessert").
-            // A missing or blank tag lists everything.
-            val tag = call.request.queryParameters["tag"]?.let(::normalizeTag)?.ifEmpty { null }
-            call.respond(recipes.all(tag))
+        // /health stays unlimited: Docker's health check calls it every few seconds.
+        rateLimitReads {
+            get("/recipes") {
+                // ?tag= filters by one tag, matched like stored tags ("Dessert " finds "dessert").
+                // A missing or blank tag lists everything.
+                val tag = call.request.queryParameters["tag"]?.let(::normalizeTag)?.ifEmpty { null }
+                call.respond(recipes.all(tag))
+            }
         }
     }
 }
