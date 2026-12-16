@@ -30,6 +30,9 @@ fun Recipe.validate(): List<FieldError> = buildList {
     if (yieldLabel != null && yieldLabel.isBlank()) {
         add(FieldError("yield", "Yield can't be empty. Leave it out instead."))
     }
+    equipment.forEachIndexed { index, item ->
+        if (item.isBlank()) add(FieldError("equipment[$index]", "Equipment can't be empty."))
+    }
     if (!LANGUAGE_TAG.matches(language)) {
         add(FieldError("language", "Language must be a code like \"en\" or \"pt-BR\"."))
     }

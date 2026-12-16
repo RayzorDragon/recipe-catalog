@@ -41,12 +41,28 @@ data class Recipe(
     /** What the recipe makes, such as "1 loaf" or "24 cookies". Sent as `yield`. */
     @SerialName("yield")
     val yieldLabel: String? = null,
+    /**
+     * Special equipment the recipe needs, such as "stand mixer" or "8-inch
+     * springform pan", in the order listed. Only what a standard kitchen
+     * doesn't have; empty when it needs nothing special. Saved recipes have
+     * no duplicates: see [withDistinctEquipment].
+     */
+    val equipment: List<String> = emptyList(),
 ) {
     companion object {
         /** The language of recipes written before [language] existed. */
         const val DEFAULT_LANGUAGE = "en"
     }
 }
+
+/**
+ * This recipe with each piece of equipment trimmed and listed once. Two items
+ * are the same when they match ignoring case and surrounding spaces; the first
+ * one's spelling is kept, in its place. The server applies this before saving
+ * (RC-22).
+ */
+fun Recipe.withDistinctEquipment(): Recipe =
+    copy(equipment = equipment.map { it.trim() }.distinctBy { it.lowercase() })
 
 /** Credit for a recipe taken from elsewhere: a book, site or person. Any part may be missing. */
 @Serializable

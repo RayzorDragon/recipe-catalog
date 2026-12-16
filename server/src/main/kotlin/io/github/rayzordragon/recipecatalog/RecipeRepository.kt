@@ -21,7 +21,10 @@ interface RecipeRepository {
 
     suspend fun byId(id: String): Recipe?
 
-    /** Adds [recipe], or replaces the one with the same id, ingredients and steps included. */
+    /**
+     * Adds [recipe], or replaces the one with the same id, ingredients, steps and
+     * equipment included. Duplicate equipment is stored once ([withDistinctEquipment]).
+     */
     suspend fun save(recipe: Recipe)
 }
 
@@ -52,6 +55,14 @@ private object IngredientsTable : Table("recipe_ingredients") {
     override val primaryKey = PrimaryKey(recipeId, position)
 }
 
+/** The `recipe_equipment` table, created by the V7 migration. */
+private object EquipmentTable : Table("recipe_equipment") {
+    val recipeId = text("recipe_id")
+    val position = integer("position")
+    val name = text("name")
+    override val primaryKey = PrimaryKey(recipeId, position)
+}
+
 /** The `recipe_steps` table, created by the V4 migration. */
 private object StepsTable : Table("recipe_steps") {
     val recipeId = text("recipe_id")
@@ -66,11 +77,12 @@ class PostgresRecipeRepository(dataSource: DataSource) : RecipeRepository {
     override suspend fun all(): List<Recipe> = query {
         val ingredients = ingredientsByRecipe()
         val steps = stepsByRecipe()
+        val equipment = equipmentByRecipe()
         RecipesTable.selectAll()
             .orderBy(RecipesTable.addedOrder)
             .map {
                 val id = it[RecipesTable.id]
-                it.toRecipe(ingredients[id].orEmpty(), steps[id].orEmpty())
+                it.toRecipe(ingredients[id].orEmpty(), steps[id].orEmpty(), equipment[id].orEmpty())
             }
     }
 
@@ -78,10 +90,15 @@ class PostgresRecipeRepository(dataSource: DataSource) : RecipeRepository {
         RecipesTable.selectAll()
             .where { RecipesTable.id eq id }
             .singleOrNull()
-            ?.toRecipe(ingredientsByRecipe(id)[id].orEmpty(), stepsByRecipe(id)[id].orEmpty())
+            ?.toRecipe(
+                ingredientsByRecipe(id)[id].orEmpty(),
+                stepsByRecipe(id)[id].orEmpty(),
+                equipmentByRecipe(id)[id].orEmpty(),
+            )
     }
 
     override suspend fun save(recipe: Recipe) {
+        val equipment = recipe.withDistinctEquipment().equipment
         query {
             RecipesTable.upsert {
                 it[id] = recipe.id
@@ -111,6 +128,12 @@ class PostgresRecipeRepository(dataSource: DataSource) : RecipeRepository {
                 this[StepsTable.position] = index
                 this[StepsTable.text] = step
             }
+            EquipmentTable.deleteWhere { recipeId eq recipe.id }
+            EquipmentTable.batchInsert(equipment.withIndex()) { (index, item) ->
+                this[EquipmentTable.recipeId] = recipe.id
+                this[EquipmentTable.position] = index
+                this[EquipmentTable.name] = item
+            }
         }
     }
 
@@ -138,7 +161,19 @@ class PostgresRecipeRepository(dataSource: DataSource) : RecipeRepository {
             .groupBy({ it[StepsTable.recipeId] }, { it[StepsTable.text] })
     }
 
-    private fun ResultRow.toRecipe(ingredients: List<Ingredient>, steps: List<String>) = Recipe(
+    /** Equipment in list order, grouped by recipe id: for one recipe, or all if [onlyRecipeId] is null. */
+    private fun equipmentByRecipe(onlyRecipeId: String? = null): Map<String, List<String>> {
+        val rows = if (onlyRecipeId == null) {
+            EquipmentTable.selectAll()
+        } else {
+            EquipmentTable.selectAll().where { EquipmentTable.recipeId eq onlyRecipeId }
+        }
+        return rows
+            .orderBy(EquipmentTable.recipeId to SortOrder.ASC, EquipmentTable.position to SortOrder.ASC)
+            .groupBy({ it[EquipmentTable.recipeId] }, { it[EquipmentTable.name] })
+    }
+
+    private fun ResultRow.toRecipe(ingredients: List<Ingredient>, steps: List<String>, equipment: List<String>) = Recipe(
         id = this[RecipesTable.id],
         title = this[RecipesTable.title],
         body = this[RecipesTable.body],
@@ -153,6 +188,7 @@ class PostgresRecipeRepository(dataSource: DataSource) : RecipeRepository {
         ),
         servings = this[RecipesTable.servings],
         yieldLabel = this[RecipesTable.yieldLabel],
+        equipment = equipment,
     )
 
     /** The three source columns as one value; null when they're all empty. */
