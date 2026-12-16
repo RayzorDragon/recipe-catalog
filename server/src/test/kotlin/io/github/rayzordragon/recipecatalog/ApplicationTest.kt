@@ -51,6 +51,37 @@ class ApplicationTest {
     }
 
     @Test
+    fun getRecipes_tagParameter_returnsOnlyRecipesWithThatTag() = testApplication {
+        val cake = Recipe("cake", "Cake", "", tags = listOf("dessert"))
+        val soup = Recipe("soup", "Soup", "", tags = listOf("dinner"))
+        application { module(FakeRecipeRepository(listOf(cake, soup))) }
+
+        val response = client.get("/recipes?tag=%20Dessert")
+
+        assertEquals(HttpStatusCode.OK, response.status)
+        assertEquals(listOf("cake"), Json.decodeFromString<List<Recipe>>(response.bodyAsText()).map { it.id })
+    }
+
+    @Test
+    fun getRecipes_blankTagParameter_returnsAllRecipes() = testApp {
+        val response = client.get("/recipes?tag=")
+
+        assertEquals(sampleRecipes, Json.decodeFromString<List<Recipe>>(response.bodyAsText()))
+    }
+
+    @Test
+    fun receiveValidRecipe_tagsInMixedCase_passesThemNormalized() = testValidation {
+        val body = """{"id":"a","title":"A","body":"","steps":["Bake."],"servings":4,"tags":["Dessert","dessert "]}"""
+
+        val response = client.post("/validate") {
+            contentType(ContentType.Application.Json)
+            setBody(body)
+        }
+
+        assertEquals(listOf("dessert"), Json.decodeFromString<Recipe>(response.bodyAsText()).tags)
+    }
+
+    @Test
     fun getRecipes_recipeWithIngredients_returnsThemInOrderWithNameAndQuantity() = testApplication {
         val recipe = Recipe(
             id = "squash",

@@ -186,6 +186,45 @@ class PostgresRecipeRepositoryTest {
     }
 
     @Test
+    fun save_sameTagInOtherCaseOrSpacing_storesItOnceLowerCaseAndTrimmed() = withRepository { recipes ->
+        val recipe = Recipe("cake", "Cake", "", tags = listOf("Dessert", "dessert ", "Baking"))
+
+        recipes.save(recipe)
+
+        assertEquals(listOf("baking", "dessert"), recipes.byId("cake")?.tags)
+    }
+
+    @Test
+    fun save_existingRecipeWithOtherTags_replacesThem() = withRepository { recipes ->
+        recipes.save(Recipe("a", "A", "", tags = listOf("soup", "winter")))
+        val edited = Recipe("a", "A", "", tags = listOf("summer"))
+
+        recipes.save(edited)
+
+        assertEquals(listOf("summer"), recipes.byId("a")?.tags)
+    }
+
+    @Test
+    fun all_tag_returnsOnlyRecipesWithThatTagInAddedOrder() = withRepository { recipes ->
+        recipes.save(Recipe("cake", "Cake", "", tags = listOf("dessert")))
+        recipes.save(Recipe("soup", "Soup", "", tags = listOf("dinner")))
+        recipes.save(Recipe("pie", "Pie", "", tags = listOf("dessert", "dinner")))
+
+        val desserts = recipes.all("dessert")
+
+        assertEquals(listOf("cake", "pie"), desserts.map { it.id })
+    }
+
+    @Test
+    fun all_tagNoRecipeHas_returnsNothing() = withRepository { recipes ->
+        recipes.save(Recipe("cake", "Cake", "", tags = listOf("dessert")))
+
+        val found = recipes.all("breakfast")
+
+        assertEquals(emptyList(), found)
+    }
+
+    @Test
     fun save_existingRecipeWithLessEquipment_replacesTheList() = withRepository { recipes ->
         recipes.save(Recipe("a", "A", "", equipment = listOf("wok", "bamboo steamer")))
         val edited = Recipe("a", "A", "", equipment = listOf("wok"))

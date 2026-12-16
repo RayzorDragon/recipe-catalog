@@ -6,9 +6,11 @@ import org.jetbrains.exposed.v1.core.ResultRow
 import org.jetbrains.exposed.v1.core.SortOrder
 import org.jetbrains.exposed.v1.core.Table
 import org.jetbrains.exposed.v1.core.eq
+import org.jetbrains.exposed.v1.core.inSubQuery
 import org.jetbrains.exposed.v1.jdbc.Database
 import org.jetbrains.exposed.v1.jdbc.batchInsert
 import org.jetbrains.exposed.v1.jdbc.deleteWhere
+import org.jetbrains.exposed.v1.jdbc.select
 import org.jetbrains.exposed.v1.jdbc.selectAll
 import org.jetbrains.exposed.v1.jdbc.transactions.transaction
 import org.jetbrains.exposed.v1.jdbc.upsert
@@ -16,14 +18,18 @@ import javax.sql.DataSource
 
 /** Where the server keeps its recipes. */
 interface RecipeRepository {
-    /** All recipes, in the order they were added. */
-    suspend fun all(): List<Recipe>
+    /**
+     * All recipes, in the order they were added. With a [tag], only the
+     * recipes that have it; pass it normalized ([normalizeTag]).
+     */
+    suspend fun all(tag: String? = null): List<Recipe>
 
     suspend fun byId(id: String): Recipe?
 
     /**
-     * Adds [recipe], or replaces the one with the same id, ingredients, steps and
-     * equipment included. Duplicate equipment is stored once ([withDistinctEquipment]).
+     * Adds [recipe], or replaces the one with the same id, ingredients, steps,
+     * equipment and tags included. It's stored [normalized]: duplicate
+     * equipment once, tags trimmed, lower-case and once each.
      */
     suspend fun save(recipe: Recipe)
 }
@@ -66,6 +72,13 @@ private object EquipmentTable : Table("recipe_equipment") {
     override val primaryKey = PrimaryKey(recipeId, position)
 }
 
+/** The `recipe_tags` table, created by the V9 migration. Tags are stored normalized. */
+private object TagsTable : Table("recipe_tags") {
+    val recipeId = text("recipe_id")
+    val tag = text("tag")
+    override val primaryKey = PrimaryKey(recipeId, tag)
+}
+
 /** The `recipe_steps` table, created by the V4 migration. */
 private object StepsTable : Table("recipe_steps") {
     val recipeId = text("recipe_id")
@@ -77,15 +90,22 @@ private object StepsTable : Table("recipe_steps") {
 class PostgresRecipeRepository(dataSource: DataSource) : RecipeRepository {
     private val database = Database.connect(dataSource)
 
-    override suspend fun all(): List<Recipe> = query {
+    override suspend fun all(tag: String?): List<Recipe> = query {
         val ingredients = ingredientsByRecipe()
         val steps = stepsByRecipe()
         val equipment = equipmentByRecipe()
-        RecipesTable.selectAll()
-            .orderBy(RecipesTable.addedOrder)
+        val tags = tagsByRecipe()
+        val rows = if (tag == null) {
+            RecipesTable.selectAll()
+        } else {
+            RecipesTable.selectAll().where {
+                RecipesTable.id inSubQuery TagsTable.select(TagsTable.recipeId).where { TagsTable.tag eq tag }
+            }
+        }
+        rows.orderBy(RecipesTable.addedOrder)
             .map {
                 val id = it[RecipesTable.id]
-                it.toRecipe(ingredients[id].orEmpty(), steps[id].orEmpty(), equipment[id].orEmpty())
+                it.toRecipe(ingredients[id].orEmpty(), steps[id].orEmpty(), equipment[id].orEmpty(), tags[id].orEmpty())
             }
     }
 
@@ -97,11 +117,12 @@ class PostgresRecipeRepository(dataSource: DataSource) : RecipeRepository {
                 ingredientsByRecipe(id)[id].orEmpty(),
                 stepsByRecipe(id)[id].orEmpty(),
                 equipmentByRecipe(id)[id].orEmpty(),
+                tagsByRecipe(id)[id].orEmpty(),
             )
     }
 
     override suspend fun save(recipe: Recipe) {
-        val equipment = recipe.withDistinctEquipment().equipment
+        val normalized = recipe.normalized()
         query {
             RecipesTable.upsert {
                 it[id] = recipe.id
@@ -135,10 +156,15 @@ class PostgresRecipeRepository(dataSource: DataSource) : RecipeRepository {
                 this[StepsTable.text] = step
             }
             EquipmentTable.deleteWhere { recipeId eq recipe.id }
-            EquipmentTable.batchInsert(equipment.withIndex()) { (index, item) ->
+            EquipmentTable.batchInsert(normalized.equipment.withIndex()) { (index, item) ->
                 this[EquipmentTable.recipeId] = recipe.id
                 this[EquipmentTable.position] = index
                 this[EquipmentTable.name] = item
+            }
+            TagsTable.deleteWhere { recipeId eq recipe.id }
+            TagsTable.batchInsert(normalized.tags) { tag ->
+                this[TagsTable.recipeId] = recipe.id
+                this[TagsTable.tag] = tag
             }
         }
     }
@@ -179,7 +205,24 @@ class PostgresRecipeRepository(dataSource: DataSource) : RecipeRepository {
             .groupBy({ it[EquipmentTable.recipeId] }, { it[EquipmentTable.name] })
     }
 
-    private fun ResultRow.toRecipe(ingredients: List<Ingredient>, steps: List<String>, equipment: List<String>) = Recipe(
+    /** Tags in alphabetical order, grouped by recipe id: for one recipe, or all if [onlyRecipeId] is null. */
+    private fun tagsByRecipe(onlyRecipeId: String? = null): Map<String, List<String>> {
+        val rows = if (onlyRecipeId == null) {
+            TagsTable.selectAll()
+        } else {
+            TagsTable.selectAll().where { TagsTable.recipeId eq onlyRecipeId }
+        }
+        return rows
+            .orderBy(TagsTable.recipeId to SortOrder.ASC, TagsTable.tag to SortOrder.ASC)
+            .groupBy({ it[TagsTable.recipeId] }, { it[TagsTable.tag] })
+    }
+
+    private fun ResultRow.toRecipe(
+        ingredients: List<Ingredient>,
+        steps: List<String>,
+        equipment: List<String>,
+        tags: List<String>,
+    ) = Recipe(
         id = this[RecipesTable.id],
         title = this[RecipesTable.title],
         body = this[RecipesTable.body],
@@ -198,6 +241,7 @@ class PostgresRecipeRepository(dataSource: DataSource) : RecipeRepository {
         prepMinutes = this[RecipesTable.prepMinutes],
         cookMinutes = this[RecipesTable.cookMinutes],
         totalMinutes = this[RecipesTable.totalMinutes],
+        tags = tags,
     )
 
     /** The three source columns as one value; null when they're all empty. */

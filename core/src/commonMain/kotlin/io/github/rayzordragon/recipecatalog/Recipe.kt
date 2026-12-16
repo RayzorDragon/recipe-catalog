@@ -58,6 +58,12 @@ data class Recipe(
      * see [totalTimeMinutes].
      */
     val totalMinutes: Int? = null,
+    /**
+     * Words to find the recipe by, such as "dessert" or "weeknight". Saved
+     * recipes have each tag once, trimmed, lower-case and in alphabetical
+     * order: see [withNormalizedTags].
+     */
+    val tags: List<String> = emptyList(),
 ) {
     companion object {
         /** The language of recipes written before [language] existed. */
@@ -80,6 +86,19 @@ fun Recipe.totalTimeMinutes(): Int? =
  */
 fun Recipe.withDistinctEquipment(): Recipe =
     copy(equipment = equipment.map { it.trim() }.distinctBy { it.lowercase() })
+
+/** A tag as it's stored and matched: trimmed and lower-case, so "Dessert " is "dessert" (RC-28). */
+fun normalizeTag(tag: String): String = tag.trim().lowercase()
+
+/** This recipe with each tag normalized ([normalizeTag]), listed once, in alphabetical order. */
+fun Recipe.withNormalizedTags(): Recipe =
+    copy(tags = tags.map(::normalizeTag).distinct().sorted())
+
+/**
+ * This recipe as the server stores it: equipment listed once
+ * ([withDistinctEquipment]) and tags normalized ([withNormalizedTags]).
+ */
+fun Recipe.normalized(): Recipe = withDistinctEquipment().withNormalizedTags()
 
 /** Credit for a recipe taken from elsewhere: a book, site or person. Any part may be missing. */
 @Serializable

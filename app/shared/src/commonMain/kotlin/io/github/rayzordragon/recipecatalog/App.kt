@@ -47,6 +47,8 @@ fun App(apiBaseUrl: String) {
             RecipeListScreen(
                 uiState = uiState,
                 onRetry = viewModel::load,
+                onTagClick = viewModel::selectTag,
+                onClearFilter = viewModel::clearFilter,
                 onRecipeClick = { selectedId = it.id },
             )
         }

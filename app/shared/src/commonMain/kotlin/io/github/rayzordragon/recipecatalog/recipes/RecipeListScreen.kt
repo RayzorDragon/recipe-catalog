@@ -6,16 +6,23 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.FilterChipDefaults
+import androidx.compose.material3.Icon
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.ListItem
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
@@ -23,20 +30,30 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.style.TextAlign
 import io.github.rayzordragon.recipecatalog.Recipe
 import io.github.rayzordragon.recipecatalog.designsystem.spacing
+import org.jetbrains.compose.resources.painterResource
 import org.jetbrains.compose.resources.stringResource
 import recipecatalog.app.shared.generated.resources.Res
+import recipecatalog.app.shared.generated.resources.clear_filter
+import recipecatalog.app.shared.generated.resources.ic_check
+import recipecatalog.app.shared.generated.resources.recipe_list_filter_empty
 import recipecatalog.app.shared.generated.resources.recipe_list_empty
 import recipecatalog.app.shared.generated.resources.recipe_list_error
 import recipecatalog.app.shared.generated.resources.recipe_list_title
 import recipecatalog.app.shared.generated.resources.retry
 
-/** The recipe list, or a loading indicator, empty message or error with retry. */
+/**
+ * The recipe list, or a loading indicator, empty message or error with retry.
+ * When recipes have tags, a row of chips above the list filters by one tag;
+ * a filter that matches nothing says so and offers to clear it.
+ */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun RecipeListScreen(
     uiState: RecipeListUiState,
     onRetry: () -> Unit,
     onRecipeClick: (Recipe) -> Unit,
+    onTagClick: (String) -> Unit = {},
+    onClearFilter: () -> Unit = {},
 ) {
     Scaffold(
         topBar = { TopAppBar(title = { Text(stringResource(Res.string.recipe_list_title)) }) },
@@ -45,17 +62,77 @@ fun RecipeListScreen(
             when (uiState) {
                 RecipeListUiState.Loading -> CircularProgressIndicator(Modifier.align(Alignment.Center))
                 RecipeListUiState.Error -> LoadError(onRetry, Modifier.align(Alignment.Center))
-                is RecipeListUiState.Success ->
-                    if (uiState.recipes.isEmpty()) {
-                        Text(
-                            stringResource(Res.string.recipe_list_empty),
-                            Modifier.align(Alignment.Center).padding(MaterialTheme.spacing.large),
-                            style = MaterialTheme.typography.bodyLarge,
-                        )
-                    } else {
-                        RecipeList(uiState.recipes, onRecipeClick)
+                is RecipeListUiState.Success -> Column(Modifier.fillMaxSize()) {
+                    if (uiState.tags.isNotEmpty()) {
+                        TagFilter(uiState.tags, uiState.selectedTag, onTagClick)
                     }
+                    Box(Modifier.fillMaxSize()) {
+                        when {
+                            uiState.isFiltering -> CircularProgressIndicator(Modifier.align(Alignment.Center))
+                            uiState.recipes.isNotEmpty() -> RecipeList(uiState.recipes, onRecipeClick)
+                            uiState.selectedTag != null ->
+                                NoMatches(uiState.selectedTag, onClearFilter, Modifier.align(Alignment.Center))
+                            else -> Text(
+                                stringResource(Res.string.recipe_list_empty),
+                                Modifier.align(Alignment.Center).padding(MaterialTheme.spacing.large),
+                                style = MaterialTheme.typography.bodyLarge,
+                            )
+                        }
+                    }
+                }
             }
+        }
+    }
+}
+
+/**
+ * One chip per tag, scrolling sideways. The selected one has a check mark as
+ * well as its colour, so it doesn't rely on colour alone. Tapping it again
+ * turns the filter off.
+ */
+@Composable
+private fun TagFilter(tags: List<String>, selectedTag: String?, onTagClick: (String) -> Unit) {
+    LazyRow(
+        contentPadding = PaddingValues(horizontal = MaterialTheme.spacing.medium),
+        horizontalArrangement = Arrangement.spacedBy(MaterialTheme.spacing.small),
+    ) {
+        items(tags, key = { it }) { tag ->
+            val selected = tag == selectedTag
+            FilterChip(
+                selected = selected,
+                onClick = { onTagClick(tag) },
+                label = { Text(tag) },
+                leadingIcon = if (selected) {
+                    {
+                        // Decorative: screen readers already hear that the chip is selected.
+                        Icon(
+                            painterResource(Res.drawable.ic_check),
+                            contentDescription = null,
+                            modifier = Modifier.size(FilterChipDefaults.IconSize),
+                        )
+                    }
+                } else {
+                    null
+                },
+            )
+        }
+    }
+}
+
+@Composable
+private fun NoMatches(tag: String, onClearFilter: () -> Unit, modifier: Modifier = Modifier) {
+    Column(
+        modifier.padding(MaterialTheme.spacing.large),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(MaterialTheme.spacing.medium),
+    ) {
+        Text(
+            stringResource(Res.string.recipe_list_filter_empty, tag),
+            style = MaterialTheme.typography.bodyLarge,
+            textAlign = TextAlign.Center,
+        )
+        TextButton(onClick = onClearFilter) {
+            Text(stringResource(Res.string.clear_filter))
         }
     }
 }

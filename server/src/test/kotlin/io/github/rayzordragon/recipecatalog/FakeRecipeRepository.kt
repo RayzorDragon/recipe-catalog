@@ -4,7 +4,8 @@ package io.github.rayzordragon.recipecatalog
 class FakeRecipeRepository(initial: List<Recipe> = emptyList()) : RecipeRepository {
     private val recipes = LinkedHashMap<String, Recipe>().apply { initial.forEach { put(it.id, it) } }
 
-    override suspend fun all() = recipes.values.toList()
+    override suspend fun all(tag: String?) =
+        recipes.values.filter { tag == null || tag in it.tags }
 
     override suspend fun byId(id: String) = recipes[id]
 

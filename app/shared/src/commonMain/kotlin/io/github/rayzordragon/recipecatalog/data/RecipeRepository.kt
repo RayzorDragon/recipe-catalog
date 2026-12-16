@@ -4,11 +4,15 @@ import io.github.rayzordragon.recipecatalog.Recipe
 import io.ktor.client.HttpClient
 import io.ktor.client.call.body
 import io.ktor.client.request.get
+import io.ktor.client.request.parameter
 
 /** Source of recipes for the app. */
 interface RecipeRepository {
-    /** Fetches all recipes. Throws if the server can't be reached or returns an error. */
-    suspend fun getRecipes(): List<Recipe>
+    /**
+     * Fetches all recipes, or with a [tag] only those that have it (the server
+     * filters). Throws if the server can't be reached or returns an error.
+     */
+    suspend fun getRecipes(tag: String? = null): List<Recipe>
 }
 
 /**
@@ -24,6 +28,8 @@ class KtorRecipeRepository(
 
     private val baseUrl = baseUrl.trimEnd('/')
 
-    override suspend fun getRecipes(): List<Recipe> =
-        client.get("$baseUrl/recipes").body()
+    override suspend fun getRecipes(tag: String?): List<Recipe> =
+        client.get("$baseUrl/recipes") {
+            if (tag != null) parameter("tag", tag)
+        }.body()
 }

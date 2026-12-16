@@ -109,6 +109,25 @@ class KtorRecipeRepositoryTest {
     }
 
     @Test
+    fun getRecipes_tag_sendsItAsTheTagParameter() = runTest {
+        val urls = mutableListOf<String>()
+        val repository = repositoryRespondingWith("[]", onRequestUrl = { urls += it })
+
+        repository.getRecipes(tag = "weeknight dinner")
+
+        assertEquals(listOf("http://test-server/recipes?tag=weeknight+dinner"), urls)
+    }
+
+    @Test
+    fun getRecipes_recipeHasTags_returnsThem() = runTest {
+        val repository = repositoryRespondingWith("""[{"id":"a","title":"A","body":"","tags":["dessert","quick"]}]""")
+
+        val recipe = repository.getRecipes().single()
+
+        assertEquals(listOf("dessert", "quick"), recipe.tags)
+    }
+
+    @Test
     fun getRecipes_responseHasUnknownFields_ignoresThem() = runTest {
         val repository = repositoryRespondingWith(
             """[{"id":"a","title":"Pancakes","body":"Mix and fry.","addedInAFutureVersion":true}]""",

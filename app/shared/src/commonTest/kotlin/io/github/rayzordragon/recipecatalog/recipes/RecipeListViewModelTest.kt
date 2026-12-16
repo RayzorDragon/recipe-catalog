@@ -20,14 +20,27 @@ class RecipeListViewModelTest {
     private val dispatcher = StandardTestDispatcher()
     private val recipes = listOf(Recipe("a", "Pancakes", "Mix and fry."))
 
-    /** Returns whatever [result] produces, so a test can switch between failing and succeeding. */
-    private class FakeRepository(var result: () -> List<Recipe>) : RecipeRepository {
+    private val cake = Recipe("cake", "Cake", "", tags = listOf("dessert"))
+    private val soup = Recipe("soup", "Soup", "", tags = listOf("dinner", "winter"))
+    private val pie = Recipe("pie", "Pie", "", tags = listOf("dessert", "dinner"))
+
+    /**
+     * Returns whatever [result] produces for the requested tag, so a test can
+     * switch between failing and succeeding. Remembers the tags asked for.
+     */
+    private class FakeRepository(var result: (tag: String?) -> List<Recipe>) : RecipeRepository {
         var calls = 0
-        override suspend fun getRecipes(): List<Recipe> {
+        val requestedTags = mutableListOf<String?>()
+        override suspend fun getRecipes(tag: String?): List<Recipe> {
             calls++
-            return result()
+            requestedTags += tag
+            return result(tag)
         }
     }
+
+    /** Filters like the server does. */
+    private fun serverWith(vararg recipes: Recipe) =
+        FakeRepository { tag -> recipes.filter { tag == null || tag in it.tags } }
 
     @BeforeTest
     fun setUp() {
@@ -73,5 +86,89 @@ class RecipeListViewModelTest {
         advanceUntilIdle()
         assertEquals(RecipeListUiState.Success(recipes), viewModel.uiState.value)
         assertEquals(2, repository.calls)
+    }
+
+    @Test
+    fun init_recipesHaveTags_offersEachTagOnceInOrder() = runTest(dispatcher) {
+        val repository = serverWith(cake, soup, pie)
+
+        val viewModel = RecipeListViewModel(repository)
+        advanceUntilIdle()
+
+        assertEquals(
+            RecipeListUiState.Success(listOf(cake, soup, pie), tags = listOf("dessert", "dinner", "winter")),
+            viewModel.uiState.value,
+        )
+    }
+
+    @Test
+    fun selectTag_tag_asksTheServerAndShowsOnlyItsRecipes() = runTest(dispatcher) {
+        val repository = serverWith(cake, soup, pie)
+        val viewModel = RecipeListViewModel(repository)
+        advanceUntilIdle()
+
+        viewModel.selectTag("dessert")
+        advanceUntilIdle()
+
+        assertEquals(listOf(null, "dessert"), repository.requestedTags)
+        assertEquals(
+            RecipeListUiState.Success(listOf(cake, pie), tags = listOf("dessert", "dinner", "winter"), selectedTag = "dessert"),
+            viewModel.uiState.value,
+        )
+    }
+
+    @Test
+    fun selectTag_whileLoading_keepsTheTagsAndMarksItFiltering() = runTest(dispatcher) {
+        val viewModel = RecipeListViewModel(serverWith(cake, soup))
+        advanceUntilIdle()
+
+        viewModel.selectTag("winter")
+
+        assertEquals(
+            RecipeListUiState.Success(listOf(cake, soup), listOf("dessert", "dinner", "winter"), "winter", isFiltering = true),
+            viewModel.uiState.value,
+        )
+    }
+
+    @Test
+    fun selectTag_theSelectedTagAgain_showsAllRecipes() = runTest(dispatcher) {
+        val viewModel = RecipeListViewModel(serverWith(cake, soup))
+        advanceUntilIdle()
+        viewModel.selectTag("dessert")
+        advanceUntilIdle()
+
+        viewModel.selectTag("dessert")
+        advanceUntilIdle()
+
+        assertEquals(RecipeListUiState.Success(listOf(cake, soup), listOf("dessert", "dinner", "winter")), viewModel.uiState.value)
+    }
+
+    @Test
+    fun clearFilter_afterFilteringToNothing_showsAllRecipes() = runTest(dispatcher) {
+        val repository = serverWith(cake)
+        val viewModel = RecipeListViewModel(repository)
+        advanceUntilIdle()
+        repository.result = { tag -> if (tag == null) listOf(cake) else emptyList() }
+        viewModel.selectTag("dessert")
+        advanceUntilIdle()
+
+        viewModel.clearFilter()
+        advanceUntilIdle()
+
+        assertEquals(RecipeListUiState.Success(listOf(cake), listOf("dessert")), viewModel.uiState.value)
+    }
+
+    @Test
+    fun load_whileFiltered_reloadsTheSameFilter() = runTest(dispatcher) {
+        val repository = serverWith(cake, soup)
+        val viewModel = RecipeListViewModel(repository)
+        advanceUntilIdle()
+        viewModel.selectTag("dinner")
+        advanceUntilIdle()
+
+        viewModel.load()
+        advanceUntilIdle()
+
+        assertEquals(listOf(null, "dinner", "dinner"), repository.requestedTags)
     }
 }

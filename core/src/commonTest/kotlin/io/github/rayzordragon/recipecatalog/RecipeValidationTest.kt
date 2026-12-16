@@ -202,4 +202,13 @@ class RecipeValidationTest {
 
         assertEquals(emptyList(), errors)
     }
+
+    @Test
+    fun validate_blankTag_namesThatTag() {
+        val recipe = valid.copy(tags = listOf("dessert", "  "))
+
+        val errors = recipe.validate()
+
+        assertEquals(listOf("tags[1]"), errors.map { it.field })
+    }
 }
