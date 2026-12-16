@@ -28,7 +28,7 @@ interface RecipeRepository {
     suspend fun save(recipe: Recipe)
 }
 
-/** The `recipes` table, created by V1; V5 added notes, language and source, V6 servings and yield. */
+/** The `recipes` table, created by V1; V5 added notes, language and source, V6 servings and yield, V8 times. */
 private object RecipesTable : Table("recipes") {
     val id = text("id")
     val title = text("title")
@@ -40,6 +40,9 @@ private object RecipesTable : Table("recipes") {
     val sourceUrl = text("source_url").nullable()
     val servings = integer("servings").nullable()
     val yieldLabel = text("yield_label").nullable()
+    val prepMinutes = integer("prep_minutes").nullable()
+    val cookMinutes = integer("cook_minutes").nullable()
+    val totalMinutes = integer("total_minutes").nullable()
     val addedOrder = long("added_order").databaseGenerated()
     override val primaryKey = PrimaryKey(id)
 }
@@ -111,6 +114,9 @@ class PostgresRecipeRepository(dataSource: DataSource) : RecipeRepository {
                 it[sourceUrl] = recipe.source?.url
                 it[servings] = recipe.servings
                 it[yieldLabel] = recipe.yieldLabel
+                it[prepMinutes] = recipe.prepMinutes
+                it[cookMinutes] = recipe.cookMinutes
+                it[totalMinutes] = recipe.totalMinutes
             }
             // Replace the whole lists: simpler than diffing, and keeps positions 0..n-1.
             IngredientsTable.deleteWhere { recipeId eq recipe.id }
@@ -189,6 +195,9 @@ class PostgresRecipeRepository(dataSource: DataSource) : RecipeRepository {
         servings = this[RecipesTable.servings],
         yieldLabel = this[RecipesTable.yieldLabel],
         equipment = equipment,
+        prepMinutes = this[RecipesTable.prepMinutes],
+        cookMinutes = this[RecipesTable.cookMinutes],
+        totalMinutes = this[RecipesTable.totalMinutes],
     )
 
     /** The three source columns as one value; null when they're all empty. */

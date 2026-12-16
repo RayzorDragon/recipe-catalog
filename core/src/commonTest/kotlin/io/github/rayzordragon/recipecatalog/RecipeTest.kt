@@ -164,4 +164,47 @@ class RecipeTest {
 
         assertEquals(listOf("Stand mixer", "whisk", "piping bag"), distinct.equipment)
     }
+
+    @Test
+    fun totalTimeMinutes_prepAndCookWithoutTotal_returnsTheirSum() {
+        val timed = recipe.copy(prepMinutes = 15, cookMinutes = 45)
+
+        val total = timed.totalTimeMinutes()
+
+        assertEquals(60, total)
+    }
+
+    @Test
+    fun totalTimeMinutes_explicitTotal_overridesTheSum() {
+        val chilled = recipe.copy(prepMinutes = 20, cookMinutes = 10, totalMinutes = 750)
+
+        val total = chilled.totalTimeMinutes()
+
+        assertEquals(750, total)
+    }
+
+    @Test
+    fun totalTimeMinutes_onlyCookTime_returnsTheCookTime() {
+        val timed = recipe.copy(cookMinutes = 30)
+
+        val total = timed.totalTimeMinutes()
+
+        assertEquals(30, total)
+    }
+
+    @Test
+    fun totalTimeMinutes_noTimes_returnsNull() {
+        val total = recipe.totalTimeMinutes()
+
+        assertEquals(null, total)
+    }
+
+    @Test
+    fun encodeToString_recipeWithTimes_writesThemInMinutes() {
+        val timed = recipe.copy(prepMinutes = 15, cookMinutes = 45, totalMinutes = 90)
+
+        val json = Json.parseToJsonElement(Json.encodeToString(timed)).jsonObject
+
+        assertEquals(listOf(15, 45, 90), listOf("prepMinutes", "cookMinutes", "totalMinutes").map { json.getValue(it).jsonPrimitive.int })
+    }
 }
