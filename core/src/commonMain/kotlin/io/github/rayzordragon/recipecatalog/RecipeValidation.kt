@@ -33,6 +33,14 @@ fun Recipe.validate(): List<FieldError> = buildList {
     equipment.forEachIndexed { index, item ->
         if (item.isBlank()) add(FieldError("equipment[$index]", "Equipment can't be empty."))
     }
+    listOf("prepMinutes" to prepMinutes, "cookMinutes" to cookMinutes, "totalMinutes" to totalMinutes)
+        .forEach { (field, minutes) ->
+            if (minutes != null && minutes < 0) add(FieldError(field, "Time must be a whole number of minutes, 0 or more."))
+        }
+    val sum = (prepMinutes ?: 0) + (cookMinutes ?: 0)
+    if (totalMinutes != null && totalMinutes >= 0 && totalMinutes < sum) {
+        add(FieldError("totalMinutes", "Total time can't be less than prep and cook time together ($sum minutes)."))
+    }
     if (!LANGUAGE_TAG.matches(language)) {
         add(FieldError("language", "Language must be a code like \"en\" or \"pt-BR\"."))
     }

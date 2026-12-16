@@ -29,6 +29,7 @@ import androidx.compose.ui.semantics.semantics
 import io.github.rayzordragon.recipecatalog.Recipe
 import io.github.rayzordragon.recipecatalog.RecipeSource
 import io.github.rayzordragon.recipecatalog.designsystem.spacing
+import io.github.rayzordragon.recipecatalog.totalTimeMinutes
 import org.jetbrains.compose.resources.painterResource
 import org.jetbrains.compose.resources.pluralStringResource
 import org.jetbrains.compose.resources.stringResource
@@ -48,7 +49,8 @@ import recipecatalog.app.shared.generated.resources.recipe_steps_heading
 import recipecatalog.app.shared.generated.resources.step_number
 
 /**
- * One recipe: its title in the top bar, then how many it serves, the special
+ * One recipe: its title in the top bar, then how many it serves and how long
+ * it takes, the special
  * equipment it needs, its ingredient list and numbered steps, its text, and its notes and source.
  * Sections the recipe has no content for are left out, not shown empty.
  */
@@ -87,6 +89,10 @@ fun RecipeDetailScreen(
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
+                Spacer(Modifier.height(MaterialTheme.spacing.medium))
+            }
+            if (recipe.totalTimeMinutes() != null) {
+                RecipeTimesRow(recipe)
                 Spacer(Modifier.height(MaterialTheme.spacing.medium))
             }
             val equipment = recipe.equipment.filter { it.isNotBlank() }

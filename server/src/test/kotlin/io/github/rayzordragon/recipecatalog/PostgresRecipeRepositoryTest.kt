@@ -196,6 +196,24 @@ class PostgresRecipeRepositoryTest {
     }
 
     @Test
+    fun save_recipeWithTimes_readsThemBack() = withRepository { recipes ->
+        val recipe = Recipe("tiramisu", "Tiramisu", "", prepMinutes = 30, cookMinutes = 0, totalMinutes = 390)
+
+        recipes.save(recipe)
+
+        assertEquals(recipe, recipes.byId("tiramisu"))
+    }
+
+    @Test
+    fun save_negativeCookTime_throwsAndSavesNothing() = withRepository { recipes ->
+        val recipe = Recipe("a", "A", "", cookMinutes = -1)
+
+        assertFails { recipes.save(recipe) }
+
+        assertNull(recipes.byId("a"))
+    }
+
+    @Test
     fun save_recipeWithNotesLanguageAndSource_readsThemBack() = withRepository { recipes ->
         val recipe = Recipe(
             "feijoada", "Feijoada", "",

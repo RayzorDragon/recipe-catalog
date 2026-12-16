@@ -33,6 +33,30 @@
     <!-- Servings and yield together: "Serves 8 · 1 pie" -->
     <string name="recipe_serves_and_yield">%1$s · %2$s</string>
 
+    <!-- Recipe times (RC-27), shown under the servings: "Prep 15 min", "Total 1 hr". %1$s is a duration. -->
+    <string name="recipe_time_prep">Prep %1$s</string>
+    <string name="recipe_time_cook">Cook %1$s</string>
+    <string name="recipe_time_total">Total %1$s</string>
+    <!-- Durations: "1 hr", "30 min", and both together: "1 hr 30 min". -->
+    <plurals name="duration_hours">
+        <item quantity="one">%1$d hr</item>
+        <item quantity="other">%1$d hr</item>
+    </plurals>
+    <plurals name="duration_minutes">
+        <item quantity="one">%1$d min</item>
+        <item quantity="other">%1$d min</item>
+    </plurals>
+    <string name="duration_hours_minutes">%1$s %2$s</string>
+    <!-- Screen-reader versions of the durations: "1 hour 30 minutes". -->
+    <plurals name="duration_hours_spoken">
+        <item quantity="one">%1$d hour</item>
+        <item quantity="other">%1$d hours</item>
+    </plurals>
+    <plurals name="duration_minutes_spoken">
+        <item quantity="one">%1$d minute</item>
+        <item quantity="other">%1$d minutes</item>
+    </plurals>
+
     <!-- Recipe notes and source credit (RC-21). -->
     <string name="recipe_notes_heading">Notes</string>
     <string name="recipe_source_heading">Source</string>

@@ -113,6 +113,48 @@ class RecipeDetailScreenTest : ScreenTest() {
         onNodeWithText(getString(Res.string.recipe_equipment_heading)).assertDoesNotExist()
     }
 
+    // The expected lines are the acceptance criteria's wording (RC-27).
+    @Test
+    fun content_prep15Cook45WithoutTotal_showsTotalAsOneHr() = runComposeUiTest {
+        setContent { RecipeDetailScreen(recipe.copy(prepMinutes = 15, cookMinutes = 45), onBack = {}) }
+
+        onNodeWithText("Prep 15 min").assertIsDisplayed()
+        onNodeWithText("Cook 45 min").assertIsDisplayed()
+        onNodeWithText("Total 1 hr").assertIsDisplayed()
+    }
+
+    @Test
+    fun content_explicitTotal_showsItInsteadOfTheSum() = runComposeUiTest {
+        setContent { RecipeDetailScreen(recipe.copy(prepMinutes = 20, cookMinutes = 10, totalMinutes = 750), onBack = {}) }
+
+        onNodeWithText("Total 12 hr 30 min").assertIsDisplayed()
+        onNodeWithText("Total 30 min").assertDoesNotExist()
+    }
+
+    @Test
+    fun content_ninetyMinutes_showsOneHrThirtyMin() = runComposeUiTest {
+        setContent { RecipeDetailScreen(recipe.copy(cookMinutes = 90), onBack = {}) }
+
+        onNodeWithText("Cook 1 hr 30 min").assertIsDisplayed()
+    }
+
+    @Test
+    fun content_noTimes_hidesTheTimesRow() = runComposeUiTest {
+        setContent { RecipeDetailScreen(recipe, onBack = {}) }
+
+        onNodeWithText("Total", substring = true).assertDoesNotExist()
+        onNodeWithText("Prep", substring = true).assertDoesNotExist()
+    }
+
+    @Test
+    fun content_times_describesThemInWordsForScreenReaders() = runComposeUiTest {
+        setContent { RecipeDetailScreen(recipe.copy(prepMinutes = 1, cookMinutes = 90), onBack = {}) }
+
+        onNodeWithContentDescription("Prep 1 minute").assertIsDisplayed()
+        onNodeWithContentDescription("Cook 1 hour 30 minutes").assertIsDisplayed()
+        onNodeWithContentDescription("Total 1 hour 31 minutes").assertIsDisplayed()
+    }
+
     private val fiveSteps = listOf(
         "Whisk the dry ingredients.",
         "Whisk the wet ingredients.",

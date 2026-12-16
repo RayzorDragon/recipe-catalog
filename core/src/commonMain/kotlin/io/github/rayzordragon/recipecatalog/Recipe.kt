@@ -48,12 +48,29 @@ data class Recipe(
      * no duplicates: see [withDistinctEquipment].
      */
     val equipment: List<String> = emptyList(),
+    /** Hands-on preparation time in whole minutes, or null when not given. */
+    val prepMinutes: Int? = null,
+    /** Time on the heat or in the oven in whole minutes, or null when not given. */
+    val cookMinutes: Int? = null,
+    /**
+     * The whole time from start to finish in minutes, when it's more than prep
+     * plus cook, such as resting or overnight chilling. Null to use the sum:
+     * see [totalTimeMinutes].
+     */
+    val totalMinutes: Int? = null,
 ) {
     companion object {
         /** The language of recipes written before [language] existed. */
         const val DEFAULT_LANGUAGE = "en"
     }
 }
+
+/**
+ * How long the recipe takes from start to finish, in minutes: [Recipe.totalMinutes]
+ * when given, otherwise prep plus cook (RC-27). Null when the recipe has no times.
+ */
+fun Recipe.totalTimeMinutes(): Int? =
+    totalMinutes ?: if (prepMinutes == null && cookMinutes == null) null else (prepMinutes ?: 0) + (cookMinutes ?: 0)
 
 /**
  * This recipe with each piece of equipment trimmed and listed once. Two items

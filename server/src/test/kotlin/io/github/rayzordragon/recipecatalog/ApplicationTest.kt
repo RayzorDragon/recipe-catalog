@@ -190,6 +190,19 @@ class ApplicationTest {
         assertEquals(listOf("Stand mixer", "springform pan"), Json.decodeFromString<Recipe>(response.bodyAsText()).equipment)
     }
 
+    @Test
+    fun receiveValidRecipe_totalLessThanPrepPlusCook_responds400NamingTheTotal() = testValidation {
+        val body = """{"id":"a","title":"A","body":"","steps":["Bake."],"servings":4,"prepMinutes":15,"cookMinutes":45,"totalMinutes":30}"""
+
+        val response = client.post("/validate") {
+            contentType(ContentType.Application.Json)
+            setBody(body)
+        }
+
+        assertEquals(HttpStatusCode.BadRequest, response.status)
+        assertEquals(listOf("totalMinutes"), Json.decodeFromString<ValidationErrors>(response.bodyAsText()).errors.map { it.field })
+    }
+
     /** The app plus a stand-in for the future write routes (RC-45), which call [receiveValidRecipe]. */
     private fun testValidation(block: suspend ApplicationTestBuilder.() -> Unit) = testApplication {
         application {

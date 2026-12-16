@@ -175,4 +175,31 @@ class RecipeValidationTest {
 
         assertEquals(listOf("equipment[1]"), errors.map { it.field })
     }
+
+    @Test
+    fun validate_negativeTimes_namesEachTimeField() {
+        val recipe = valid.copy(prepMinutes = -1, cookMinutes = -5, totalMinutes = -10)
+
+        val errors = recipe.validate()
+
+        assertEquals(listOf("prepMinutes", "cookMinutes", "totalMinutes"), errors.map { it.field })
+    }
+
+    @Test
+    fun validate_totalLessThanPrepPlusCook_namesTheTotalField() {
+        val recipe = valid.copy(prepMinutes = 15, cookMinutes = 45, totalMinutes = 50)
+
+        val errors = recipe.validate()
+
+        assertEquals(listOf("totalMinutes"), errors.map { it.field })
+    }
+
+    @Test
+    fun validate_totalWithOvernightChilling_returnsNoErrors() {
+        val recipe = valid.copy(prepMinutes = 20, cookMinutes = 0, totalMinutes = 740)
+
+        val errors = recipe.validate()
+
+        assertEquals(emptyList(), errors)
+    }
 }
