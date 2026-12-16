@@ -43,7 +43,10 @@ fun Application.module(recipes: RecipeRepository) {
             call.respondText("OK")
         }
         get("/recipes") {
-            call.respond(recipes.all())
+            // ?tag= filters by one tag, matched like stored tags ("Dessert " finds "dessert").
+            // A missing or blank tag lists everything.
+            val tag = call.request.queryParameters["tag"]?.let(::normalizeTag)?.ifEmpty { null }
+            call.respond(recipes.all(tag))
         }
     }
 }

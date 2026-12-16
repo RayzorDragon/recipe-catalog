@@ -3,6 +3,8 @@ package io.github.rayzordragon.recipecatalog.recipes
 import androidx.compose.ui.semantics.ProgressBarRangeInfo
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsSelected
+import androidx.compose.ui.test.assertIsNotSelected
 import androidx.compose.ui.test.hasProgressBarRangeInfo
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
@@ -11,6 +13,8 @@ import io.github.rayzordragon.recipecatalog.Recipe
 import io.github.rayzordragon.recipecatalog.ScreenTest
 import org.jetbrains.compose.resources.getString
 import recipecatalog.app.shared.generated.resources.Res
+import recipecatalog.app.shared.generated.resources.clear_filter
+import recipecatalog.app.shared.generated.resources.recipe_list_filter_empty
 import recipecatalog.app.shared.generated.resources.recipe_list_empty
 import recipecatalog.app.shared.generated.resources.recipe_list_error
 import recipecatalog.app.shared.generated.resources.recipe_list_title
@@ -75,5 +79,60 @@ class RecipeListScreenTest : ScreenTest() {
         onNodeWithText(getString(Res.string.retry)).performClick()
 
         assertEquals(1, retries, "onRetry should be called once")
+    }
+
+    @Test
+    fun content_recipesWithTags_showsAChipPerTagWithTheSelectedOneChecked() = runComposeUiTest {
+        val state = RecipeListUiState.Success(listOf(pancakes), tags = listOf("breakfast", "quick"), selectedTag = "quick")
+
+        setContent { RecipeListScreen(state, onRetry = {}, onRecipeClick = {}) }
+
+        onNodeWithText("breakfast").assertIsNotSelected()
+        onNodeWithText("quick").assertIsSelected()
+        onNodeWithText("Pancakes").assertIsDisplayed()
+    }
+
+    @Test
+    fun tagChip_click_raisesThatTag() = runComposeUiTest {
+        val clicked = mutableListOf<String>()
+        val state = RecipeListUiState.Success(listOf(pancakes, soup), tags = listOf("breakfast", "dinner"))
+        setContent { RecipeListScreen(state, onRetry = {}, onRecipeClick = {}, onTagClick = { clicked += it }) }
+
+        onNodeWithText("dinner").performClick()
+
+        assertEquals(listOf("dinner"), clicked)
+    }
+
+    @Test
+    fun content_filterMatchesNothing_saysSoAndOffersToClearIt() = runComposeUiTest {
+        val state = RecipeListUiState.Success(emptyList(), tags = listOf("dessert"), selectedTag = "dessert")
+
+        setContent { RecipeListScreen(state, onRetry = {}, onRecipeClick = {}) }
+
+        onNodeWithText(getString(Res.string.recipe_list_filter_empty, "dessert")).assertIsDisplayed()
+        onNodeWithText(getString(Res.string.clear_filter)).assertIsDisplayed()
+        onNodeWithText(getString(Res.string.recipe_list_empty)).assertDoesNotExist()
+    }
+
+    @Test
+    fun clearFilterButton_click_raisesClearFilter() = runComposeUiTest {
+        var clears = 0
+        val state = RecipeListUiState.Success(emptyList(), tags = listOf("dessert"), selectedTag = "dessert")
+        setContent { RecipeListScreen(state, onRetry = {}, onRecipeClick = {}, onClearFilter = { clears++ }) }
+
+        onNodeWithText(getString(Res.string.clear_filter)).performClick()
+
+        assertEquals(1, clears)
+    }
+
+    @Test
+    fun content_filtering_keepsTheChipsAndShowsProgress() = runComposeUiTest {
+        val state = RecipeListUiState.Success(listOf(pancakes), listOf("breakfast"), "breakfast", isFiltering = true)
+
+        setContent { RecipeListScreen(state, onRetry = {}, onRecipeClick = {}) }
+
+        onNodeWithText("breakfast").assertIsDisplayed()
+        onNode(hasProgressBarRangeInfo(ProgressBarRangeInfo.Indeterminate)).assertIsDisplayed()
+        onNodeWithText("Pancakes").assertDoesNotExist()
     }
 }

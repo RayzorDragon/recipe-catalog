@@ -3,6 +3,9 @@
     <string name="recipe_list_empty">No recipes yet.</string>
     <string name="recipe_list_error">Couldn\'t load recipes. Check your connection and try again.</string>
     <string name="retry">Retry</string>
+    <!-- Tag filter on the recipe list (RC-28). %1$s is the tag, e.g. "dessert". -->
+    <string name="recipe_list_filter_empty">No recipes are tagged “%1$s”.</string>
+    <string name="clear_filter">Clear filter</string>
     <string name="navigate_back">Back</string>
 
     <!-- Special equipment a recipe needs (RC-22), listed above the ingredients. -->

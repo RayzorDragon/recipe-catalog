@@ -207,4 +207,31 @@ class RecipeTest {
 
         assertEquals(listOf(15, 45, 90), listOf("prepMinutes", "cookMinutes", "totalMinutes").map { json.getValue(it).jsonPrimitive.int })
     }
+
+    @Test
+    fun withNormalizedTags_sameTagInOtherCaseOrSpacing_keepsItOnceLowerCaseAndTrimmed() {
+        val tagged = recipe.copy(tags = listOf("Dessert", "dessert ", " Quick"))
+
+        val normalized = tagged.withNormalizedTags()
+
+        assertEquals(listOf("dessert", "quick"), normalized.tags)
+    }
+
+    @Test
+    fun normalized_duplicateEquipmentAndTags_listsEachOnce() {
+        val messy = recipe.copy(equipment = listOf("Whisk", "whisk"), tags = listOf("Soup", "soup"))
+
+        val normalized = messy.normalized()
+
+        assertEquals(listOf("Whisk") to listOf("soup"), normalized.equipment to normalized.tags)
+    }
+
+    @Test
+    fun decodeFromString_noTagsField_hasNoTags() {
+        val json = """{"id":"a","title":"A","body":""}"""
+
+        val decoded = Json.decodeFromString<Recipe>(json)
+
+        assertEquals(emptyList(), decoded.tags)
+    }
 }

@@ -33,6 +33,9 @@ fun Recipe.validate(): List<FieldError> = buildList {
     equipment.forEachIndexed { index, item ->
         if (item.isBlank()) add(FieldError("equipment[$index]", "Equipment can't be empty."))
     }
+    tags.forEachIndexed { index, tag ->
+        if (tag.isBlank()) add(FieldError("tags[$index]", "A tag can't be empty."))
+    }
     listOf("prepMinutes" to prepMinutes, "cookMinutes" to cookMinutes, "totalMinutes" to totalMinutes)
         .forEach { (field, minutes) ->
             if (minutes != null && minutes < 0) add(FieldError(field, "Time must be a whole number of minutes, 0 or more."))
