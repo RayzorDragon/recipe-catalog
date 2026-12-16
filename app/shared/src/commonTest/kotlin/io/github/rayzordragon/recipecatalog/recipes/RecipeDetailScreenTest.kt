@@ -23,6 +23,7 @@ import io.github.rayzordragon.recipecatalog.ScreenTest
 import org.jetbrains.compose.resources.getString
 import recipecatalog.app.shared.generated.resources.Res
 import recipecatalog.app.shared.generated.resources.navigate_back
+import recipecatalog.app.shared.generated.resources.recipe_equipment_heading
 import recipecatalog.app.shared.generated.resources.recipe_ingredients_heading
 import recipecatalog.app.shared.generated.resources.recipe_notes_heading
 import recipecatalog.app.shared.generated.resources.recipe_source_heading
@@ -92,6 +93,24 @@ class RecipeDetailScreenTest : ScreenTest() {
         setContent { RecipeDetailScreen(recipe, onBack = {}) }
 
         onNodeWithText(getString(Res.string.recipe_ingredients_heading)).assertDoesNotExist()
+    }
+
+    @Test
+    fun content_recipeWithEquipment_listsItUnderItsHeadingAboveTheIngredients() = runComposeUiTest {
+        setContent { RecipeDetailScreen(squash.copy(equipment = listOf("stand mixer", "8-inch springform pan")), onBack = {}) }
+
+        val heading = onNodeWithText(getString(Res.string.recipe_equipment_heading)).assertIsDisplayed().getBoundsInRoot().top
+        val mixer = onNodeWithText("• stand mixer").assertIsDisplayed().getBoundsInRoot().top
+        val pan = onNodeWithText("• 8-inch springform pan").assertIsDisplayed().getBoundsInRoot().top
+        val ingredients = onNodeWithText(getString(Res.string.recipe_ingredients_heading)).getBoundsInRoot().top
+        assertEquals(listOf(heading, mixer, pan, ingredients), listOf(heading, mixer, pan, ingredients).sorted())
+    }
+
+    @Test
+    fun content_recipeWithoutEquipment_showsNoEquipmentHeading() = runComposeUiTest {
+        setContent { RecipeDetailScreen(squash, onBack = {}) }
+
+        onNodeWithText(getString(Res.string.recipe_equipment_heading)).assertDoesNotExist()
     }
 
     private val fiveSteps = listOf(

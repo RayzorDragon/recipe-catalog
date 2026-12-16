@@ -137,4 +137,31 @@ class RecipeTest {
 
         assertEquals(null, unit)
     }
+
+    @Test
+    fun encodeToString_recipeWithEquipment_writesItAsAnArrayOfStrings() {
+        val withEquipment = recipe.copy(equipment = listOf("stand mixer", "8-inch springform pan"))
+
+        val json = Json.parseToJsonElement(Json.encodeToString(withEquipment)).jsonObject
+
+        assertEquals(listOf("stand mixer", "8-inch springform pan"), json.getValue("equipment").jsonArray.map { it.jsonPrimitive.content })
+    }
+
+    @Test
+    fun decodeFromString_noEquipmentField_hasNoEquipment() {
+        val json = """{"id":"a","title":"A","body":"one"}"""
+
+        val decoded = Json.decodeFromString<Recipe>(json)
+
+        assertEquals(emptyList(), decoded.equipment)
+    }
+
+    @Test
+    fun withDistinctEquipment_sameItemInOtherCaseOrSpacing_keepsTheFirstSpellingOnce() {
+        val withDuplicates = recipe.copy(equipment = listOf(" Stand mixer", "whisk", "stand MIXER ", "Whisk", "piping bag"))
+
+        val distinct = withDuplicates.withDistinctEquipment()
+
+        assertEquals(listOf("Stand mixer", "whisk", "piping bag"), distinct.equipment)
+    }
 }

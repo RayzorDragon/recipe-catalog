@@ -167,6 +167,35 @@ class PostgresRecipeRepositoryTest {
     }
 
     @Test
+    fun save_recipeWithEquipment_readsItBackInOrder() = withRepository { recipes ->
+        val recipe = Recipe("cake", "Cake", "", equipment = listOf("stand mixer", "8-inch springform pan", "piping bag"))
+
+        recipes.save(recipe)
+
+        assertEquals(recipe, recipes.byId("cake"))
+        assertEquals(sampleRecipes + recipe, recipes.all())
+    }
+
+    @Test
+    fun save_duplicateEquipment_storesEachItemOnce() = withRepository { recipes ->
+        val recipe = Recipe("cake", "Cake", "", equipment = listOf("Stand mixer", "whisk", " stand MIXER", "Whisk "))
+
+        recipes.save(recipe)
+
+        assertEquals(listOf("Stand mixer", "whisk"), recipes.byId("cake")?.equipment)
+    }
+
+    @Test
+    fun save_existingRecipeWithLessEquipment_replacesTheList() = withRepository { recipes ->
+        recipes.save(Recipe("a", "A", "", equipment = listOf("wok", "bamboo steamer")))
+        val edited = Recipe("a", "A", "", equipment = listOf("wok"))
+
+        recipes.save(edited)
+
+        assertEquals(edited, recipes.byId("a"))
+    }
+
+    @Test
     fun save_recipeWithNotesLanguageAndSource_readsThemBack() = withRepository { recipes ->
         val recipe = Recipe(
             "feijoada", "Feijoada", "",

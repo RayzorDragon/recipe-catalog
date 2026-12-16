@@ -8,7 +8,8 @@ import io.ktor.server.response.respond
 /**
  * Reads a recipe from the request body and checks it with [validate].
  *
- * Returns the recipe if it's valid. Otherwise responds 400 with
+ * Returns the recipe if it's valid, with duplicate equipment dropped
+ * ([withDistinctEquipment]). Otherwise responds 400 with
  * [ValidationErrors] naming each invalid field, and returns null.
  *
  * There's no write route yet: creating and editing recipes needs sign-in
@@ -17,7 +18,7 @@ import io.ktor.server.response.respond
 suspend fun ApplicationCall.receiveValidRecipe(): Recipe? {
     val recipe = receive<Recipe>()
     val errors = recipe.validate()
-    if (errors.isEmpty()) return recipe
+    if (errors.isEmpty()) return recipe.withDistinctEquipment()
     respond(HttpStatusCode.BadRequest, ValidationErrors(errors))
     return null
 }

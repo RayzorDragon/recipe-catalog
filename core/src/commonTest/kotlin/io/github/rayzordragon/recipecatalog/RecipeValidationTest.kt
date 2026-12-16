@@ -166,4 +166,13 @@ class RecipeValidationTest {
 
         assertEquals(listOf(FieldError("ingredients[0].unit", "A unit needs a quantity.")), errors)
     }
+
+    @Test
+    fun validate_blankEquipmentItem_namesThatItem() {
+        val recipe = valid.copy(equipment = listOf("stand mixer", "  "))
+
+        val errors = recipe.validate()
+
+        assertEquals(listOf("equipment[1]"), errors.map { it.field })
+    }
 }

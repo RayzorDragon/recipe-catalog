@@ -34,7 +34,9 @@ import org.jetbrains.compose.resources.pluralStringResource
 import org.jetbrains.compose.resources.stringResource
 import recipecatalog.app.shared.generated.resources.Res
 import recipecatalog.app.shared.generated.resources.ic_arrow_back
+import recipecatalog.app.shared.generated.resources.list_bullet_item
 import recipecatalog.app.shared.generated.resources.navigate_back
+import recipecatalog.app.shared.generated.resources.recipe_equipment_heading
 import recipecatalog.app.shared.generated.resources.recipe_ingredients_heading
 import recipecatalog.app.shared.generated.resources.recipe_notes_heading
 import recipecatalog.app.shared.generated.resources.recipe_serves
@@ -46,8 +48,8 @@ import recipecatalog.app.shared.generated.resources.recipe_steps_heading
 import recipecatalog.app.shared.generated.resources.step_number
 
 /**
- * One recipe: its title in the top bar, then how many it serves, its
- * ingredient list and numbered steps, its text, and its notes and source.
+ * One recipe: its title in the top bar, then how many it serves, the special
+ * equipment it needs, its ingredient list and numbered steps, its text, and its notes and source.
  * Sections the recipe has no content for are left out, not shown empty.
  */
 @OptIn(ExperimentalMaterial3Api::class)
@@ -85,6 +87,18 @@ fun RecipeDetailScreen(
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
+                Spacer(Modifier.height(MaterialTheme.spacing.medium))
+            }
+            val equipment = recipe.equipment.filter { it.isNotBlank() }
+            if (equipment.isNotEmpty()) {
+                SectionHeading(stringResource(Res.string.recipe_equipment_heading))
+                equipment.forEach { item ->
+                    Text(
+                        stringResource(Res.string.list_bullet_item, item),
+                        modifier = Modifier.padding(vertical = MaterialTheme.spacing.extraSmall),
+                        style = MaterialTheme.typography.bodyLarge,
+                    )
+                }
                 Spacer(Modifier.height(MaterialTheme.spacing.medium))
             }
             if (recipe.ingredients.isNotEmpty()) {

@@ -175,7 +175,19 @@ class ApplicationTest {
         }
 
         assertEquals(HttpStatusCode.OK, response.status)
-        assertEquals("milk", response.bodyAsText())
+        assertEquals("milk", Json.decodeFromString<Recipe>(response.bodyAsText()).ingredients.single().name)
+    }
+
+    @Test
+    fun receiveValidRecipe_duplicateEquipment_passesEachItemOnce() = testValidation {
+        val body = """{"id":"a","title":"A","body":"","steps":["Bake."],"servings":8,"equipment":["Stand mixer","stand mixer ","springform pan"]}"""
+
+        val response = client.post("/validate") {
+            contentType(ContentType.Application.Json)
+            setBody(body)
+        }
+
+        assertEquals(listOf("Stand mixer", "springform pan"), Json.decodeFromString<Recipe>(response.bodyAsText()).equipment)
     }
 
     /** The app plus a stand-in for the future write routes (RC-45), which call [receiveValidRecipe]. */
@@ -185,7 +197,7 @@ class ApplicationTest {
             routing {
                 post("/validate") {
                     val recipe = call.receiveValidRecipe() ?: return@post
-                    call.respondText(recipe.ingredients.single().name)
+                    call.respond(recipe)
                 }
             }
         }
