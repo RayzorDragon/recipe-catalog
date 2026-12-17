@@ -82,7 +82,8 @@ has the current path.
      (**Project settings → General**). The server checks sign-in tokens
      against it; without it, adding or changing recipes is refused.
 
-   Keep this file off shared or synced folders. (File Station can't create
+   Keep this file off shared or synced folders. Keep it plain ASCII: DSM's
+   Text Editor may save in another encoding and break other characters. (File Station can't create
    text files; upload one made on your Mac, or use SSH.)
 4. In **Container Manager → Project → Create**, set the path to that folder and
    choose **Use existing docker-compose.yml**. Skip the Web Station portal step.
