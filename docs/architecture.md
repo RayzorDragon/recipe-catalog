@@ -31,7 +31,7 @@ Android (MainActivity)        iOS (iosApp, SwiftUI host)
 | --- | --- |
 | [1. Platform-specific views](#adr-1-platform-specific-views) | Compose first; four tiers when something must be native; ViewModels have no UI types |
 | [2. Layering and presentation](#adr-2-layering-and-presentation) | Screen/Route → ViewModel → optional use case → repository; one `StateFlow<UiState>` per screen; typed `DataError` |
-| [3. Modules and packages](#adr-3-modules-and-packages) | Feature packages now, feature modules from the add/edit or login epic; features never import each other |
+| [3. Modules and packages](#adr-3-modules-and-packages) | Feature packages now, feature modules once there's a second feature; features never import each other |
 | [4. Dependency injection](#adr-4-dependency-injection) | Constructor injection always; Koin's runtime DSL with a `verify()` test, from the second ViewModel; manual wiring on the server |
 | [5. Navigation](#adr-5-navigation) | Navigation 3 (Navigation Compose 2.10 as fallback); typed routes that carry ids; one back stack owned by the app root |
 | [6. Testing](#adr-6-testing) | Names are `subject_situation_expectedResult`; arrange/act/assert; hand-written fakes, no mocking library; shared logic tested in `commonTest` |
@@ -139,7 +139,7 @@ Screen (stateless composable)  ◄── Route (gets the ViewModel, collects sta
 
 ## ADR 3. Modules and packages
 
-**Status:** Accepted, 2026-12-15
+**Status:** Accepted, 2026-12-15; rule 3 amended 2026-12-16 (RC-113)
 
 ### Context
 
@@ -159,7 +159,7 @@ Everything app-side is in one module, `:app:shared`. Feature modules give enforc
    ```
 
 2. **Dependency rules.** A feature may use `data`, `designsystem`, `platform` and `:core`, never another feature; moving between features goes through navigation (ADR 5). `data` uses no UI. *Checked by `ArchitectureTest`.* Any new top-level package is treated as a feature unless it is added to the shared list in the test.
-3. **Split into feature modules** (`:app:feature:recipes`, `:app:data`, `:app:designsystem`, …) at the start of the add/edit (RC-13) or login (RC-14) epic, whichever starts first, in one ticket. `:app:shared` stays the umbrella that builds and exports the one iOS framework. Each module then owns its Compose resources.
+3. **Split into feature modules** (`:app:feature:recipes`, `:app:data`, `:app:designsystem`, …) once a second feature package exists, in a ticket of its own (RC-114, after `account` arrives with RC-33). `:app:shared` stays the umbrella that builds and exports the one iOS framework. Each module then owns its Compose resources. *Amended 2026-12-16:* the trigger was the start of the add/edit (RC-13) or login (RC-14) epic, but login work began while `recipes` was still the only feature, so a split would have made modules with nothing to separate.
 4. **`:core` is the contract.** It holds the serializable API models and pure logic both sides need, such as validation rules for add/edit, so app and server reject the same input. It never holds Compose, Ktor, database or platform code. *Checked by `ArchitectureTest`, both imports and `core/build.gradle.kts` dependencies.*
 5. **The server stays one module**, with packages `routes/`, `service/` (when needed) and `data/`. Its files move into those packages the next time a server ticket touches them.
 
