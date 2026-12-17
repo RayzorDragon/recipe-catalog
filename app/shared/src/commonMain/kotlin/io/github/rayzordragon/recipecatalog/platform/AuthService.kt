@@ -10,14 +10,37 @@ package io.github.rayzordragon.recipecatalog.platform
  * Implementations report failures as a [SignInResult] instead of throwing.
  */
 interface AuthService {
-    /** The signed-in user, or null. Firebase keeps the session between launches. */
+    /**
+     * The signed-in user, or null. Firebase keeps the session between launches
+     * itself (the Keychain on iOS, app-private storage on Android); this code
+     * never stores or logs a token.
+     */
     fun currentUser(): AuthUser?
+
+    /**
+     * Calls [onChange] with the current user now and again whenever someone
+     * signs in or out, including when Firebase ends the session itself. Call
+     * [AuthSubscription.cancel] to stop.
+     */
+    fun observeUser(onChange: (AuthUser?) -> Unit): AuthSubscription
+
+    /**
+     * Checks the account with Firebase. If it was deleted or disabled, or its
+     * sign-in revoked, signs out (observers hear about it). Offline, or if
+     * Firebase can't be reached, it keeps the session as it is.
+     */
+    suspend fun refreshSession()
 
     /** Shows the provider's sign-in sheet and signs in to Firebase with the result. */
     suspend fun signIn(provider: AuthProvider): SignInResult
 
     /** Signs out of Firebase and clears the provider's saved credential state. */
     suspend fun signOut()
+}
+
+/** Stops the updates from [AuthService.observeUser]. */
+interface AuthSubscription {
+    fun cancel()
 }
 
 /** A sign-in method offered on the Account screen. */

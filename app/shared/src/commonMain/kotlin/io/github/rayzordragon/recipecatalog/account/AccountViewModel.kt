@@ -34,6 +34,29 @@ class AccountViewModel(private val authService: AuthService) : ViewModel() {
     private val _uiState = MutableStateFlow(AccountUiState(user = authService.currentUser()))
     val uiState: StateFlow<AccountUiState> = _uiState.asStateFlow()
 
+    // Follows the session, so the screen shows signed out when Firebase ends it.
+    // A sign-in or sign-out under way sets the state itself when it finishes.
+    private val userSubscription = authService.observeUser { user ->
+        _uiState.update { if (it.busy) it else it.copy(user = user) }
+    }
+
+    init {
+        // Catches an account deleted, disabled or revoked since the last launch.
+        viewModelScope.launch {
+            try {
+                authService.refreshSession()
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                // Keep the session; the next check can try again.
+            }
+        }
+    }
+
+    override fun onCleared() {
+        userSubscription.cancel()
+    }
+
     /** Signs in with [provider]. Ignored while another attempt is under way. */
     fun signIn(provider: AuthProvider) {
         if (_uiState.value.busy) return

@@ -25,6 +25,36 @@ final class FirebaseAuthService: NSObject, AuthService {
         Auth.auth().currentUser.map(Self.authUser)
     }
 
+    func observeUser(onChange: @escaping (AuthUser?) -> Void) -> AuthSubscription {
+        // Firebase calls it on the main thread: now, and on every sign-in and sign-out.
+        let handle = Auth.auth().addStateDidChangeListener { _, user in
+            onChange(user.map(Self.authUser))
+        }
+        return FirebaseAuthSubscription(handle: handle)
+    }
+
+    func refreshSession(completionHandler: @escaping (Error?) -> Void) {
+        Task { @MainActor in
+            if let user = Auth.auth().currentUser {
+                do {
+                    try await user.reload()
+                } catch let error as NSError where Self.endsSession(error) {
+                    // Deleted, disabled, or its sign-in revoked.
+                    signOut { _ in }
+                } catch {
+                    // Offline or Firebase unreachable: keep the session.
+                }
+            }
+            completionHandler(nil)
+        }
+    }
+
+    /// Errors that mean the account can't be used any more.
+    private static func endsSession(_ error: NSError) -> Bool {
+        guard error.domain == AuthErrors.domain, let code = AuthErrorCode(rawValue: error.code) else { return false }
+        return [.userNotFound, .userDisabled, .userTokenExpired, .invalidUserToken].contains(code)
+    }
+
     func signIn(provider: AuthProvider, completionHandler: @escaping (SignInResult?, Error?) -> Void) {
         Task { @MainActor in
             completionHandler(await signIn(provider), nil)
@@ -195,5 +225,19 @@ private extension Optional where Wrapped == String {
     var nonBlank: String? {
         guard let value = self?.trimmingCharacters(in: .whitespacesAndNewlines), !value.isEmpty else { return nil }
         return value
+    }
+}
+
+/// Removes a Firebase auth state listener when the shared code stops observing.
+private final class FirebaseAuthSubscription: NSObject, AuthSubscription {
+    private var handle: AuthStateDidChangeListenerHandle?
+
+    init(handle: AuthStateDidChangeListenerHandle) {
+        self.handle = handle
+    }
+
+    func cancel() {
+        if let handle { Auth.auth().removeStateDidChangeListener(handle) }
+        handle = nil
     }
 }

@@ -2,16 +2,46 @@ package io.github.rayzordragon.recipecatalog.platform
 
 /**
  * Answers every sign-in with [result] and remembers the calls. A sign-in that
- * succeeds makes its user the current one; a sign-out clears it.
+ * succeeds makes its user the current one; a sign-out clears it. Observers
+ * hear every change, as Firebase's listeners do; [endSession] stands in for
+ * Firebase ending the session itself.
  */
 class FakeAuthService(
-    var user: AuthUser? = null,
+    user: AuthUser? = null,
     var result: suspend (AuthProvider) -> SignInResult = { SignInResult.Failed },
+    /** What [refreshSession] does; by default nothing, as when the account is fine. */
+    var refresh: suspend FakeAuthService.() -> Unit = {},
 ) : AuthService {
     val signIns = mutableListOf<AuthProvider>()
     var signOuts = 0
+    var refreshes = 0
+    private val observers = mutableListOf<(AuthUser?) -> Unit>()
+
+    var user: AuthUser? = user
+        private set(value) {
+            field = value
+            observers.toList().forEach { it(value) }
+        }
+
+    /** How many observers are still subscribed. */
+    val observerCount get() = observers.size
 
     override fun currentUser(): AuthUser? = user
+
+    override fun observeUser(onChange: (AuthUser?) -> Unit): AuthSubscription {
+        observers += onChange
+        onChange(user)
+        return object : AuthSubscription {
+            override fun cancel() {
+                observers -= onChange
+            }
+        }
+    }
+
+    override suspend fun refreshSession() {
+        refreshes++
+        refresh()
+    }
 
     override suspend fun signIn(provider: AuthProvider): SignInResult {
         signIns += provider
@@ -20,6 +50,11 @@ class FakeAuthService(
 
     override suspend fun signOut() {
         signOuts++
+        user = null
+    }
+
+    /** Firebase ending the session on its own, e.g. the account was disabled. */
+    fun endSession() {
         user = null
     }
 }
