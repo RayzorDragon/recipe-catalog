@@ -30,11 +30,19 @@ interface RecipeRepository {
      * Adds [recipe], or replaces the one with the same id, ingredients, steps,
      * equipment and tags included. It's stored [normalized]: duplicate
      * equipment once, tags trimmed, lower-case and once each.
+     *
+     * [ownerId] is the Firebase uid of the user adding it, stored only when
+     * the recipe is new: replacing a recipe never changes its owner. Null
+     * leaves a new recipe with no owner, which nobody can change.
      */
-    suspend fun save(recipe: Recipe)
+    suspend fun save(recipe: Recipe, ownerId: String? = null)
+
+    /** Who owns recipe [id], or null if there's no such recipe. */
+    suspend fun ownership(id: String): RecipeOwnership?
 }
 
-/** The `recipes` table, created by V1; V5 added notes, language and source, V6 servings and yield, V8 times. */
+
+/** The `recipes` table, created by V1; V5 added notes, language and source, V6 servings and yield, V8 times, V10 the owner. */
 private object RecipesTable : Table("recipes") {
     val id = text("id")
     val title = text("title")
@@ -49,6 +57,7 @@ private object RecipesTable : Table("recipes") {
     val prepMinutes = integer("prep_minutes").nullable()
     val cookMinutes = integer("cook_minutes").nullable()
     val totalMinutes = integer("total_minutes").nullable()
+    val ownerId = text("owner_id").nullable()
     val addedOrder = long("added_order").databaseGenerated()
     override val primaryKey = PrimaryKey(id)
 }
@@ -121,10 +130,11 @@ class PostgresRecipeRepository(dataSource: DataSource) : RecipeRepository {
             )
     }
 
-    override suspend fun save(recipe: Recipe) {
+    override suspend fun save(recipe: Recipe, ownerId: String?) {
         val normalized = recipe.normalized()
         query {
-            RecipesTable.upsert {
+            // The owner is set when the row is added and kept when it's replaced.
+            RecipesTable.upsert(onUpdateExclude = listOf(RecipesTable.ownerId)) {
                 it[id] = recipe.id
                 it[title] = recipe.title
                 it[body] = recipe.body
@@ -138,6 +148,7 @@ class PostgresRecipeRepository(dataSource: DataSource) : RecipeRepository {
                 it[prepMinutes] = recipe.prepMinutes
                 it[cookMinutes] = recipe.cookMinutes
                 it[totalMinutes] = recipe.totalMinutes
+                it[RecipesTable.ownerId] = ownerId
             }
             // Replace the whole lists: simpler than diffing, and keeps positions 0..n-1.
             IngredientsTable.deleteWhere { recipeId eq recipe.id }
@@ -167,6 +178,13 @@ class PostgresRecipeRepository(dataSource: DataSource) : RecipeRepository {
                 this[TagsTable.tag] = tag
             }
         }
+    }
+
+    override suspend fun ownership(id: String): RecipeOwnership? = query {
+        RecipesTable.select(RecipesTable.ownerId)
+            .where { RecipesTable.id eq id }
+            .singleOrNull()
+            ?.let { RecipeOwnership(it[RecipesTable.ownerId]) }
     }
 
     /** Ingredients in list order, grouped by recipe id: for one recipe, or all if [onlyRecipeId] is null. */

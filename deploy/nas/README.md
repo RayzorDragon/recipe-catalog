@@ -253,6 +253,18 @@ emulator, `localhost:8080` on the iOS simulator).
 - **Postgres updates.** The weekly task pulls minor updates of `postgres:18`
   (bug and security fixes). A new major version (19, …) can't read version 18's
   files, so changing the tag needs a dump and restore; don't just edit it.
+- **Recipe owners.** Only a recipe's owner can change or delete it. Recipes
+  from before sign-in (the three seeded ones) have no owner, so nobody can.
+  To make them yours, find your user UID in the Firebase console
+  (**Authentication → Users**), then over SSH on the NAS run:
+
+  ```bash
+  sudo docker exec recipe-catalog-db-1 psql -U recipe_catalog -d recipe_catalog \
+    -c "UPDATE recipes SET owner_id = 'YOUR-UID' WHERE owner_id IS NULL;"
+  ```
+
+  It prints `UPDATE 3`. Check the container's name in Container Manager if
+  yours differs.
 
 ## Troubleshooting
 
