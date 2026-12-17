@@ -45,6 +45,9 @@ services:
       # which puts the client's address in this header. Safe to trust only
       # because cloudflared is the server's only way in (no published ports).
       CLIENT_IP_HEADER: CF-Connecting-IP
+      # The Firebase project the apps sign in to. Without it, reads work and
+      # every route that needs sign-in answers 401.
+      FIREBASE_PROJECT_ID: ${FIREBASE_PROJECT_ID:-}
       DATABASE_URL: jdbc:postgresql://db:5432/recipe_catalog
       DATABASE_USER: recipe_catalog
       DATABASE_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env (see README.md)}

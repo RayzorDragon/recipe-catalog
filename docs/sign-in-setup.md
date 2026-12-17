@@ -82,7 +82,17 @@ The secrets are optional for now: CI only builds debug apps for tests, which
 never sign in, so the placeholders are enough. Add them once CI builds apps
 that people install. Update them whenever you download new copies of the files.
 
-## 6. Trying it
+## 6. Server
+
+The server accepts a sign-in token only if it was issued for this Firebase
+project. Set `FIREBASE_PROJECT_ID` to the project ID (Firebase console →
+**Project settings → General**) wherever the server runs: in the NAS `.env`
+(see `deploy/nas/README.md`), or in your shell before `./gradlew :server:run`.
+Without it, reading recipes works and every route that changes data answers
+401. The server needs no service account or other Firebase key: it checks
+tokens against Google's public signing keys.
+
+## 7. Trying it
 
 Without the two files the apps don't build: the Android build fails in the
 Google Services plugin, and the iOS build stops with "GoogleService-Info.plist
