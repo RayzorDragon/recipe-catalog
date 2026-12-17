@@ -1,0 +1,63 @@
+package io.github.rayzordragon.recipecatalog.recipes
+
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewModelScope
+import io.github.rayzordragon.recipecatalog.Recipe
+import io.github.rayzordragon.recipecatalog.data.DataError
+import io.github.rayzordragon.recipecatalog.data.DataException
+import io.github.rayzordragon.recipecatalog.data.RecipeRepository
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.launch
+import kotlin.coroutines.cancellation.CancellationException
+
+/** What the recipe detail screen shows. */
+sealed interface RecipeDetailUiState {
+    data object Loading : RecipeDetailUiState
+
+    data class Success(val recipe: Recipe) : RecipeDetailUiState
+
+    /**
+     * Loading failed because of [error], for example [DataError.NotFound] when
+     * the recipe was removed. The screen picks a localized message for it.
+     */
+    data class Error(val error: DataError) : RecipeDetailUiState
+}
+
+/**
+ * Loads the recipe with [recipeId] and exposes it as [uiState]. Starts loading
+ * when created. Loading by id, not taking the recipe from the list, lets the
+ * screen come back after process death and open from a link later (ADR 5).
+ */
+class RecipeDetailViewModel(
+    private val recipeId: String,
+    private val repository: RecipeRepository,
+) : ViewModel() {
+
+    private val _uiState = MutableStateFlow<RecipeDetailUiState>(RecipeDetailUiState.Loading)
+    val uiState: StateFlow<RecipeDetailUiState> = _uiState.asStateFlow()
+
+    private var loadJob: Job? = null
+
+    init {
+        load()
+    }
+
+    /** Loads the recipe again, for example from a retry button. */
+    fun load() {
+        loadJob?.cancel()
+        _uiState.value = RecipeDetailUiState.Loading
+        loadJob = viewModelScope.launch {
+            _uiState.value = try {
+                RecipeDetailUiState.Success(repository.getRecipe(recipeId))
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: DataException) {
+                // No automatic retry (ADR 2); the user retries.
+                RecipeDetailUiState.Error(e.error)
+            }
+        }
+    }
+}

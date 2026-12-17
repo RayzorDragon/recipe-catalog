@@ -11,12 +11,12 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
-import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.ListItem
 import androidx.compose.material3.MaterialTheme
@@ -34,19 +34,21 @@ import io.github.rayzordragon.recipecatalog.designsystem.spacing
 import org.jetbrains.compose.resources.painterResource
 import org.jetbrains.compose.resources.stringResource
 import recipecatalog.app.shared.generated.resources.Res
+import recipecatalog.app.shared.generated.resources.account_open
+import recipecatalog.app.shared.generated.resources.ic_account
 import recipecatalog.app.shared.generated.resources.clear_filter
 import recipecatalog.app.shared.generated.resources.ic_check
 import recipecatalog.app.shared.generated.resources.recipe_list_filter_empty
 import recipecatalog.app.shared.generated.resources.recipe_list_empty
 import recipecatalog.app.shared.generated.resources.recipe_list_error
-import recipecatalog.app.shared.generated.resources.recipe_list_error_too_many_requests
+import recipecatalog.app.shared.generated.resources.error_too_many_requests
 import recipecatalog.app.shared.generated.resources.recipe_list_title
-import recipecatalog.app.shared.generated.resources.retry
 
 /**
  * The recipe list, or a loading indicator, empty message or error with retry.
  * When recipes have tags, a row of chips above the list filters by one tag;
- * a filter that matches nothing says so and offers to clear it.
+ * a filter that matches nothing says so and offers to clear it. The top bar's
+ * account button opens the Account screen.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -56,9 +58,22 @@ fun RecipeListScreen(
     onRecipeClick: (Recipe) -> Unit,
     onTagClick: (String) -> Unit = {},
     onClearFilter: () -> Unit = {},
+    onAccountClick: () -> Unit = {},
 ) {
     Scaffold(
-        topBar = { TopAppBar(title = { Text(stringResource(Res.string.recipe_list_title)) }) },
+        topBar = {
+            TopAppBar(
+                title = { Text(stringResource(Res.string.recipe_list_title)) },
+                actions = {
+                    IconButton(onClick = onAccountClick) {
+                        Icon(
+                            painterResource(Res.drawable.ic_account),
+                            contentDescription = stringResource(Res.string.account_open),
+                        )
+                    }
+                },
+            )
+        },
     ) { padding ->
         Box(Modifier.fillMaxSize().padding(padding)) {
             when (uiState) {
@@ -154,21 +169,8 @@ private fun RecipeList(recipes: List<Recipe>, onRecipeClick: (Recipe) -> Unit) {
 @Composable
 private fun LoadError(error: DataError, onRetry: () -> Unit, modifier: Modifier = Modifier) {
     val message = when (error) {
-        DataError.TooManyRequests -> Res.string.recipe_list_error_too_many_requests
+        DataError.TooManyRequests -> Res.string.error_too_many_requests
         else -> Res.string.recipe_list_error
     }
-    Column(
-        modifier.padding(MaterialTheme.spacing.large),
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(MaterialTheme.spacing.medium),
-    ) {
-        Text(
-            stringResource(message),
-            style = MaterialTheme.typography.bodyLarge,
-            textAlign = TextAlign.Center,
-        )
-        Button(onClick = onRetry) {
-            Text(stringResource(Res.string.retry))
-        }
-    }
+    LoadError(message, onRetry, modifier)
 }

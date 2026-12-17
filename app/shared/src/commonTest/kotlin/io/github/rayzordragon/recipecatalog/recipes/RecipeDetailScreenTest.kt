@@ -20,9 +20,14 @@ import io.github.rayzordragon.recipecatalog.Ingredient
 import io.github.rayzordragon.recipecatalog.Recipe
 import io.github.rayzordragon.recipecatalog.RecipeSource
 import io.github.rayzordragon.recipecatalog.ScreenTest
+import io.github.rayzordragon.recipecatalog.data.DataError
 import org.jetbrains.compose.resources.getString
 import recipecatalog.app.shared.generated.resources.Res
+import recipecatalog.app.shared.generated.resources.error_too_many_requests
 import recipecatalog.app.shared.generated.resources.navigate_back
+import recipecatalog.app.shared.generated.resources.recipe_detail_error
+import recipecatalog.app.shared.generated.resources.recipe_detail_not_found
+import recipecatalog.app.shared.generated.resources.retry
 import recipecatalog.app.shared.generated.resources.recipe_equipment_heading
 import recipecatalog.app.shared.generated.resources.recipe_ingredients_heading
 import recipecatalog.app.shared.generated.resources.recipe_notes_heading
@@ -40,10 +45,45 @@ class RecipeDetailScreenTest : ScreenTest() {
 
     @Test
     fun content_anyRecipe_showsTitleAndBody() = runComposeUiTest {
-        setContent { RecipeDetailScreen(recipe, onBack = {}) }
+        setContent { RecipeDetailScreen(RecipeDetailUiState.Success(recipe), onBack = {}) }
 
         onNodeWithText("Pancakes").assertIsDisplayed()
         onNodeWithText("Mix flour, milk and eggs.\nCook on a hot pan.").assertIsDisplayed()
+    }
+
+    @Test
+    fun content_loading_showsNoTitleOrRecipe() = runComposeUiTest {
+        setContent { RecipeDetailScreen(RecipeDetailUiState.Loading, onBack = {}) }
+
+        onNodeWithText("Pancakes").assertDoesNotExist()
+        onNodeWithContentDescription(getString(Res.string.navigate_back)).assertIsDisplayed()
+    }
+
+    @Test
+    fun content_networkError_explainsAndRetries() = runComposeUiTest {
+        var retries = 0
+        setContent { RecipeDetailScreen(RecipeDetailUiState.Error(DataError.Network), onBack = {}, onRetry = { retries++ }) }
+
+        onNodeWithText(getString(Res.string.retry)).performClick()
+
+        onNodeWithText(getString(Res.string.recipe_detail_error)).assertIsDisplayed()
+        assertEquals(1, retries)
+    }
+
+    @Test
+    fun content_tooManyRequests_asksToSlowDownAndOffersRetry() = runComposeUiTest {
+        setContent { RecipeDetailScreen(RecipeDetailUiState.Error(DataError.TooManyRequests), onBack = {}) }
+
+        onNodeWithText(getString(Res.string.error_too_many_requests)).assertIsDisplayed()
+        onNodeWithText(getString(Res.string.retry)).assertIsDisplayed()
+    }
+
+    @Test
+    fun content_notFound_saysItIsGoneWithoutRetry() = runComposeUiTest {
+        setContent { RecipeDetailScreen(RecipeDetailUiState.Error(DataError.NotFound), onBack = {}) }
+
+        onNodeWithText(getString(Res.string.recipe_detail_not_found)).assertIsDisplayed()
+        onNodeWithText(getString(Res.string.retry)).assertDoesNotExist()
     }
 
     // The expected lines are the acceptance criteria's wording (RC-19), so they
@@ -62,7 +102,7 @@ class RecipeDetailScreenTest : ScreenTest() {
 
     @Test
     fun content_recipeWithIngredients_showsEachLineFormatted() = runComposeUiTest {
-        setContent { RecipeDetailScreen(squash, onBack = {}) }
+        setContent { RecipeDetailScreen(RecipeDetailUiState.Success(squash), onBack = {}) }
 
         onNodeWithText(getString(Res.string.recipe_ingredients_heading)).assertIsDisplayed()
         onNodeWithText("1 ¾ cups flour").assertIsDisplayed()
@@ -73,7 +113,7 @@ class RecipeDetailScreenTest : ScreenTest() {
 
     @Test
     fun content_ingredientWithoutQuantity_showsOnlyNameAndNote() = runComposeUiTest {
-        setContent { RecipeDetailScreen(squash, onBack = {}) }
+        setContent { RecipeDetailScreen(RecipeDetailUiState.Success(squash), onBack = {}) }
 
         onNodeWithText("salt, to taste").assertIsDisplayed()
         onNodeWithText("0", substring = true).assertDoesNotExist()
@@ -81,7 +121,7 @@ class RecipeDetailScreenTest : ScreenTest() {
 
     @Test
     fun content_ingredientWithFraction_describesItInWordsForScreenReaders() = runComposeUiTest {
-        setContent { RecipeDetailScreen(squash, onBack = {}) }
+        setContent { RecipeDetailScreen(RecipeDetailUiState.Success(squash), onBack = {}) }
 
         onNodeWithContentDescription("1 and three quarters cups flour").assertIsDisplayed()
         onNodeWithContentDescription("2 acorn squash").assertIsDisplayed()
@@ -90,14 +130,14 @@ class RecipeDetailScreenTest : ScreenTest() {
 
     @Test
     fun content_recipeWithoutIngredients_showsNoIngredientsHeading() = runComposeUiTest {
-        setContent { RecipeDetailScreen(recipe, onBack = {}) }
+        setContent { RecipeDetailScreen(RecipeDetailUiState.Success(recipe), onBack = {}) }
 
         onNodeWithText(getString(Res.string.recipe_ingredients_heading)).assertDoesNotExist()
     }
 
     @Test
     fun content_recipeWithEquipment_listsItUnderItsHeadingAboveTheIngredients() = runComposeUiTest {
-        setContent { RecipeDetailScreen(squash.copy(equipment = listOf("stand mixer", "8-inch springform pan")), onBack = {}) }
+        setContent { RecipeDetailScreen(RecipeDetailUiState.Success(squash.copy(equipment = listOf("stand mixer", "8-inch springform pan"))), onBack = {}) }
 
         val heading = onNodeWithText(getString(Res.string.recipe_equipment_heading)).assertIsDisplayed().getBoundsInRoot().top
         val mixer = onNodeWithText("• stand mixer").assertIsDisplayed().getBoundsInRoot().top
@@ -108,7 +148,7 @@ class RecipeDetailScreenTest : ScreenTest() {
 
     @Test
     fun content_recipeWithoutEquipment_showsNoEquipmentHeading() = runComposeUiTest {
-        setContent { RecipeDetailScreen(squash, onBack = {}) }
+        setContent { RecipeDetailScreen(RecipeDetailUiState.Success(squash), onBack = {}) }
 
         onNodeWithText(getString(Res.string.recipe_equipment_heading)).assertDoesNotExist()
     }
@@ -116,7 +156,7 @@ class RecipeDetailScreenTest : ScreenTest() {
     // The expected lines are the acceptance criteria's wording (RC-27).
     @Test
     fun content_prep15Cook45WithoutTotal_showsTotalAsOneHr() = runComposeUiTest {
-        setContent { RecipeDetailScreen(recipe.copy(prepMinutes = 15, cookMinutes = 45), onBack = {}) }
+        setContent { RecipeDetailScreen(RecipeDetailUiState.Success(recipe.copy(prepMinutes = 15, cookMinutes = 45)), onBack = {}) }
 
         onNodeWithText("Prep 15 min").assertIsDisplayed()
         onNodeWithText("Cook 45 min").assertIsDisplayed()
@@ -125,7 +165,7 @@ class RecipeDetailScreenTest : ScreenTest() {
 
     @Test
     fun content_explicitTotal_showsItInsteadOfTheSum() = runComposeUiTest {
-        setContent { RecipeDetailScreen(recipe.copy(prepMinutes = 20, cookMinutes = 10, totalMinutes = 750), onBack = {}) }
+        setContent { RecipeDetailScreen(RecipeDetailUiState.Success(recipe.copy(prepMinutes = 20, cookMinutes = 10, totalMinutes = 750)), onBack = {}) }
 
         onNodeWithText("Total 12 hr 30 min").assertIsDisplayed()
         onNodeWithText("Total 30 min").assertDoesNotExist()
@@ -133,14 +173,14 @@ class RecipeDetailScreenTest : ScreenTest() {
 
     @Test
     fun content_ninetyMinutes_showsOneHrThirtyMin() = runComposeUiTest {
-        setContent { RecipeDetailScreen(recipe.copy(cookMinutes = 90), onBack = {}) }
+        setContent { RecipeDetailScreen(RecipeDetailUiState.Success(recipe.copy(cookMinutes = 90)), onBack = {}) }
 
         onNodeWithText("Cook 1 hr 30 min").assertIsDisplayed()
     }
 
     @Test
     fun content_noTimes_hidesTheTimesRow() = runComposeUiTest {
-        setContent { RecipeDetailScreen(recipe, onBack = {}) }
+        setContent { RecipeDetailScreen(RecipeDetailUiState.Success(recipe), onBack = {}) }
 
         onNodeWithText("Total", substring = true).assertDoesNotExist()
         onNodeWithText("Prep", substring = true).assertDoesNotExist()
@@ -148,7 +188,7 @@ class RecipeDetailScreenTest : ScreenTest() {
 
     @Test
     fun content_times_describesThemInWordsForScreenReaders() = runComposeUiTest {
-        setContent { RecipeDetailScreen(recipe.copy(prepMinutes = 1, cookMinutes = 90), onBack = {}) }
+        setContent { RecipeDetailScreen(RecipeDetailUiState.Success(recipe.copy(prepMinutes = 1, cookMinutes = 90)), onBack = {}) }
 
         onNodeWithContentDescription("Prep 1 minute").assertIsDisplayed()
         onNodeWithContentDescription("Cook 1 hour 30 minutes").assertIsDisplayed()
@@ -165,7 +205,7 @@ class RecipeDetailScreenTest : ScreenTest() {
 
     @Test
     fun content_fiveSteps_showsThemNumberedOneToFiveInOrder() = runComposeUiTest {
-        setContent { RecipeDetailScreen(recipe.copy(steps = fiveSteps), onBack = {}) }
+        setContent { RecipeDetailScreen(RecipeDetailUiState.Success(recipe.copy(steps = fiveSteps)), onBack = {}) }
 
         onNodeWithText(getString(Res.string.recipe_steps_heading)).assertIsDisplayed()
         val stepTops = fiveSteps.map { onNodeWithText(it, useUnmergedTree = true).getBoundsInRoot().top }
@@ -182,7 +222,7 @@ class RecipeDetailScreenTest : ScreenTest() {
             // 3x covers iOS's largest accessibility size; Android tops out at 2x.
             val density = LocalDensity.current
             CompositionLocalProvider(LocalDensity provides Density(density.density, fontScale = 3f)) {
-                RecipeDetailScreen(recipe.copy(steps = listOf("Preheat.", longStep)), onBack = {})
+                RecipeDetailScreen(RecipeDetailUiState.Success(recipe.copy(steps = listOf("Preheat.", longStep))), onBack = {})
             }
         }
 
@@ -198,7 +238,7 @@ class RecipeDetailScreenTest : ScreenTest() {
 
     @Test
     fun content_recipeWithoutSteps_showsNoStepsHeading() = runComposeUiTest {
-        setContent { RecipeDetailScreen(recipe, onBack = {}) }
+        setContent { RecipeDetailScreen(RecipeDetailUiState.Success(recipe), onBack = {}) }
 
         onNodeWithText(getString(Res.string.recipe_steps_heading)).assertDoesNotExist()
     }
@@ -206,28 +246,28 @@ class RecipeDetailScreenTest : ScreenTest() {
     // "Serves 4" and "Serves 8 · 1 pie" are the acceptance criteria's wording (RC-25).
     @Test
     fun content_fourServings_showsServes4() = runComposeUiTest {
-        setContent { RecipeDetailScreen(recipe.copy(servings = 4), onBack = {}) }
+        setContent { RecipeDetailScreen(RecipeDetailUiState.Success(recipe.copy(servings = 4)), onBack = {}) }
 
         onNodeWithText("Serves 4").assertIsDisplayed()
     }
 
     @Test
     fun content_servingsAndYield_showsThemTogether() = runComposeUiTest {
-        setContent { RecipeDetailScreen(recipe.copy(servings = 8, yieldLabel = "1 pie"), onBack = {}) }
+        setContent { RecipeDetailScreen(RecipeDetailUiState.Success(recipe.copy(servings = 8, yieldLabel = "1 pie")), onBack = {}) }
 
         onNodeWithText("Serves 8 · 1 pie").assertIsDisplayed()
     }
 
     @Test
     fun content_noServingsOrYield_showsNoServesLine() = runComposeUiTest {
-        setContent { RecipeDetailScreen(recipe.copy(servings = null, yieldLabel = null), onBack = {}) }
+        setContent { RecipeDetailScreen(RecipeDetailUiState.Success(recipe.copy(servings = null, yieldLabel = null)), onBack = {}) }
 
         onNodeWithText("Serves", substring = true).assertDoesNotExist()
     }
 
     @Test
     fun content_recipeWithoutNotesOrSource_hidesBothSections() = runComposeUiTest {
-        setContent { RecipeDetailScreen(recipe.copy(notes = null, source = null), onBack = {}) }
+        setContent { RecipeDetailScreen(RecipeDetailUiState.Success(recipe.copy(notes = null, source = null)), onBack = {}) }
 
         onNodeWithText(getString(Res.string.recipe_notes_heading)).assertDoesNotExist()
         onNodeWithText(getString(Res.string.recipe_source_heading)).assertDoesNotExist()
@@ -235,7 +275,7 @@ class RecipeDetailScreenTest : ScreenTest() {
 
     @Test
     fun content_blankNotesAndEmptySource_hidesBothSections() = runComposeUiTest {
-        setContent { RecipeDetailScreen(recipe.copy(notes = "  ", source = RecipeSource()), onBack = {}) }
+        setContent { RecipeDetailScreen(RecipeDetailUiState.Success(recipe.copy(notes = "  ", source = RecipeSource())), onBack = {}) }
 
         onNodeWithText(getString(Res.string.recipe_notes_heading)).assertDoesNotExist()
         onNodeWithText(getString(Res.string.recipe_source_heading)).assertDoesNotExist()
@@ -247,7 +287,7 @@ class RecipeDetailScreenTest : ScreenTest() {
             notes = "Rest the batter for 10 minutes.",
             source = RecipeSource(name = "Salt, Fat, Acid, Heat", author = "Samin Nosrat"),
         )
-        setContent { RecipeDetailScreen(withExtras, onBack = {}) }
+        setContent { RecipeDetailScreen(RecipeDetailUiState.Success(withExtras), onBack = {}) }
 
         onNodeWithText(getString(Res.string.recipe_notes_heading)).performScrollTo().assertIsDisplayed()
         onNodeWithText("Rest the batter for 10 minutes.").performScrollTo().assertIsDisplayed()
@@ -257,7 +297,7 @@ class RecipeDetailScreenTest : ScreenTest() {
 
     @Test
     fun content_sourceWithOnlyAnAuthor_creditsTheAuthor() = runComposeUiTest {
-        setContent { RecipeDetailScreen(recipe.copy(source = RecipeSource(author = "Ana")), onBack = {}) }
+        setContent { RecipeDetailScreen(RecipeDetailUiState.Success(recipe.copy(source = RecipeSource(author = "Ana"))), onBack = {}) }
 
         onNodeWithText("By Ana").performScrollTo().assertIsDisplayed()
     }
@@ -268,7 +308,7 @@ class RecipeDetailScreenTest : ScreenTest() {
         val source = RecipeSource(name = "Example Kitchen", url = "https://example.com/pancakes")
         setContent {
             CompositionLocalProvider(LocalUriHandler provides RecordingUriHandler(opened)) {
-                RecipeDetailScreen(recipe.copy(source = source), onBack = {})
+                RecipeDetailScreen(RecipeDetailUiState.Success(recipe.copy(source = source)), onBack = {})
             }
         }
 
@@ -280,7 +320,7 @@ class RecipeDetailScreenTest : ScreenTest() {
     @Test
     fun content_sourceWithOnlyAUrl_showsTheAddressAsTheLink() = runComposeUiTest {
         val source = RecipeSource(url = "https://example.com/pancakes")
-        setContent { RecipeDetailScreen(recipe.copy(source = source), onBack = {}) }
+        setContent { RecipeDetailScreen(RecipeDetailUiState.Success(recipe.copy(source = source)), onBack = {}) }
 
         onNodeWithText("https://example.com/pancakes").performScrollTo().assertIsDisplayed()
     }
@@ -288,7 +328,7 @@ class RecipeDetailScreenTest : ScreenTest() {
     @Test
     fun backButton_tapped_callsOnBackOnce() = runComposeUiTest {
         var backs = 0
-        setContent { RecipeDetailScreen(recipe, onBack = { backs++ }) }
+        setContent { RecipeDetailScreen(RecipeDetailUiState.Success(recipe), onBack = { backs++ }) }
 
         onNodeWithContentDescription(getString(Res.string.navigate_back)).performClick()
 

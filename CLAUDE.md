@@ -47,9 +47,9 @@ Follow [docs/architecture.md](docs/architecture.md) (seven ADRs). To break a rul
 - **Packages in `:app:shared`:** `data`, `designsystem`, `platform`, `navigation`, and one package per feature (`recipes`, …). Features never import each other; only the app root and `navigation/` know every feature.
 - **`:core`** holds the API models and pure logic shared with the server (e.g. validation); no Compose, Ktor, database or platform code.
 - **Server:** routes (HTTP only) → service (only when there's logic) → repository.
-- **DI:** constructor injection only; classes never call `get()`/`inject()`. Koin (runtime DSL plus a `verify()` test) arrives with the second ViewModel; the server wires by hand in `main`. Swift never touches Koin.
-- **Navigation:** Navigation 3 (Navigation Compose 2.10 if the multiplatform artifact isn't stable). `@Serializable` routes carry ids, not objects; one back stack owned by the app root; features raise callbacks instead of pushing other features' routes.
-- **Planned pieces** (Route classes, `DataError`, Koin, Navigation 3, feature modules) arrive with the ticket that first needs them; don't add them early.
+- **DI:** constructor injection only; classes never call `get()`/`inject()`. Koin (runtime DSL, one module per package, `AppModulesTest` runs `verify()`) is started by `App`; the server wires by hand in `main`. Swift never touches Koin.
+- **Navigation:** Navigation 3 (`navigation/AppNavigation.kt`). Each feature declares `@Serializable` keys that carry ids, not objects, plus its entries and `XRoute` composables; one back stack owned by the app root; features raise callbacks instead of pushing other features' keys. Register new keys in the feature's `…NavKeys()` so the back stack survives process death on iOS.
+- **Planned pieces** (feature modules, RC-114) arrive with the ticket that first needs them; don't add them early.
 - `./gradlew :architecture-test:test` checks the rules it can read from imports; CI runs it.
 
 ## Testing

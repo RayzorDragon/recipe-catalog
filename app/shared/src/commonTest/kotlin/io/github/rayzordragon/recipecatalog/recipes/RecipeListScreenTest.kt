@@ -6,6 +6,7 @@ import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.assertIsNotSelected
 import androidx.compose.ui.test.hasProgressBarRangeInfo
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.runComposeUiTest
@@ -14,11 +15,12 @@ import io.github.rayzordragon.recipecatalog.data.DataError
 import io.github.rayzordragon.recipecatalog.ScreenTest
 import org.jetbrains.compose.resources.getString
 import recipecatalog.app.shared.generated.resources.Res
+import recipecatalog.app.shared.generated.resources.account_open
 import recipecatalog.app.shared.generated.resources.clear_filter
 import recipecatalog.app.shared.generated.resources.recipe_list_filter_empty
 import recipecatalog.app.shared.generated.resources.recipe_list_empty
 import recipecatalog.app.shared.generated.resources.recipe_list_error
-import recipecatalog.app.shared.generated.resources.recipe_list_error_too_many_requests
+import recipecatalog.app.shared.generated.resources.error_too_many_requests
 import recipecatalog.app.shared.generated.resources.recipe_list_title
 import recipecatalog.app.shared.generated.resources.retry
 import kotlin.test.Test
@@ -65,7 +67,7 @@ class RecipeListScreenTest : ScreenTest() {
     fun content_tooManyRequests_asksToSlowDownAndOffersRetry() = runComposeUiTest {
         setContent { RecipeListScreen(RecipeListUiState.Error(DataError.TooManyRequests), onRetry = {}, onRecipeClick = {}) }
 
-        onNodeWithText(getString(Res.string.recipe_list_error_too_many_requests)).assertIsDisplayed()
+        onNodeWithText(getString(Res.string.error_too_many_requests)).assertIsDisplayed()
         onNodeWithText(getString(Res.string.retry)).assertIsDisplayed()
     }
 
@@ -79,6 +81,18 @@ class RecipeListScreenTest : ScreenTest() {
         onNodeWithText("Soup").performClick()
 
         assertEquals(listOf(soup), clicked, "onRecipeClick should be called once with the tapped recipe")
+    }
+
+    @Test
+    fun accountButton_tapped_callsOnAccountClick() = runComposeUiTest {
+        var clicks = 0
+        setContent {
+            RecipeListScreen(RecipeListUiState.Loading, onRetry = {}, onRecipeClick = {}, onAccountClick = { clicks++ })
+        }
+
+        onNodeWithContentDescription(getString(Res.string.account_open)).performClick()
+
+        assertEquals(1, clicks)
     }
 
     @Test
