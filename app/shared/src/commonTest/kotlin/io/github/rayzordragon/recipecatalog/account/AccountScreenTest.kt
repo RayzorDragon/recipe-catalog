@@ -2,14 +2,25 @@ package io.github.rayzordragon.recipecatalog.account
 
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.runComposeUiTest
 import io.github.rayzordragon.recipecatalog.ScreenTest
+import io.github.rayzordragon.recipecatalog.platform.AuthProvider
+import io.github.rayzordragon.recipecatalog.platform.AuthUser
 import org.jetbrains.compose.resources.getString
 import recipecatalog.app.shared.generated.resources.Res
-import recipecatalog.app.shared.generated.resources.account_placeholder
+import recipecatalog.app.shared.generated.resources.account_error_failed
+import recipecatalog.app.shared.generated.resources.account_error_no_connection
+import recipecatalog.app.shared.generated.resources.account_sign_in_apple
+import recipecatalog.app.shared.generated.resources.account_sign_in_google
+import recipecatalog.app.shared.generated.resources.account_sign_out
+import recipecatalog.app.shared.generated.resources.account_signed_in
+import recipecatalog.app.shared.generated.resources.account_signed_in_as
+import recipecatalog.app.shared.generated.resources.account_signed_out
+import recipecatalog.app.shared.generated.resources.account_signing_in
 import recipecatalog.app.shared.generated.resources.account_title
 import recipecatalog.app.shared.generated.resources.navigate_back
 import kotlin.test.Test
@@ -19,17 +30,99 @@ import kotlin.test.assertEquals
 class AccountScreenTest : ScreenTest() {
 
     @Test
-    fun content_signedOut_showsTitleAndPlaceholder() = runComposeUiTest {
-        setContent { AccountScreen(onBack = {}) }
+    fun content_signedOut_showsTitleAndBothSignInButtons() = runComposeUiTest {
+        setContent { AccountScreen(AccountUiState(), onBack = {}) }
 
         onNodeWithText(getString(Res.string.account_title)).assertIsDisplayed()
-        onNodeWithText(getString(Res.string.account_placeholder)).assertIsDisplayed()
+        onNodeWithText(getString(Res.string.account_signed_out)).assertIsDisplayed()
+        onNodeWithText(getString(Res.string.account_sign_in_apple)).assertIsDisplayed()
+        onNodeWithText(getString(Res.string.account_sign_in_google)).assertIsDisplayed()
+    }
+
+    @Test
+    fun appleButton_tapped_signsInWithApple() = runComposeUiTest {
+        val providers = mutableListOf<AuthProvider>()
+        setContent { AccountScreen(AccountUiState(), onBack = {}, onSignIn = { providers += it }) }
+
+        onNodeWithText(getString(Res.string.account_sign_in_apple)).performClick()
+
+        assertEquals(listOf(AuthProvider.Apple), providers)
+    }
+
+    @Test
+    fun googleButton_tapped_signsInWithGoogle() = runComposeUiTest {
+        val providers = mutableListOf<AuthProvider>()
+        setContent { AccountScreen(AccountUiState(), onBack = {}, onSignIn = { providers += it }) }
+
+        onNodeWithText(getString(Res.string.account_sign_in_google)).performClick()
+
+        assertEquals(listOf(AuthProvider.Google), providers)
+    }
+
+    @Test
+    fun content_signingIn_disablesButtonsAndShowsProgress() = runComposeUiTest {
+        setContent { AccountScreen(AccountUiState(busy = true), onBack = {}) }
+
+        onNodeWithText(getString(Res.string.account_sign_in_apple)).assertIsNotEnabled()
+        onNodeWithText(getString(Res.string.account_sign_in_google)).assertIsNotEnabled()
+        onNodeWithContentDescription(getString(Res.string.account_signing_in)).assertIsDisplayed()
+    }
+
+    @Test
+    fun content_noConnection_showsNoConnectionMessage() = runComposeUiTest {
+        setContent { AccountScreen(AccountUiState(error = SignInError.NoConnection), onBack = {}) }
+
+        onNodeWithText(getString(Res.string.account_error_no_connection)).assertIsDisplayed()
+    }
+
+    @Test
+    fun content_signInFailed_showsTryAgainMessage() = runComposeUiTest {
+        setContent { AccountScreen(AccountUiState(error = SignInError.Failed), onBack = {}) }
+
+        onNodeWithText(getString(Res.string.account_error_failed)).assertIsDisplayed()
+    }
+
+    @Test
+    fun content_signedInWithName_showsNameEmailAndSignOut() = runComposeUiTest {
+        val user = AuthUser(name = "Ada Lovelace", email = "ada@example.com")
+        setContent { AccountScreen(AccountUiState(user = user), onBack = {}) }
+
+        onNodeWithText(getString(Res.string.account_signed_in_as, "Ada Lovelace")).assertIsDisplayed()
+        onNodeWithText("ada@example.com").assertIsDisplayed()
+        onNodeWithText(getString(Res.string.account_sign_out)).assertIsDisplayed()
+        onNodeWithText(getString(Res.string.account_sign_in_google)).assertDoesNotExist()
+    }
+
+    @Test
+    fun content_signedInWithEmailOnly_showsEmail() = runComposeUiTest {
+        val user = AuthUser(name = null, email = "ada@example.com")
+        setContent { AccountScreen(AccountUiState(user = user), onBack = {}) }
+
+        onNodeWithText(getString(Res.string.account_signed_in_as, "ada@example.com")).assertIsDisplayed()
+    }
+
+    @Test
+    fun content_signedInWithNeitherNameNorEmail_saysSignedIn() = runComposeUiTest {
+        setContent { AccountScreen(AccountUiState(user = AuthUser(null, null)), onBack = {}) }
+
+        onNodeWithText(getString(Res.string.account_signed_in)).assertIsDisplayed()
+    }
+
+    @Test
+    fun signOutButton_tapped_callsOnSignOut() = runComposeUiTest {
+        var signOuts = 0
+        val user = AuthUser(name = "Ada Lovelace", email = null)
+        setContent { AccountScreen(AccountUiState(user = user), onBack = {}, onSignOut = { signOuts++ }) }
+
+        onNodeWithText(getString(Res.string.account_sign_out)).performClick()
+
+        assertEquals(1, signOuts)
     }
 
     @Test
     fun backButton_tapped_callsOnBack() = runComposeUiTest {
         var backs = 0
-        setContent { AccountScreen(onBack = { backs++ }) }
+        setContent { AccountScreen(AccountUiState(), onBack = { backs++ }) }
 
         onNodeWithContentDescription(getString(Res.string.navigate_back)).performClick()
 

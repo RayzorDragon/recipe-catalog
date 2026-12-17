@@ -3,6 +3,9 @@ import org.jetbrains.kotlin.gradle.dsl.JvmTarget
 plugins {
     alias(libs.plugins.androidApplication)
     alias(libs.plugins.composeCompiler)
+    // Reads google-services.json (git-ignored; see docs/sign-in-setup.md) into
+    // resources such as default_web_client_id.
+    alias(libs.plugins.googleServices)
 }
 
 kotlin {

@@ -15,7 +15,15 @@
     <!-- Account screen (RC-112); sign-in arrives with RC-33. -->
     <string name="account_title">Account</string>
     <string name="account_open">Account</string>
-    <string name="account_placeholder">Signing in to add your own recipes is coming soon.</string>
+    <string name="account_signed_out">Sign in to add and manage your own recipes.</string>
+    <string name="account_signed_in_as">Signed in as %1$s</string>
+    <string name="account_signed_in">You’re signed in.</string>
+    <string name="account_sign_in_apple">Sign in with Apple</string>
+    <string name="account_sign_in_google">Sign in with Google</string>
+    <string name="account_sign_out">Sign out</string>
+    <string name="account_signing_in">Signing in…</string>
+    <string name="account_error_no_connection">No internet connection. Connect and try again.</string>
+    <string name="account_error_failed">Couldn’t sign in. Try again.</string>
 
     <!-- Special equipment a recipe needs (RC-22), listed above the ingredients. -->
     <string name="recipe_equipment_heading">Equipment needed</string>

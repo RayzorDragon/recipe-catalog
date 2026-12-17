@@ -33,6 +33,13 @@ jobs:
       # Gradle wrapper jar is genuine. Only main writes to the cache.
       - uses: gradle/actions/setup-gradle@v6
 
+      # google-services.json and GoogleService-Info.plist are git-ignored.
+      - name: Write Firebase config
+        run: .github/scripts/write-firebase-config.sh
+        env:
+          GOOGLE_SERVICES_JSON: ${{ secrets.GOOGLE_SERVICES_JSON }}
+          GOOGLE_SERVICE_INFO_PLIST: ${{ secrets.GOOGLE_SERVICE_INFO_PLIST }}
+
       - name: Test and build
         run: >-
           ./gradlew

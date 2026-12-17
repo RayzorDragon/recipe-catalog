@@ -3,16 +3,20 @@ import SwiftUI
 import Shared
 
 struct ComposeView: UIViewControllerRepresentable {
+    let authService: AuthService
+
     func makeUIViewController(context: Self.Context) -> UIViewController {
-        MainViewControllerKt.MainViewController()
+        MainViewControllerKt.MainViewController(authService: authService)
     }
 
     func updateUIViewController(_ uiViewController: UIViewController, context: Self.Context) {}
 }
 
 struct ContentView: View {
+    let authService: AuthService
+
     var body: some View {
-        ComposeView()
+        ComposeView(authService: authService)
             .ignoresSafeArea()
     }
 }

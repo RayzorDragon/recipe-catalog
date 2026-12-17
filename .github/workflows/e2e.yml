@@ -14,6 +14,7 @@ on:
       - app/maestro/**
       - .github/workflows/e2e.yml
       - .github/scripts/**
+      - .github/firebase/**
 
 concurrency:
   group: e2e-${{ github.ref }}
@@ -58,6 +59,13 @@ jobs:
           java-version: 21
 
       - uses: gradle/actions/setup-gradle@v6
+
+      # google-services.json and GoogleService-Info.plist are git-ignored.
+      - name: Write Firebase config
+        run: .github/scripts/write-firebase-config.sh
+        env:
+          GOOGLE_SERVICES_JSON: ${{ secrets.GOOGLE_SERVICES_JSON }}
+          GOOGLE_SERVICE_INFO_PLIST: ${{ secrets.GOOGLE_SERVICE_INFO_PLIST }}
 
       - name: Build the server and the debug app
         run: ./gradlew :server:buildFatJar :app:androidApp:assembleDebug
@@ -152,11 +160,19 @@ jobs:
       # with the runner. The project has no shared scheme (the one Android
       # Studio uses lives in git-ignored xcuserdata), so build the target
       # directly, for arm64 only to match the Kotlin framework.
+      # google-services.json and GoogleService-Info.plist are git-ignored.
+      - name: Write Firebase config
+        run: .github/scripts/write-firebase-config.sh
+        env:
+          GOOGLE_SERVICES_JSON: ${{ secrets.GOOGLE_SERVICES_JSON }}
+          GOOGLE_SERVICE_INFO_PLIST: ${{ secrets.GOOGLE_SERVICE_INFO_PLIST }}
+
       - name: Build and install the debug app
         run: |
           xcodebuild -project app/iosApp/iosApp.xcodeproj -target iosApp \
             -configuration Debug -sdk iphonesimulator -arch arm64 \
-            CODE_SIGNING_ALLOWED=NO SYMROOT="$PWD/build/ios-e2e" build -quiet
+            CODE_SIGNING_ALLOWED=NO COMPILER_INDEX_STORE_ENABLE=NO \
+            SYMROOT="$PWD/build/ios-e2e" build -quiet
           xcrun simctl install "$SIMULATOR_UDID" build/ios-e2e/Debug-iphonesimulator/RecipeCatalog.app
 
       - name: Install Maestro

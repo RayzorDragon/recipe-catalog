@@ -1,0 +1,101 @@
+# Sign-in setup (Firebase, Apple, Google)
+
+One-time setup for sign-in (RC-33). The app signs in with Firebase Authentication
+using Sign in with Apple or Google (decision in RC-32). Do the steps in this
+order: the config files only contain the Google client IDs if Google sign-in is
+turned on before you download them.
+
+Values used below:
+
+| What | Value |
+| --- | --- |
+| Android package | `io.github.rayzordragon.recipecatalog` |
+| iOS bundle ID | `io.github.rayzordragon.recipecatalog.RecipeCatalog` |
+| Apple Team ID | `Y5XFZAHW66` (also in `app/iosApp/Configuration/Config.xcconfig`) |
+
+## 1. Firebase project
+
+1. In the [Firebase console](https://console.firebase.google.com), **Create a
+   project** named `Recipe Catalog`. Google Analytics isn't needed.
+2. **Build → Authentication → Get started.**
+3. **Sign-in method → Add new provider → Google**: turn it on, pick a support
+   email, **Save**.
+
+## 2. Android app
+
+1. **Project settings → General → Add app → Android**, package
+   `io.github.rayzordragon.recipecatalog`.
+2. Add the SHA-1 and SHA-256 fingerprints of every key that signs the app
+   (**Project settings → Your apps → Add fingerprint**). Google sign-in fails
+   with a "developer error" for a key that isn't listed.
+   - Debug key, on each developer's Mac:
+     ```bash
+     keytool -list -v -keystore ~/.android/debug.keystore -alias androiddebugkey -storepass android | grep SHA
+     ```
+   - Release key: added in RC-18.
+3. Download `google-services.json` and put it at
+   `app/androidApp/google-services.json`. Download it again whenever you add a
+   fingerprint or provider.
+
+## 3. iOS app
+
+1. **Add app → iOS**, bundle ID `io.github.rayzordragon.recipecatalog.RecipeCatalog`,
+   Team ID `Y5XFZAHW66`.
+2. Download `GoogleService-Info.plist` and put it at
+   `app/iosApp/iosApp/GoogleService-Info.plist`. Check that it has a
+   `REVERSED_CLIENT_ID` key; if not, Google sign-in wasn't on yet (step 1.3), so
+   turn it on and download the file again.
+
+## 4. Sign in with Apple
+
+In [Apple Developer → Certificates, Identifiers & Profiles](https://developer.apple.com/account/resources/identifiers/list):
+
+1. **Identifiers → App IDs**: open (or create) the App ID for
+   `io.github.rayzordragon.recipecatalog.RecipeCatalog` and tick **Sign in with
+   Apple**. Xcode's automatic signing picks this up from the app's entitlements.
+2. For Android, which signs in with Apple through a web page:
+   1. **Identifiers → Services IDs → +**, identifier
+      `io.github.rayzordragon.recipecatalog.signin`. Tick **Sign in with Apple →
+      Configure**: primary App ID as above; domain `<project-id>.firebaseapp.com`;
+      return URL `https://<project-id>.firebaseapp.com/__/auth/handler`
+      (`<project-id>` is in Firebase **Project settings**).
+   2. **Keys → +**, tick **Sign in with Apple**, configure it with the App ID
+      above, and download the `.p8` key. Note the Key ID. Apple lets you
+      download it only once; keep it in your password manager, never in the repo.
+3. In Firebase, **Sign-in method → Add new provider → Apple**: turn it on, and
+   for Android fill in the Services ID, Team ID, Key ID and the contents of the
+   `.p8` key. **Save**.
+
+## 5. CI
+
+The two config files are git-ignored. CI writes them with
+`.github/scripts/write-firebase-config.sh`: from repository secrets when they
+are set (**GitHub → Settings → Secrets and variables → Actions**), otherwise
+from placeholders in `.github/firebase/`.
+
+| Secret | Contents |
+| --- | --- |
+| `GOOGLE_SERVICES_JSON` | the whole of `google-services.json` |
+| `GOOGLE_SERVICE_INFO_PLIST` | the whole of `GoogleService-Info.plist` |
+
+The secrets are optional for now: CI only builds debug apps for tests, which
+never sign in, so the placeholders are enough. Add them once CI builds apps
+that people install. Update them whenever you download new copies of the files.
+
+## 6. Trying it
+
+Without the two files the apps don't build: the Android build fails in the
+Google Services plugin, and the iOS build stops with "GoogleService-Info.plist
+is missing". To build without the real project, run
+`.github/scripts/write-firebase-config.sh` to copy in the placeholders.
+
+- **iPhone:** connect it, open `app/iosApp/iosApp.xcodeproj` in Xcode, pick the
+  phone and run. Automatic signing uses the team in `Config.xcconfig`. The
+  phone must be signed in to an Apple Account for Sign in with Apple.
+- **iOS simulator:** Google works. Apple needs an Apple Account signed in under
+  the simulator's **Settings**; otherwise Apple's sheet asks you to sign in
+  there and the app shows "Couldn't sign in".
+- **Android emulator or phone:** Google shows the accounts on the device, or
+  offers to add one. Apple opens a Chrome tab and needs step 4.2.
+- **Offline:** turn off Wi-Fi and mobile data, then tap a sign-in button. The
+  app says "No internet connection" (Google's own sheet may say so first).
