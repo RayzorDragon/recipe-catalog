@@ -23,6 +23,13 @@ data class Ingredient(
     val unit: String? = null,
     /** Extra detail shown after the name, e.g. "diced" or "to taste". */
     val note: String? = null,
+    /**
+     * The id of the recipe this ingredient is made from, such as a pie crust
+     * used by several pies (RC-30), or null for a plain ingredient. The
+     * [name], amount and note still describe it, so an app that doesn't know
+     * links shows it as plain text.
+     */
+    val recipeId: String? = null,
 )
 
 /** The units an ingredient can be measured in. Counted ingredients have none. */

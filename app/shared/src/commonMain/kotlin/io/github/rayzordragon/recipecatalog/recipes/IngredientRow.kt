@@ -1,11 +1,15 @@
 package io.github.rayzordragon.recipecatalog.recipes
 
+import androidx.compose.foundation.clickable
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.style.TextDecoration
 import io.github.rayzordragon.recipecatalog.Ingredient
 import io.github.rayzordragon.recipecatalog.IngredientUnit
 import org.jetbrains.compose.resources.PluralStringResource
@@ -17,14 +21,37 @@ import recipecatalog.app.shared.generated.resources.*
  * One ingredient, e.g. "1 ¾ cups flour", "2 × acorn squash" or "salt, to
  * taste". Screen readers get the same line with fractions and units in words:
  * "1 and three quarters cups flour".
+ *
+ * With [onOpenRecipe], the ingredient is made from another recipe (RC-30):
+ * the line is styled as a link, tapping it calls [onOpenRecipe], and screen
+ * readers hear "…, linked recipe" with the action "Open recipe".
  */
 @Composable
-fun IngredientRow(ingredient: Ingredient, modifier: Modifier = Modifier) {
+fun IngredientRow(ingredient: Ingredient, modifier: Modifier = Modifier, onOpenRecipe: (() -> Unit)? = null) {
     val spoken = ingredientText(ingredient, spoken = true)
+    val text = ingredientText(ingredient, spoken = false)
+    if (onOpenRecipe == null) {
+        Text(text, modifier = modifier.semantics { contentDescription = spoken }, style = MaterialTheme.typography.bodyLarge)
+    } else {
+        val linkedSpoken = stringResource(Res.string.ingredient_linked_spoken, spoken)
+        RecipeLink(text, onOpenRecipe, modifier.semantics { contentDescription = linkedSpoken })
+    }
+}
+
+/**
+ * [text] styled as a link that opens another recipe: a linked ingredient or a
+ * "Used in" entry. At least the minimum touch target tall, focusable with a
+ * keyboard or switch, and announced with the action "Open recipe".
+ */
+@Composable
+internal fun RecipeLink(text: String, onClick: () -> Unit, modifier: Modifier = Modifier) {
     Text(
-        ingredientText(ingredient, spoken = false),
-        modifier = modifier.semantics { contentDescription = spoken },
-        style = MaterialTheme.typography.bodyLarge,
+        text,
+        modifier = modifier
+            .minimumInteractiveComponentSize()
+            .clickable(onClickLabel = stringResource(Res.string.open_recipe_action), role = Role.Button, onClick = onClick),
+        style = MaterialTheme.typography.bodyLarge.copy(textDecoration = TextDecoration.Underline),
+        color = MaterialTheme.colorScheme.primary,
     )
 }
 

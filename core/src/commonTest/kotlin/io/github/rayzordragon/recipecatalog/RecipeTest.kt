@@ -234,4 +234,31 @@ class RecipeTest {
 
         assertEquals(emptyList(), decoded.tags)
     }
+
+    @Test
+    fun decodeFromString_ingredientLinkedToARecipe_keepsTheLink() {
+        val json = """{"id":"apple-pie","title":"Apple Pie","body":"","ingredients":[{"name":"pie crust","quantity":1.0,"recipeId":"pie-crust"}]}"""
+
+        val decoded = Json.decodeFromString<Recipe>(json)
+
+        assertEquals(Ingredient("pie crust", quantity = 1.0, recipeId = "pie-crust"), decoded.ingredients.single())
+    }
+
+    @Test
+    fun json_recipeUsedByOthers_keepsTheUsedInReferences() {
+        val crust = recipe.copy(usedIn = listOf(RecipeReference("apple-pie", "Apple Pie"), RecipeReference("pecan-pie", "Pecan Pie")))
+
+        val decoded = Json.decodeFromString<Recipe>(Json.encodeToString(crust))
+
+        assertEquals(crust.usedIn, decoded.usedIn)
+    }
+
+    @Test
+    fun decodeFromString_noUsedInField_isUsedNowhere() {
+        val json = """{"id":"a","title":"A","body":""}"""
+
+        val decoded = Json.decodeFromString<Recipe>(json)
+
+        assertEquals(emptyList(), decoded.usedIn)
+    }
 }

@@ -121,6 +121,26 @@ class ApplicationTest {
     }
 
     @Test
+    fun getRecipe_linkedIngredientAndUsedIn_returnsTheLinkAndReferences() = testApplication {
+        val applePie = Recipe(
+            id = "apple-pie",
+            title = "Apple Pie",
+            body = "",
+            ingredients = listOf(Ingredient("pie crust", quantity = 1.0, recipeId = "pie-crust"), Ingredient("apples", 6.0)),
+            usedIn = listOf(RecipeReference("dessert-box", "Dessert Box")),
+        )
+        application { module(FakeRecipeRepository(listOf(applePie))) }
+
+        val response = client.get("/recipes/apple-pie")
+
+        val fields = Json.parseToJsonElement(response.bodyAsText()).jsonObject
+        val links = fields.getValue("ingredients").jsonArray.map { it.jsonObject["recipeId"]?.jsonPrimitive?.contentOrNull }
+        assertEquals(listOf("pie-crust", null), links)
+        val usedIn = fields.getValue("usedIn").jsonArray.single().jsonObject
+        assertEquals("dessert-box" to "Dessert Box", usedIn.getValue("id").jsonPrimitive.content to usedIn.getValue("title").jsonPrimitive.content)
+    }
+
+    @Test
     fun getRecipes_recipeWithSteps_returnsThemAsAnOrderedArrayOfStrings() = testApplication {
         val recipe = Recipe("soup", "Soup", "", steps = listOf("Chop.", "Simmer.", "Serve."))
         application { module(FakeRecipeRepository(listOf(recipe))) }

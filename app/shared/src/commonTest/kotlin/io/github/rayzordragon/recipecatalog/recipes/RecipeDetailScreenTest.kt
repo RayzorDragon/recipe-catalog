@@ -11,6 +11,8 @@ import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.unit.Density
+import androidx.compose.ui.test.assertHasClickAction
+import androidx.compose.ui.test.assertHasNoClickAction
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
@@ -18,12 +20,16 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.runComposeUiTest
 import io.github.rayzordragon.recipecatalog.Ingredient
 import io.github.rayzordragon.recipecatalog.Recipe
+import io.github.rayzordragon.recipecatalog.RecipeReference
 import io.github.rayzordragon.recipecatalog.RecipeSource
 import io.github.rayzordragon.recipecatalog.ScreenTest
 import io.github.rayzordragon.recipecatalog.data.DataError
 import org.jetbrains.compose.resources.getString
 import recipecatalog.app.shared.generated.resources.Res
 import recipecatalog.app.shared.generated.resources.error_too_many_requests
+import recipecatalog.app.shared.generated.resources.ingredient_linked_spoken
+import recipecatalog.app.shared.generated.resources.open_recipe_action
+import recipecatalog.app.shared.generated.resources.recipe_used_in_heading
 import recipecatalog.app.shared.generated.resources.navigate_back
 import recipecatalog.app.shared.generated.resources.recipe_detail_error
 import recipecatalog.app.shared.generated.resources.recipe_detail_not_found
@@ -323,6 +329,75 @@ class RecipeDetailScreenTest : ScreenTest() {
         setContent { RecipeDetailScreen(RecipeDetailUiState.Success(recipe.copy(source = source)), onBack = {}) }
 
         onNodeWithText("https://example.com/pancakes").performScrollTo().assertIsDisplayed()
+    }
+
+    private val applePie = Recipe(
+        id = "apple-pie",
+        title = "Apple Pie",
+        body = "",
+        ingredients = listOf(
+            Ingredient("pie crust", quantity = 1.0, recipeId = "pie-crust"),
+            Ingredient("apples", quantity = 6.0),
+        ),
+    )
+
+    @Test
+    fun linkedIngredient_tapped_opensThatRecipe() = runComposeUiTest {
+        val opened = mutableListOf<String>()
+        setContent { RecipeDetailScreen(RecipeDetailUiState.Success(applePie), onBack = {}, onOpenRecipe = { opened += it }) }
+
+        onNodeWithText("1 × pie crust").performClick()
+
+        assertEquals(listOf("pie-crust"), opened)
+    }
+
+    @Test
+    fun plainIngredient_tapped_opensNothing() = runComposeUiTest {
+        val opened = mutableListOf<String>()
+        setContent { RecipeDetailScreen(RecipeDetailUiState.Success(applePie), onBack = {}, onOpenRecipe = { opened += it }) }
+
+        onNodeWithText("6 × apples").assertHasNoClickAction().performClick()
+
+        assertEquals(emptyList(), opened)
+    }
+
+    @Test
+    fun content_linkedIngredient_announcesItAsALinkedRecipeThatOpens() = runComposeUiTest {
+        setContent { RecipeDetailScreen(RecipeDetailUiState.Success(applePie), onBack = {}) }
+
+        val link = onNodeWithContentDescription(getString(Res.string.ingredient_linked_spoken, "1 pie crust"))
+
+        link.assertHasClickAction()
+        val label = link.fetchSemanticsNode().config[SemanticsActions.OnClick].label
+        assertEquals(getString(Res.string.open_recipe_action), label)
+    }
+
+    @Test
+    fun content_recipeUsedByOthers_listsThemUnderUsedIn() = runComposeUiTest {
+        val crust = recipe.copy(id = "pie-crust", title = "Pie Crust", usedIn = listOf(RecipeReference("apple-pie", "Apple Pie"), RecipeReference("pecan-pie", "Pecan Pie")))
+        setContent { RecipeDetailScreen(RecipeDetailUiState.Success(crust), onBack = {}) }
+
+        onNodeWithText(getString(Res.string.recipe_used_in_heading)).performScrollTo().assertIsDisplayed()
+        onNodeWithText("Apple Pie").performScrollTo().assertIsDisplayed()
+        onNodeWithText("Pecan Pie").performScrollTo().assertIsDisplayed()
+    }
+
+    @Test
+    fun usedInRecipe_tapped_opensThatRecipe() = runComposeUiTest {
+        val opened = mutableListOf<String>()
+        val crust = recipe.copy(id = "pie-crust", title = "Pie Crust", usedIn = listOf(RecipeReference("apple-pie", "Apple Pie")))
+        setContent { RecipeDetailScreen(RecipeDetailUiState.Success(crust), onBack = {}, onOpenRecipe = { opened += it }) }
+
+        onNodeWithText("Apple Pie").performScrollTo().performClick()
+
+        assertEquals(listOf("apple-pie"), opened)
+    }
+
+    @Test
+    fun content_recipeNobodyUses_showsNoUsedInHeading() = runComposeUiTest {
+        setContent { RecipeDetailScreen(RecipeDetailUiState.Success(applePie), onBack = {}) }
+
+        onNodeWithText(getString(Res.string.recipe_used_in_heading)).assertDoesNotExist()
     }
 
     @Test

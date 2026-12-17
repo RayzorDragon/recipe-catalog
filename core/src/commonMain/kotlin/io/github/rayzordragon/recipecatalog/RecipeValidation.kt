@@ -84,4 +84,7 @@ private fun Ingredient.validate(path: String): List<FieldError> = buildList {
             add(FieldError("$path.unit", "A unit needs a quantity."))
         }
     }
+    if (recipeId != null && recipeId.isBlank()) {
+        add(FieldError("$path.recipeId", "A linked recipe needs an id. Leave it out for a plain ingredient."))
+    }
 }
