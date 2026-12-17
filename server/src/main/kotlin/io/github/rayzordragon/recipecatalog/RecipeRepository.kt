@@ -2,11 +2,13 @@ package io.github.rayzordragon.recipecatalog
 
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import org.jetbrains.exposed.v1.core.JoinType
 import org.jetbrains.exposed.v1.core.ResultRow
 import org.jetbrains.exposed.v1.core.SortOrder
 import org.jetbrains.exposed.v1.core.Table
 import org.jetbrains.exposed.v1.core.eq
 import org.jetbrains.exposed.v1.core.inSubQuery
+import org.jetbrains.exposed.v1.core.isNotNull
 import org.jetbrains.exposed.v1.jdbc.Database
 import org.jetbrains.exposed.v1.jdbc.batchInsert
 import org.jetbrains.exposed.v1.jdbc.deleteWhere
@@ -30,6 +32,11 @@ interface RecipeRepository {
      * Adds [recipe], or replaces the one with the same id, ingredients, steps,
      * equipment and tags included. It's stored [normalized]: duplicate
      * equipment once, tags trimmed, lower-case and once each.
+     * [Recipe.usedIn] is ignored: it's read from the other recipes' links.
+     *
+     * An ingredient's [Ingredient.recipeId] must name a recipe that exists, or
+     * the save fails and nothing is written. Self-links and loops aren't
+     * checked yet (RC-45).
      *
      * [ownerId] is the Firebase uid of the user adding it, stored only when
      * the recipe is new: replacing a recipe never changes its owner. Null
@@ -62,7 +69,7 @@ private object RecipesTable : Table("recipes") {
     override val primaryKey = PrimaryKey(id)
 }
 
-/** The `recipe_ingredients` table, created by the V3 migration. */
+/** The `recipe_ingredients` table, created by the V3 migration; V11 added the link to a component recipe. */
 private object IngredientsTable : Table("recipe_ingredients") {
     val recipeId = text("recipe_id")
     val position = integer("position")
@@ -70,6 +77,7 @@ private object IngredientsTable : Table("recipe_ingredients") {
     val quantity = double("quantity").nullable()
     val unit = text("unit").nullable()
     val note = text("note").nullable()
+    val linkedRecipeId = text("linked_recipe_id").nullable()
     override val primaryKey = PrimaryKey(recipeId, position)
 }
 
@@ -104,6 +112,7 @@ class PostgresRecipeRepository(dataSource: DataSource) : RecipeRepository {
         val steps = stepsByRecipe()
         val equipment = equipmentByRecipe()
         val tags = tagsByRecipe()
+        val usedIn = usedInByRecipe()
         val rows = if (tag == null) {
             RecipesTable.selectAll()
         } else {
@@ -114,7 +123,13 @@ class PostgresRecipeRepository(dataSource: DataSource) : RecipeRepository {
         rows.orderBy(RecipesTable.addedOrder)
             .map {
                 val id = it[RecipesTable.id]
-                it.toRecipe(ingredients[id].orEmpty(), steps[id].orEmpty(), equipment[id].orEmpty(), tags[id].orEmpty())
+                it.toRecipe(
+                    ingredients[id].orEmpty(),
+                    steps[id].orEmpty(),
+                    equipment[id].orEmpty(),
+                    tags[id].orEmpty(),
+                    usedIn[id].orEmpty(),
+                )
             }
     }
 
@@ -127,6 +142,7 @@ class PostgresRecipeRepository(dataSource: DataSource) : RecipeRepository {
                 stepsByRecipe(id)[id].orEmpty(),
                 equipmentByRecipe(id)[id].orEmpty(),
                 tagsByRecipe(id)[id].orEmpty(),
+                usedInByRecipe(id)[id].orEmpty(),
             )
     }
 
@@ -159,6 +175,7 @@ class PostgresRecipeRepository(dataSource: DataSource) : RecipeRepository {
                 this[IngredientsTable.quantity] = ingredient.quantity
                 this[IngredientsTable.unit] = ingredient.unit
                 this[IngredientsTable.note] = ingredient.note
+                this[IngredientsTable.linkedRecipeId] = ingredient.recipeId
             }
             StepsTable.deleteWhere { recipeId eq recipe.id }
             StepsTable.batchInsert(recipe.steps.withIndex()) { (index, step) ->
@@ -235,11 +252,28 @@ class PostgresRecipeRepository(dataSource: DataSource) : RecipeRepository {
             .groupBy({ it[TagsTable.recipeId] }, { it[TagsTable.tag] })
     }
 
+    /**
+     * For each recipe that other recipes link to (for one, or all if
+     * [onlyLinkedId] is null), the recipes that link to it: each once, in the
+     * order they were added.
+     */
+    private fun usedInByRecipe(onlyLinkedId: String? = null): Map<String, List<RecipeReference>> {
+        val linkedId = IngredientsTable.linkedRecipeId
+        val query = IngredientsTable.join(RecipesTable, JoinType.INNER, IngredientsTable.recipeId, RecipesTable.id)
+            .select(linkedId, RecipesTable.id, RecipesTable.title, RecipesTable.addedOrder)
+            .withDistinct()
+        val rows = if (onlyLinkedId == null) query.where { linkedId.isNotNull() } else query.where { linkedId eq onlyLinkedId }
+        return rows
+            .orderBy(linkedId to SortOrder.ASC, RecipesTable.addedOrder to SortOrder.ASC)
+            .groupBy({ it[linkedId]!! }, { RecipeReference(it[RecipesTable.id], it[RecipesTable.title]) })
+    }
+
     private fun ResultRow.toRecipe(
         ingredients: List<Ingredient>,
         steps: List<String>,
         equipment: List<String>,
         tags: List<String>,
+        usedIn: List<RecipeReference>,
     ) = Recipe(
         id = this[RecipesTable.id],
         title = this[RecipesTable.title],
@@ -260,6 +294,7 @@ class PostgresRecipeRepository(dataSource: DataSource) : RecipeRepository {
         cookMinutes = this[RecipesTable.cookMinutes],
         totalMinutes = this[RecipesTable.totalMinutes],
         tags = tags,
+        usedIn = usedIn,
     )
 
     /** The three source columns as one value; null when they're all empty. */
@@ -271,6 +306,7 @@ class PostgresRecipeRepository(dataSource: DataSource) : RecipeRepository {
         quantity = this[IngredientsTable.quantity],
         unit = this[IngredientsTable.unit],
         note = this[IngredientsTable.note],
+        recipeId = this[IngredientsTable.linkedRecipeId],
     )
 
     // JDBC blocks, so keep it off the server's request threads.

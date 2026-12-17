@@ -73,6 +73,9 @@ jobs:
       - name: Start the server
         run: .github/scripts/start-server.sh
 
+      - name: Load the flows' test data
+        run: .github/scripts/load-e2e-fixtures.sh
+
       - name: Install Maestro
         run: .github/scripts/install-maestro.sh
 
@@ -143,6 +146,9 @@ jobs:
         run: |
           ./gradlew :server:buildFatJar
           .github/scripts/start-server.sh
+
+      - name: Load the flows' test data
+        run: .github/scripts/load-e2e-fixtures.sh
 
       - name: Boot an iPhone simulator
         run: |

@@ -159,6 +159,24 @@ class RecipeValidationTest {
     }
 
     @Test
+    fun validate_ingredientLinkedToARecipe_returnsNoErrors() {
+        val recipe = recipeWith(Ingredient("pie crust", quantity = 1.0, recipeId = "pie-crust"))
+
+        val errors = recipe.validate()
+
+        assertEquals(emptyList(), errors)
+    }
+
+    @Test
+    fun validate_blankLinkedRecipeId_namesTheRecipeIdField() {
+        val recipe = recipeWith(Ingredient("pie crust", recipeId = " "))
+
+        val errors = recipe.validate()
+
+        assertEquals(listOf("ingredients[0].recipeId"), errors.map { it.field })
+    }
+
+    @Test
     fun validate_unitWithoutQuantity_namesTheUnitField() {
         val recipe = recipeWith(Ingredient("salt", unit = "pinch"))
 

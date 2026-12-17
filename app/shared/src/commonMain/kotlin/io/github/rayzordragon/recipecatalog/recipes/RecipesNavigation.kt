@@ -37,7 +37,7 @@ fun EntryProviderScope<NavKey>.recipesEntries(
     onBack: () -> Unit,
 ) {
     entry<RecipeList> { RecipeListRoute(onOpenRecipe, onOpenAccount) }
-    entry<RecipeDetail> { key -> RecipeDetailRoute(key.recipeId, onBack) }
+    entry<RecipeDetail> { key -> RecipeDetailRoute(key.recipeId, onOpenRecipe, onBack) }
 }
 
 /** Koin bindings for this feature's ViewModels (ADR 4). */
@@ -61,10 +61,13 @@ fun RecipeListRoute(onOpenRecipe: (recipeId: String) -> Unit, onOpenAccount: () 
     )
 }
 
-/** Connects the detail screen to a ViewModel for [recipeId]. */
+/**
+ * Connects the detail screen to a ViewModel for [recipeId]. Opening a linked
+ * recipe adds it on top, so Back returns here.
+ */
 @Composable
-fun RecipeDetailRoute(recipeId: String, onBack: () -> Unit) {
+fun RecipeDetailRoute(recipeId: String, onOpenRecipe: (recipeId: String) -> Unit, onBack: () -> Unit) {
     val viewModel = koinViewModel<RecipeDetailViewModel> { parametersOf(recipeId) }
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
-    RecipeDetailScreen(uiState = uiState, onBack = onBack, onRetry = viewModel::load)
+    RecipeDetailScreen(uiState = uiState, onBack = onBack, onRetry = viewModel::load, onOpenRecipe = onOpenRecipe)
 }

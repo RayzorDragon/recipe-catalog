@@ -49,7 +49,7 @@ fun AppNavigation() {
         ),
         entryProvider = entryProvider {
             recipesEntries(
-                onOpenRecipe = { backStack.add(RecipeDetail(it)) },
+                onOpenRecipe = { backStack.openOrReturnTo(RecipeDetail(it)) },
                 onOpenAccount = { backStack.add(Account) },
                 onBack = back,
             )

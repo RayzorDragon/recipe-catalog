@@ -53,11 +53,14 @@ import recipecatalog.app.shared.generated.resources.recipe_source_heading
 import recipecatalog.app.shared.generated.resources.source_by_author
 import recipecatalog.app.shared.generated.resources.source_name_by_author
 import recipecatalog.app.shared.generated.resources.recipe_steps_heading
+import recipecatalog.app.shared.generated.resources.recipe_used_in_heading
 import recipecatalog.app.shared.generated.resources.step_number
 
 /**
  * One recipe, or a loading indicator, or why it couldn't be loaded. A recipe
  * that no longer exists offers no retry; other errors do. Back is always there.
+ * [onOpenRecipe] opens another recipe: one an ingredient is made from, or one
+ * that uses this recipe (RC-30).
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -65,6 +68,7 @@ fun RecipeDetailScreen(
     uiState: RecipeDetailUiState,
     onBack: () -> Unit,
     onRetry: () -> Unit = {},
+    onOpenRecipe: (recipeId: String) -> Unit = {},
 ) {
     Scaffold(
         topBar = {
@@ -89,7 +93,7 @@ fun RecipeDetailScreen(
                     DataError.TooManyRequests -> LoadError(Res.string.error_too_many_requests, onRetry, Modifier.align(Alignment.Center))
                     else -> LoadError(Res.string.recipe_detail_error, onRetry, Modifier.align(Alignment.Center))
                 }
-                is RecipeDetailUiState.Success -> RecipeContent(uiState.recipe)
+                is RecipeDetailUiState.Success -> RecipeContent(uiState.recipe, onOpenRecipe)
             }
         }
     }
@@ -98,10 +102,11 @@ fun RecipeDetailScreen(
 /**
  * The recipe's content: how many it serves and how long it takes, the special
  * equipment it needs, its ingredient list and numbered steps, its text, and its
- * notes and source. Sections the recipe has no content for are left out, not shown empty.
+ * notes and source, and the recipes that use it. Sections the recipe has no
+ * content for are left out, not shown empty.
  */
 @Composable
-private fun RecipeContent(recipe: Recipe) {
+private fun RecipeContent(recipe: Recipe, onOpenRecipe: (recipeId: String) -> Unit) {
     Column(
         modifier = Modifier
             .fillMaxSize()
@@ -136,7 +141,12 @@ private fun RecipeContent(recipe: Recipe) {
         if (recipe.ingredients.isNotEmpty()) {
             SectionHeading(stringResource(Res.string.recipe_ingredients_heading))
             recipe.ingredients.forEach { ingredient ->
-                IngredientRow(ingredient, Modifier.padding(vertical = MaterialTheme.spacing.extraSmall))
+                val linkedId = ingredient.recipeId
+                IngredientRow(
+                    ingredient,
+                    Modifier.padding(vertical = MaterialTheme.spacing.extraSmall),
+                    onOpenRecipe = linkedId?.let { { onOpenRecipe(it) } },
+                )
             }
             Spacer(Modifier.height(MaterialTheme.spacing.medium))
         }
@@ -147,7 +157,8 @@ private fun RecipeContent(recipe: Recipe) {
             }
             Spacer(Modifier.height(MaterialTheme.spacing.medium))
         }
-        Text(recipe.body, style = MaterialTheme.typography.bodyLarge)
+        // Structured recipes have no body text (RC-23 retires it); don't leave a gap for it.
+        if (recipe.body.isNotBlank()) Text(recipe.body, style = MaterialTheme.typography.bodyLarge)
         val notes = recipe.notes
         if (!notes.isNullOrBlank()) {
             Spacer(Modifier.height(MaterialTheme.spacing.medium))
@@ -160,6 +171,13 @@ private fun RecipeContent(recipe: Recipe) {
             Spacer(Modifier.height(MaterialTheme.spacing.medium))
             SectionHeading(stringResource(Res.string.recipe_source_heading))
             SourceCredit(credit, source.url)
+        }
+        if (recipe.usedIn.isNotEmpty()) {
+            Spacer(Modifier.height(MaterialTheme.spacing.medium))
+            SectionHeading(stringResource(Res.string.recipe_used_in_heading))
+            recipe.usedIn.forEach { user ->
+                RecipeLink(user.title, onClick = { onOpenRecipe(user.id) })
+            }
         }
     }
 }

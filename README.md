@@ -125,8 +125,14 @@ The shared tests include Compose UI tests of every screen ([ADR 7](docs/architec
 [Maestro](https://maestro.mobile.dev) flows in `app/maestro/` drive the installed debug apps against the local server. GitHub Actions runs them nightly on an Android emulator and an iOS simulator (`.github/workflows/e2e.yml`). To run them locally, install the [Maestro CLI](https://github.com/mobile-dev-inc/maestro#installing-maestro), then:
 
 1. Start Postgres and the server (see [Run it](#run-it)).
-2. Start an Android emulator or iOS simulator and install the debug app on it (run `app.androidApp` or `app.iosApp` from Android Studio).
-3. Run the flows:
+2. Load the flows' test data, a pie crust and an apple pie that links to it (only into a local database):
+
+   ```bash
+   docker exec -i recipe-catalog-dev-db-1 psql -U recipe_catalog -d recipe_catalog < app/maestro/fixtures/linked-recipes.sql
+   ```
+
+3. Start an Android emulator or iOS simulator and install the debug app on it (run `app.androidApp` or `app.iosApp` from Android Studio).
+4. Run the flows:
 
 ```bash
 maestro test app/maestro                                                              # Android

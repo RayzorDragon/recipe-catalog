@@ -64,6 +64,12 @@ data class Recipe(
      * order: see [withNormalizedTags].
      */
     val tags: List<String> = emptyList(),
+    /**
+     * The recipes with an ingredient made from this one ([Ingredient.recipeId]),
+     * each once, in the order they were added. The server fills this in when
+     * reading and ignores it when saving: it follows from the other recipes.
+     */
+    val usedIn: List<RecipeReference> = emptyList(),
 ) {
     companion object {
         /** The language of recipes written before [language] existed. */
@@ -99,6 +105,10 @@ fun Recipe.withNormalizedTags(): Recipe =
  * ([withDistinctEquipment]) and tags normalized ([withNormalizedTags]).
  */
 fun Recipe.normalized(): Recipe = withDistinctEquipment().withNormalizedTags()
+
+/** Another recipe, named by its [id] and [title], e.g. in [Recipe.usedIn]. */
+@Serializable
+data class RecipeReference(val id: String, val title: String)
 
 /** Credit for a recipe taken from elsewhere: a book, site or person. Any part may be missing. */
 @Serializable

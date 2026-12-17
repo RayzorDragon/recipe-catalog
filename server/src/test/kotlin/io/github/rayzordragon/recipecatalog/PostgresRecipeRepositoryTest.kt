@@ -179,6 +179,65 @@ class PostgresRecipeRepositoryTest {
         assertNull(recipes.byId("a"))
     }
 
+    private val pieCrust = Recipe("pie-crust", "Pie Crust", "", listOf(Ingredient("flour", 2.5, "cup")))
+
+    private fun pie(id: String, title: String) =
+        Recipe(id, title, "", listOf(Ingredient("pie crust", quantity = 1.0, recipeId = "pie-crust"), Ingredient("apples", 6.0)))
+
+    @Test
+    fun save_ingredientLinkedToARecipe_readsBackTheLink() = withRepository { recipes ->
+        recipes.save(pieCrust)
+        val applePie = pie("apple-pie", "Apple Pie")
+
+        recipes.save(applePie)
+
+        assertEquals(applePie, recipes.byId("apple-pie"))
+    }
+
+    @Test
+    fun save_linkToARecipeThatDoesNotExist_throwsAndSavesNothing() = withRepository { recipes ->
+        val applePie = pie("apple-pie", "Apple Pie")
+
+        assertFails { recipes.save(applePie) }
+
+        assertNull(recipes.byId("apple-pie"))
+    }
+
+    @Test
+    fun byId_recipeOthersLinkTo_listsThemOnceEachInAddedOrder() = withRepository { recipes ->
+        recipes.save(pieCrust)
+        recipes.save(pie("pecan-pie", "Pecan Pie"))
+        val twice = pie("apple-pie", "Apple Pie")
+        recipes.save(twice.copy(ingredients = twice.ingredients + Ingredient("lattice", quantity = 1.0, recipeId = "pie-crust")))
+
+        val crust = recipes.byId("pie-crust")
+
+        assertEquals(
+            listOf(RecipeReference("pecan-pie", "Pecan Pie"), RecipeReference("apple-pie", "Apple Pie")),
+            crust?.usedIn,
+        )
+    }
+
+    @Test
+    fun all_recipeOthersLinkTo_fillsInUsedInOnlyForIt() = withRepository { recipes ->
+        recipes.save(pieCrust)
+        recipes.save(pie("apple-pie", "Apple Pie"))
+
+        val all = recipes.all().associate { it.id to it.usedIn }
+
+        assertEquals(listOf(RecipeReference("apple-pie", "Apple Pie")), all["pie-crust"])
+        assertEquals(emptyList(), all["apple-pie"])
+    }
+
+    @Test
+    fun save_recipeWithUsedIn_ignoresItAndReadsTheLinks() = withRepository { recipes ->
+        recipes.save(pieCrust.copy(usedIn = listOf(RecipeReference("made-up", "Made Up"))))
+
+        val crust = recipes.byId("pie-crust")
+
+        assertEquals(emptyList(), crust?.usedIn)
+    }
+
     @Test
     fun save_recipeWithSteps_readsThemBackInOrder() = withRepository { recipes ->
         val steps = (1..12).map { "Step $it: ${"stir ".repeat(it)}".trim() }
