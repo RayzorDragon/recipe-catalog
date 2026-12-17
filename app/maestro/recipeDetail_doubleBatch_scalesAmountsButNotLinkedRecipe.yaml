@@ -1,0 +1,61 @@
+# End-to-end flow (RC-26): the 2× chip doubles servings, yield and amounts,
+# the linked pie crust opens at its own size, and leaving the recipe resets it.
+# Needs the fixture app/maestro/fixtures/linked-recipes.sql loaded after the
+# server has started; see README "End-to-end tests".
+# Ingredients and chips are matched by their screen-reader labels
+# ("12 apples, sliced", "Double batch"), which is what iOS exposes; Android
+# matches those too.
+# Android by default; iOS with -e APP_ID=io.github.rayzordragon.recipecatalog.RecipeCatalog
+appId: io.github.rayzordragon.recipecatalog
+name: Recipe detail - double batch - scales amounts but not linked recipe
+---
+- launchApp:
+    appId: ${APP_ID || 'io.github.rayzordragon.recipecatalog'}
+    clearState: true
+    permissions:
+      all: allow
+
+- extendedWaitUntil:
+    visible: "Buttermilk Pancakes"
+    timeout: 15000
+    label: "List shows the recipes from the server"
+- scrollUntilVisible:
+    element: "Apple Pie"
+    label: "Find the fixture's apple pie"
+- tapOn:
+    text: "Apple Pie"
+    label: "Open Apple Pie"
+- assertVisible: "Serves 8 · 1 pie"
+
+- tapOn:
+    text: "Double batch"
+    label: "Pick 2×"
+- assertVisible:
+    text: "Serves 16 · 2 pie"
+    label: "Servings and yield doubled"
+- assertVisible: "12 apples, sliced"
+- assertVisible: "2 pie crust, linked recipe"
+- takeScreenshot: applePieDoubled
+
+- tapOn:
+    text: "2 pie crust, linked recipe"
+    label: "Open the linked crust"
+- assertVisible:
+    text: "2 and one half cups flour"
+    label: "The crust opens at its own size"
+- tapOn:
+    text: "Back"
+    label: "Back to the pie"
+- assertVisible:
+    text: "12 apples, sliced"
+    label: "The pie is still doubled"
+
+- tapOn:
+    text: "Back"
+    label: "Leave the recipe"
+- tapOn:
+    text: "Apple Pie"
+    label: "Open Apple Pie again"
+- assertVisible:
+    text: "6 apples, sliced"
+    label: "Leaving reset it to the recipe as written"

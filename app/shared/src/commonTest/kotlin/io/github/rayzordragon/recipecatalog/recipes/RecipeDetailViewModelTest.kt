@@ -89,4 +89,38 @@ class RecipeDetailViewModelTest {
 
         assertEquals(RecipeDetailUiState.Success(pancakes), viewModel.uiState.value)
     }
+
+    @Test
+    fun scaleTo_loadedRecipe_showsTheSameRecipeAtThatScale() = runTest(dispatcher) {
+        val viewModel = RecipeDetailViewModel("a", FakeRepository { pancakes })
+        advanceUntilIdle()
+
+        viewModel.scaleTo(RecipeScale.DOUBLE)
+
+        assertEquals(RecipeDetailUiState.Success(pancakes, RecipeScale.DOUBLE), viewModel.uiState.value)
+    }
+
+    @Test
+    fun scaleTo_beforeTheRecipeLoads_changesNothing() = runTest(dispatcher) {
+        val viewModel = RecipeDetailViewModel("a", FakeRepository { pancakes })
+
+        viewModel.scaleTo(RecipeScale.DOUBLE)
+
+        assertEquals(RecipeDetailUiState.Loading, viewModel.uiState.value)
+        advanceUntilIdle()
+        assertEquals(RecipeDetailUiState.Success(pancakes, RecipeScale.ONE), viewModel.uiState.value)
+    }
+
+    @Test
+    fun init_newViewModelForARecipe_startsAtTheRecipeAsWritten() = runTest(dispatcher) {
+        val repository = FakeRepository { pancakes }
+        val first = RecipeDetailViewModel("a", repository)
+        advanceUntilIdle()
+        first.scaleTo(RecipeScale.TRIPLE)
+
+        val reopened = RecipeDetailViewModel("a", repository)
+        advanceUntilIdle()
+
+        assertEquals(RecipeScale.ONE, (reopened.uiState.value as RecipeDetailUiState.Success).scale)
+    }
 }

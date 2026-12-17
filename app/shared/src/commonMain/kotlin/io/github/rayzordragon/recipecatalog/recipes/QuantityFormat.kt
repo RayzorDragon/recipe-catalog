@@ -1,5 +1,6 @@
 package io.github.rayzordragon.recipecatalog.recipes
 
+import io.github.rayzordragon.recipecatalog.IngredientUnit
 import kotlin.math.abs
 import kotlin.math.floor
 import kotlin.math.roundToLong
@@ -31,8 +32,13 @@ sealed interface DisplayQuantity {
 /** How close a quantity must be to a [Fraction] to be shown as one: 0.33 reads as ⅓. */
 private const val TOLERANCE = 0.01
 
-/** Splits [quantity] for display: 1.75 is 1 ¾, 2.0 is 2, 0.3 stays a decimal. */
-fun displayQuantity(quantity: Double): DisplayQuantity {
+/**
+ * Splits [quantity] for display: 1.75 is 1 ¾, 2.0 is 2, 0.3 stays a decimal.
+ * Amounts in a metric [unit] (an [IngredientUnit.code]) are always plain
+ * numbers, as metric recipes write them: 1.25 kg, not 1 ¼ kg (RC-26).
+ */
+fun displayQuantity(quantity: Double, unit: String? = null): DisplayQuantity {
+    if (isMetric(unit)) return DisplayQuantity.Decimal(decimalText(quantity))
     val whole = floor(quantity).toInt()
     val rest = quantity - whole
     return when {
@@ -58,7 +64,7 @@ fun DisplayQuantity.text(): String = when (this) {
  * Whether a unit after [quantity] takes its plural form: "½ cup", "1 cup",
  * "1 ¾ cups". This is the English rule; RC-67 formats by locale.
  */
-fun takesPluralUnit(quantity: Double): Boolean = when (val shown = displayQuantity(quantity)) {
+fun takesPluralUnit(quantity: Double, unit: String? = null): Boolean = when (val shown = displayQuantity(quantity, unit)) {
     is DisplayQuantity.Mixed -> shown.whole > 1 || (shown.whole == 1 && shown.fraction != null)
     is DisplayQuantity.Decimal -> quantity > 1
 }
@@ -70,3 +76,8 @@ private fun decimalText(quantity: Double): String {
     val decimals = (hundredths % 100).toString().padStart(2, '0').trimEnd('0')
     return if (decimals.isEmpty()) whole.toString() else "$whole.$decimals"
 }
+
+/** Whether [unit] (an [IngredientUnit.code]) is grams, kilograms, millilitres or litres. */
+internal fun isMetric(unit: String?): Boolean = unit != null && IngredientUnit.fromCode(unit) in METRIC_UNITS
+
+private val METRIC_UNITS = setOf(IngredientUnit.GRAM, IngredientUnit.KILOGRAM, IngredientUnit.MILLILITER, IngredientUnit.LITER)

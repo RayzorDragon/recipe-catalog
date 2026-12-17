@@ -51,6 +51,15 @@ class QuantityFormatTest {
     }
 
     @Test
+    fun displayQuantity_metricUnit_showsAPlainNumber() {
+        val amounts = listOf(1.25 to "kg", 0.5 to "l", 250.0 to "g")
+
+        val shown = amounts.map { (quantity, unit) -> displayQuantity(quantity, unit).text() }
+
+        assertEquals(listOf("1.25", "0.5", "250"), shown)
+    }
+
+    @Test
     fun takesPluralUnit_moreThanOne_isTrue() {
         val quantities = listOf(1.75, 2.0, 1.15)
 
