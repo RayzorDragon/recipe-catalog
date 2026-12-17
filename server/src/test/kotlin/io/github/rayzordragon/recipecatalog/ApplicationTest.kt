@@ -63,6 +63,23 @@ class ApplicationTest {
     }
 
     @Test
+    fun getRecipe_idExists_returnsThatRecipe() = testApp {
+        val wanted = sampleRecipes[1]
+
+        val response = client.get("/recipes/${wanted.id}")
+
+        assertEquals(HttpStatusCode.OK, response.status)
+        assertEquals(wanted, Json.decodeFromString<Recipe>(response.bodyAsText()))
+    }
+
+    @Test
+    fun getRecipe_unknownId_returnsNotFound() = testApp {
+        val response = client.get("/recipes/no-such-recipe")
+
+        assertEquals(HttpStatusCode.NotFound, response.status)
+    }
+
+    @Test
     fun getRecipes_blankTagParameter_returnsAllRecipes() = testApp {
         val response = client.get("/recipes?tag=")
 

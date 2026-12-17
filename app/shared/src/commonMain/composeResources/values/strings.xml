@@ -2,13 +2,20 @@
     <string name="recipe_list_title">Recipes</string>
     <string name="recipe_list_empty">No recipes yet.</string>
     <string name="recipe_list_error">Couldn’t load recipes. Check your connection and try again.</string>
-    <!-- The server answered 429: this phone sent too many requests in a minute (RC-37). -->
-    <string name="recipe_list_error_too_many_requests">You’re going a bit fast. Wait a minute, then try again.</string>
+    <!-- The server answered 429: this phone sent too many requests in a minute (RC-37). Any screen that loads. -->
+    <string name="error_too_many_requests">You’re going a bit fast. Wait a minute, then try again.</string>
     <string name="retry">Retry</string>
     <!-- Tag filter on the recipe list (RC-28). %1$s is the tag, e.g. "dessert". -->
     <string name="recipe_list_filter_empty">No recipes are tagged “%1$s”.</string>
     <string name="clear_filter">Clear filter</string>
     <string name="navigate_back">Back</string>
+    <!-- Recipe detail, loaded by id (RC-112). -->
+    <string name="recipe_detail_error">Couldn’t load this recipe. Check your connection and try again.</string>
+    <string name="recipe_detail_not_found">This recipe isn’t available any more.</string>
+    <!-- Account screen (RC-112); sign-in arrives with RC-33. -->
+    <string name="account_title">Account</string>
+    <string name="account_open">Account</string>
+    <string name="account_placeholder">Signing in to add your own recipes is coming soon.</string>
 
     <!-- Special equipment a recipe needs (RC-22), listed above the ingredients. -->
     <string name="recipe_equipment_heading">Equipment needed</string>

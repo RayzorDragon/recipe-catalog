@@ -1,5 +1,12 @@
 package io.github.rayzordragon.recipecatalog.recipes
 
+import androidx.compose.foundation.layout.Box
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.ui.Alignment
+import io.github.rayzordragon.recipecatalog.data.DataError
+import recipecatalog.app.shared.generated.resources.recipe_detail_error
+import recipecatalog.app.shared.generated.resources.recipe_detail_not_found
+import recipecatalog.app.shared.generated.resources.error_too_many_requests
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -49,21 +56,20 @@ import recipecatalog.app.shared.generated.resources.recipe_steps_heading
 import recipecatalog.app.shared.generated.resources.step_number
 
 /**
- * One recipe: its title in the top bar, then how many it serves and how long
- * it takes, the special
- * equipment it needs, its ingredient list and numbered steps, its text, and its notes and source.
- * Sections the recipe has no content for are left out, not shown empty.
+ * One recipe, or a loading indicator, or why it couldn't be loaded. A recipe
+ * that no longer exists offers no retry; other errors do. Back is always there.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun RecipeDetailScreen(
-    recipe: Recipe,
+    uiState: RecipeDetailUiState,
     onBack: () -> Unit,
+    onRetry: () -> Unit = {},
 ) {
     Scaffold(
         topBar = {
             TopAppBar(
-                title = { Text(recipe.title) },
+                title = { if (uiState is RecipeDetailUiState.Success) Text(uiState.recipe.title) },
                 navigationIcon = {
                     IconButton(onClick = onBack) {
                         Icon(
@@ -75,66 +81,85 @@ fun RecipeDetailScreen(
             )
         },
     ) { padding ->
-        Column(
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(padding)
-                .verticalScroll(rememberScrollState())
-                .padding(horizontal = MaterialTheme.spacing.medium, vertical = MaterialTheme.spacing.small),
-        ) {
-            val servingsLine = servingsLine(recipe.servings, recipe.yieldLabel)
-            if (servingsLine != null) {
+        Box(Modifier.fillMaxSize().padding(padding)) {
+            when (uiState) {
+                RecipeDetailUiState.Loading -> CircularProgressIndicator(Modifier.align(Alignment.Center))
+                is RecipeDetailUiState.Error -> when (uiState.error) {
+                    DataError.NotFound -> LoadError(Res.string.recipe_detail_not_found, onRetry = null, Modifier.align(Alignment.Center))
+                    DataError.TooManyRequests -> LoadError(Res.string.error_too_many_requests, onRetry, Modifier.align(Alignment.Center))
+                    else -> LoadError(Res.string.recipe_detail_error, onRetry, Modifier.align(Alignment.Center))
+                }
+                is RecipeDetailUiState.Success -> RecipeContent(uiState.recipe)
+            }
+        }
+    }
+}
+
+/**
+ * The recipe's content: how many it serves and how long it takes, the special
+ * equipment it needs, its ingredient list and numbered steps, its text, and its
+ * notes and source. Sections the recipe has no content for are left out, not shown empty.
+ */
+@Composable
+private fun RecipeContent(recipe: Recipe) {
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .verticalScroll(rememberScrollState())
+            .padding(horizontal = MaterialTheme.spacing.medium, vertical = MaterialTheme.spacing.small),
+    ) {
+        val servingsLine = servingsLine(recipe.servings, recipe.yieldLabel)
+        if (servingsLine != null) {
+            Text(
+                servingsLine,
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            Spacer(Modifier.height(MaterialTheme.spacing.medium))
+        }
+        if (recipe.totalTimeMinutes() != null) {
+            RecipeTimesRow(recipe)
+            Spacer(Modifier.height(MaterialTheme.spacing.medium))
+        }
+        val equipment = recipe.equipment.filter { it.isNotBlank() }
+        if (equipment.isNotEmpty()) {
+            SectionHeading(stringResource(Res.string.recipe_equipment_heading))
+            equipment.forEach { item ->
                 Text(
-                    servingsLine,
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    stringResource(Res.string.list_bullet_item, item),
+                    modifier = Modifier.padding(vertical = MaterialTheme.spacing.extraSmall),
+                    style = MaterialTheme.typography.bodyLarge,
                 )
-                Spacer(Modifier.height(MaterialTheme.spacing.medium))
             }
-            if (recipe.totalTimeMinutes() != null) {
-                RecipeTimesRow(recipe)
-                Spacer(Modifier.height(MaterialTheme.spacing.medium))
+            Spacer(Modifier.height(MaterialTheme.spacing.medium))
+        }
+        if (recipe.ingredients.isNotEmpty()) {
+            SectionHeading(stringResource(Res.string.recipe_ingredients_heading))
+            recipe.ingredients.forEach { ingredient ->
+                IngredientRow(ingredient, Modifier.padding(vertical = MaterialTheme.spacing.extraSmall))
             }
-            val equipment = recipe.equipment.filter { it.isNotBlank() }
-            if (equipment.isNotEmpty()) {
-                SectionHeading(stringResource(Res.string.recipe_equipment_heading))
-                equipment.forEach { item ->
-                    Text(
-                        stringResource(Res.string.list_bullet_item, item),
-                        modifier = Modifier.padding(vertical = MaterialTheme.spacing.extraSmall),
-                        style = MaterialTheme.typography.bodyLarge,
-                    )
-                }
-                Spacer(Modifier.height(MaterialTheme.spacing.medium))
+            Spacer(Modifier.height(MaterialTheme.spacing.medium))
+        }
+        if (recipe.steps.isNotEmpty()) {
+            SectionHeading(stringResource(Res.string.recipe_steps_heading))
+            recipe.steps.forEachIndexed { index, step ->
+                StepRow(number = index + 1, text = step, Modifier.padding(vertical = MaterialTheme.spacing.extraSmall))
             }
-            if (recipe.ingredients.isNotEmpty()) {
-                SectionHeading(stringResource(Res.string.recipe_ingredients_heading))
-                recipe.ingredients.forEach { ingredient ->
-                    IngredientRow(ingredient, Modifier.padding(vertical = MaterialTheme.spacing.extraSmall))
-                }
-                Spacer(Modifier.height(MaterialTheme.spacing.medium))
-            }
-            if (recipe.steps.isNotEmpty()) {
-                SectionHeading(stringResource(Res.string.recipe_steps_heading))
-                recipe.steps.forEachIndexed { index, step ->
-                    StepRow(number = index + 1, text = step, Modifier.padding(vertical = MaterialTheme.spacing.extraSmall))
-                }
-                Spacer(Modifier.height(MaterialTheme.spacing.medium))
-            }
-            Text(recipe.body, style = MaterialTheme.typography.bodyLarge)
-            val notes = recipe.notes
-            if (!notes.isNullOrBlank()) {
-                Spacer(Modifier.height(MaterialTheme.spacing.medium))
-                SectionHeading(stringResource(Res.string.recipe_notes_heading))
-                Text(notes, style = MaterialTheme.typography.bodyLarge)
-            }
-            val source = recipe.source
-            val credit = source?.creditText()
-            if (source != null && (credit != null || !source.url.isNullOrBlank())) {
-                Spacer(Modifier.height(MaterialTheme.spacing.medium))
-                SectionHeading(stringResource(Res.string.recipe_source_heading))
-                SourceCredit(credit, source.url)
-            }
+            Spacer(Modifier.height(MaterialTheme.spacing.medium))
+        }
+        Text(recipe.body, style = MaterialTheme.typography.bodyLarge)
+        val notes = recipe.notes
+        if (!notes.isNullOrBlank()) {
+            Spacer(Modifier.height(MaterialTheme.spacing.medium))
+            SectionHeading(stringResource(Res.string.recipe_notes_heading))
+            Text(notes, style = MaterialTheme.typography.bodyLarge)
+        }
+        val source = recipe.source
+        val credit = source?.creditText()
+        if (source != null && (credit != null || !source.url.isNullOrBlank())) {
+            Spacer(Modifier.height(MaterialTheme.spacing.medium))
+            SectionHeading(stringResource(Res.string.recipe_source_heading))
+            SourceCredit(credit, source.url)
         }
     }
 }

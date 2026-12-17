@@ -1,5 +1,6 @@
 package io.github.rayzordragon.recipecatalog
 
+import io.ktor.http.*
 import io.ktor.serialization.kotlinx.json.*
 import io.ktor.server.application.*
 import io.ktor.server.engine.*
@@ -50,6 +51,11 @@ fun Application.module(recipes: RecipeRepository, rateLimits: RateLimitConfig = 
                 // A missing or blank tag lists everything.
                 val tag = call.request.queryParameters["tag"]?.let(::normalizeTag)?.ifEmpty { null }
                 call.respond(recipes.all(tag))
+            }
+            get("/recipes/{id}") {
+                // The route only matches with an id, so the parameter is always there.
+                val recipe = recipes.byId(call.parameters["id"]!!)
+                if (recipe == null) call.respond(HttpStatusCode.NotFound) else call.respond(recipe)
             }
         }
     }

@@ -138,6 +138,43 @@ class KtorRecipeRepositoryTest {
         assertEquals(listOf(Recipe("a", "Pancakes", "Mix and fry.")), recipes)
     }
 
+    @Test
+    fun getRecipe_serverReturnsRecipe_returnsItParsed() = runTest {
+        val urls = mutableListOf<String>()
+        val repository = repositoryRespondingWith(
+            """{"id":"a","title":"Pancakes","body":"Mix and fry."}""",
+            baseUrl = "http://test-server/",
+            onRequestUrl = { urls += it },
+        )
+
+        val recipe = repository.getRecipe("a")
+
+        assertEquals(Recipe("a", "Pancakes", "Mix and fry."), recipe)
+        assertEquals(listOf("http://test-server/recipes/a"), urls)
+    }
+
+    @Test
+    fun getRecipe_idWithSlashAndSpace_requestsItAsOneEncodedSegment() = runTest {
+        val urls = mutableListOf<String>()
+        val repository = repositoryRespondingWith(
+            """{"id":"a/b c","title":"Odd","body":""}""",
+            onRequestUrl = { urls += it },
+        )
+
+        repository.getRecipe("a/b c")
+
+        assertEquals(listOf("http://test-server/recipes/a%2Fb%20c"), urls)
+    }
+
+    @Test
+    fun getRecipe_serverReturns404_failsWithNotFound() = runTest {
+        val repository = repositoryRespondingWith("", status = HttpStatusCode.NotFound)
+
+        val error = assertFailsWith<DataException> { repository.getRecipe("gone") }.error
+
+        assertEquals(DataError.NotFound, error)
+    }
+
     private suspend fun errorOf(repository: KtorRecipeRepository): DataError =
         assertFailsWith<DataException> { repository.getRecipes() }.error
 

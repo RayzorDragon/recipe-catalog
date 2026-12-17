@@ -1,0 +1,70 @@
+package io.github.rayzordragon.recipecatalog.recipes
+
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.navigation3.runtime.EntryProviderScope
+import androidx.navigation3.runtime.NavKey
+import kotlinx.serialization.Serializable
+import kotlinx.serialization.modules.PolymorphicModuleBuilder
+import kotlinx.serialization.modules.subclass
+import org.koin.compose.viewmodel.koinViewModel
+import org.koin.core.module.dsl.viewModelOf
+import org.koin.core.parameter.parametersOf
+import org.koin.dsl.module
+
+/** The recipe list, where the app starts. */
+@Serializable
+data object RecipeList : NavKey
+
+/** One recipe. Carries the id, never the recipe, so it survives process death (ADR 5). */
+@Serializable
+data class RecipeDetail(val recipeId: String) : NavKey
+
+/** Registers this feature's keys so the back stack can be saved on every platform. */
+fun PolymorphicModuleBuilder<NavKey>.recipesNavKeys() {
+    subclass(RecipeList::class)
+    subclass(RecipeDetail::class)
+}
+
+/**
+ * This feature's destinations. Moving within the feature or out of it is
+ * reported through the callbacks; the app root changes the back stack (ADR 5).
+ */
+fun EntryProviderScope<NavKey>.recipesEntries(
+    onOpenRecipe: (recipeId: String) -> Unit,
+    onOpenAccount: () -> Unit,
+    onBack: () -> Unit,
+) {
+    entry<RecipeList> { RecipeListRoute(onOpenRecipe, onOpenAccount) }
+    entry<RecipeDetail> { key -> RecipeDetailRoute(key.recipeId, onBack) }
+}
+
+/** Koin bindings for this feature's ViewModels (ADR 4). */
+val recipesModule = module {
+    viewModelOf(::RecipeListViewModel)
+    viewModelOf(::RecipeDetailViewModel)
+}
+
+/** Connects the list screen to its ViewModel. */
+@Composable
+fun RecipeListRoute(onOpenRecipe: (recipeId: String) -> Unit, onOpenAccount: () -> Unit) {
+    val viewModel = koinViewModel<RecipeListViewModel>()
+    val uiState by viewModel.uiState.collectAsStateWithLifecycle()
+    RecipeListScreen(
+        uiState = uiState,
+        onRetry = viewModel::load,
+        onRecipeClick = { onOpenRecipe(it.id) },
+        onTagClick = viewModel::selectTag,
+        onClearFilter = viewModel::clearFilter,
+        onAccountClick = onOpenAccount,
+    )
+}
+
+/** Connects the detail screen to a ViewModel for [recipeId]. */
+@Composable
+fun RecipeDetailRoute(recipeId: String, onBack: () -> Unit) {
+    val viewModel = koinViewModel<RecipeDetailViewModel> { parametersOf(recipeId) }
+    val uiState by viewModel.uiState.collectAsStateWithLifecycle()
+    RecipeDetailScreen(uiState = uiState, onBack = onBack, onRetry = viewModel::load)
+}

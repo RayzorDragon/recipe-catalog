@@ -38,6 +38,8 @@ class RecipeListViewModelTest {
             requestedTags += tag
             return result(tag)
         }
+
+        override suspend fun getRecipe(id: String): Recipe = error("The list doesn't load single recipes")
     }
 
     /** Filters like the server does. */

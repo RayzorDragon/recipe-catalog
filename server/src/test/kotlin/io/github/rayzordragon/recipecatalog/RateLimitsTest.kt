@@ -49,6 +49,15 @@ class RateLimitsTest {
     }
 
     @Test
+    fun getRecipe_readsUsedUp_returnsTooManyRequests() = testApp {
+        repeat(300) { read("203.0.113.1") }
+
+        val response = client.get("/recipes/${sampleRecipes[0].id}") { header("CF-Connecting-IP", "203.0.113.1") }
+
+        assertEquals(HttpStatusCode.TooManyRequests, response.status)
+    }
+
+    @Test
     fun getRecipes_anotherClientOverItsLimit_stillSucceeds() = testApp {
         repeat(301) { read("203.0.113.1") }
 
