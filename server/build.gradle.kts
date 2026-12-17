@@ -18,6 +18,7 @@ dependencies {
     implementation(libs.ktor.serverRateLimit)
     implementation(libs.ktor.serverAuth)
     implementation(libs.ktor.serverAuthJwt)
+    implementation(libs.ktor.serverCallLogging)
     implementation(libs.ktor.serializationKotlinxJson)
     implementation(libs.exposed.core)
     implementation(libs.exposed.jdbc)

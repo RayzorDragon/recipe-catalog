@@ -1,9 +1,10 @@
 #!/bin/sh
 # Asks the server for the recipe list once, right before the end-to-end flows
-# start. /health (start-server.sh) touches neither the database nor JSON, so
-# without this the first app launch pays for that warm-up. On a busy CI
-# runner it took over 15 s, the app's request timeout, and the first flow
-# saw "Couldn't load recipes" (RC-119). Waits up to 2 minutes.
+# start, so the app's first request doesn't also pay for the server's first
+# database query and JSON. /health (start-server.sh) touches neither. Waits up
+# to 2 minutes. RC-119: on busy macOS runners some app requests got no answer
+# within the app's 15 s timeout; the server's request log (server.log) shows
+# whether the server was slow.
 set -eu
 
 # The time it took is printed, to show how slow the first request is.

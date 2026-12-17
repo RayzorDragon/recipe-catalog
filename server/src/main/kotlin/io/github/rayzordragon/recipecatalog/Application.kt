@@ -40,6 +40,7 @@ fun Application.module(
     install(ContentNegotiation) {
         json()
     }
+    installRequestLogging()
     installRateLimits(rateLimits)
     installFirebaseAuth(auth)
     routing {
