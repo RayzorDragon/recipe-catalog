@@ -17,6 +17,7 @@ import com.google.firebase.FirebaseNetworkException
 import com.google.firebase.auth.AuthCredential
 import com.google.firebase.auth.FirebaseAuth
 import com.google.firebase.auth.FirebaseAuthException
+import com.google.firebase.auth.FirebaseAuthInvalidUserException
 import com.google.firebase.auth.FirebaseUser
 import com.google.firebase.auth.GoogleAuthProvider
 import com.google.firebase.auth.OAuthProvider
@@ -49,6 +50,29 @@ class FirebaseAuthService(
     }
 
     override fun currentUser(): AuthUser? = auth.currentUser?.toAuthUser()
+
+    override fun observeUser(onChange: (AuthUser?) -> Unit): AuthSubscription {
+        // Firebase calls it on the main thread: now, and on every sign-in and sign-out.
+        val listener = FirebaseAuth.AuthStateListener { onChange(it.currentUser?.toAuthUser()) }
+        auth.addAuthStateListener(listener)
+        return object : AuthSubscription {
+            override fun cancel() = auth.removeAuthStateListener(listener)
+        }
+    }
+
+    override suspend fun refreshSession() {
+        val user = auth.currentUser ?: return
+        try {
+            user.reload().await()
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: FirebaseAuthInvalidUserException) {
+            // Deleted, disabled, or its sign-in revoked.
+            signOut()
+        } catch (e: Exception) {
+            // Offline or Firebase unreachable: keep the session.
+        }
+    }
 
     override suspend fun signIn(provider: AuthProvider): SignInResult {
         val activity = resumedActivity.get() ?: return SignInResult.Failed

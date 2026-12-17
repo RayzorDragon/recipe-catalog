@@ -4,6 +4,7 @@ import io.github.rayzordragon.recipecatalog.platform.AuthProvider
 import io.github.rayzordragon.recipecatalog.platform.AuthUser
 import io.github.rayzordragon.recipecatalog.platform.FakeAuthService
 import io.github.rayzordragon.recipecatalog.platform.SignInResult
+import androidx.lifecycle.ViewModelStore
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -144,5 +145,70 @@ class AccountViewModelTest {
         advanceUntilIdle()
         assertEquals(AccountUiState(), viewModel.uiState.value)
         assertEquals(1, authService.signOuts)
+    }
+
+    @Test
+    fun init_signedIn_checksTheSessionOnce() = runTest(dispatcher) {
+        val authService = FakeAuthService(user = ada)
+
+        AccountViewModel(authService)
+
+        advanceUntilIdle()
+        assertEquals(1, authService.refreshes)
+    }
+
+    @Test
+    fun init_accountEndedSinceLastLaunch_showsSignedOutWithoutError() = runTest(dispatcher) {
+        val authService = FakeAuthService(user = ada, refresh = { endSession() })
+
+        val viewModel = AccountViewModel(authService)
+
+        advanceUntilIdle()
+        assertEquals(AccountUiState(), viewModel.uiState.value)
+    }
+
+    @Test
+    fun init_sessionCheckThrows_keepsUser() = runTest(dispatcher) {
+        val authService = FakeAuthService(user = ada, refresh = { error("Firebase unreachable") })
+
+        val viewModel = AccountViewModel(authService)
+
+        advanceUntilIdle()
+        assertEquals(AccountUiState(user = ada), viewModel.uiState.value)
+    }
+
+    @Test
+    fun sessionEnds_whileScreenOpen_showsSignedOut() = runTest(dispatcher) {
+        val authService = FakeAuthService(user = ada)
+        val viewModel = AccountViewModel(authService)
+        advanceUntilIdle()
+
+        authService.endSession()
+
+        assertEquals(AccountUiState(), viewModel.uiState.value)
+    }
+
+    @Test
+    fun sessionEnds_duringSignIn_leavesStateToTheSignIn() = runTest(dispatcher) {
+        val answer = CompletableDeferred<SignInResult>()
+        val authService = FakeAuthService(user = ada, result = { answer.await() })
+        val viewModel = AccountViewModel(authService)
+        viewModel.signIn(AuthProvider.Apple)
+        advanceUntilIdle()
+
+        authService.endSession()
+
+        assertEquals(AccountUiState(user = ada, busy = true), viewModel.uiState.value)
+    }
+
+    @Test
+    fun clear_viewModelCleared_stopsObserving() = runTest(dispatcher) {
+        val authService = FakeAuthService(user = ada)
+        val store = ViewModelStore()
+        store.put("account", AccountViewModel(authService))
+
+        store.clear()
+
+        assertEquals(0, authService.observerCount)
     }
 }
