@@ -1,10 +1,16 @@
 package io.github.rayzordragon.recipecatalog.account
 
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation3.runtime.EntryProviderScope
 import androidx.navigation3.runtime.NavKey
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.modules.PolymorphicModuleBuilder
 import kotlinx.serialization.modules.subclass
+import org.koin.compose.viewmodel.koinViewModel
+import org.koin.core.module.dsl.viewModelOf
+import org.koin.dsl.module
 
 /** The Account screen. */
 @Serializable
@@ -17,5 +23,23 @@ fun PolymorphicModuleBuilder<NavKey>.accountNavKeys() {
 
 /** This feature's destinations; leaving them is reported through [onBack] (ADR 5). */
 fun EntryProviderScope<NavKey>.accountEntries(onBack: () -> Unit) {
-    entry<Account> { AccountScreen(onBack) }
+    entry<Account> { AccountRoute(onBack) }
+}
+
+/** This feature's Koin definitions (ADR 4). */
+val accountModule = module {
+    viewModelOf(::AccountViewModel)
+}
+
+/** Connects the Account screen to its ViewModel. */
+@Composable
+fun AccountRoute(onBack: () -> Unit) {
+    val viewModel = koinViewModel<AccountViewModel>()
+    val uiState by viewModel.uiState.collectAsStateWithLifecycle()
+    AccountScreen(
+        uiState = uiState,
+        onBack = onBack,
+        onSignIn = viewModel::signIn,
+        onSignOut = viewModel::signOut,
+    )
 }

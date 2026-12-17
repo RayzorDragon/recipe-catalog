@@ -1,0 +1,45 @@
+package io.github.rayzordragon.recipecatalog.platform
+
+/**
+ * Signs the user in with Apple or Google through Firebase Auth (ADR 1, tier 1).
+ * Each platform implements it with its own SDKs: Kotlin with Credential
+ * Manager on Android (`androidMain`), Swift with AuthenticationServices and
+ * GoogleSignIn on iOS (`app/iosApp/iosApp/Platform/`). The platform entry
+ * point passes it to `App`.
+ *
+ * Implementations report failures as a [SignInResult] instead of throwing.
+ */
+interface AuthService {
+    /** The signed-in user, or null. Firebase keeps the session between launches. */
+    fun currentUser(): AuthUser?
+
+    /** Shows the provider's sign-in sheet and signs in to Firebase with the result. */
+    suspend fun signIn(provider: AuthProvider): SignInResult
+
+    /** Signs out of Firebase and clears the provider's saved credential state. */
+    suspend fun signOut()
+}
+
+/** A sign-in method offered on the Account screen. */
+enum class AuthProvider { Apple, Google }
+
+/**
+ * Who is signed in, as far as the UI needs to know. Apple shares the name only
+ * on the first sign-in and may hide the email behind a relay address, so
+ * either can be missing.
+ */
+data class AuthUser(val name: String?, val email: String?)
+
+/** How a sign-in attempt ended. */
+sealed interface SignInResult {
+    data class SignedIn(val user: AuthUser) : SignInResult
+
+    /** The user closed the sign-in sheet; not an error. */
+    data object Cancelled : SignInResult
+
+    /** The device is offline, or the provider or Firebase couldn't be reached. */
+    data object NoConnection : SignInResult
+
+    /** Anything else went wrong; trying again may help. */
+    data object Failed : SignInResult
+}

@@ -189,7 +189,7 @@ Everything app-side is in one module, `:app:shared`. Feature modules give enforc
 1. **Constructor injection, always.** Classes get dependencies as constructor parameters and never call `get()`, `inject()` or a global. Only the composition root and Routes resolve objects. ViewModels and repositories stay plain Kotlin, tests build them with fakes, and the DI library can be swapped without touching feature code.
 2. **App: Koin's runtime DSL**, one Koin module per package (`dataModule`, `platformModule`, `recipesModule`), which become each Gradle module's Koin module after the split (ADR 3). A JVM test runs Koin's `verify()` over the whole graph so a missing binding fails CI, not the app.
 3. **When:** at the first ticket that needs a second ViewModel, which is likely the detail screen loading a recipe by id (ADR 5). Until then the manual wiring in `App.kt` stays.
-4. **The platform boundary stays plain parameters.** Swift never touches Koin: `MainViewController(apiBaseUrl, nativeViewFactory)` and `MainActivity` pass values in, and Kotlin starts Koin with them.
+4. **The platform boundary stays plain parameters.** Swift never touches Koin: `MainViewController(authService)` and `MainActivity` pass values in (later a `nativeViewFactory` too), and Kotlin starts Koin with them.
 5. **Server: manual wiring** in `main`. When services appear, group them in one `ServerDependencies` class that `module(…)` receives. Revisit Ktor's DI plugin or Koin-Ktor only if that gets unwieldy.
 
 ### Alternatives considered

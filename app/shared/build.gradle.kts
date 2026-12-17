@@ -44,6 +44,12 @@ kotlin {
     sourceSets {
         androidMain.dependencies {
             implementation(libs.ktor.clientOkhttp)
+            implementation(project.dependencies.platform(libs.firebase.bom))
+            implementation(libs.firebase.auth)
+            implementation(libs.androidx.credentials)
+            implementation(libs.androidx.credentials.playServicesAuth)
+            implementation(libs.googleid)
+            implementation(libs.kotlinx.coroutines.playServices)
             implementation(libs.compose.uiToolingPreview)
             implementation(libs.compose.uiTooling)
         }

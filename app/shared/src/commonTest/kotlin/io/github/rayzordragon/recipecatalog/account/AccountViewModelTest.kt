@@ -1,0 +1,148 @@
+package io.github.rayzordragon.recipecatalog.account
+
+import io.github.rayzordragon.recipecatalog.platform.AuthProvider
+import io.github.rayzordragon.recipecatalog.platform.AuthUser
+import io.github.rayzordragon.recipecatalog.platform.FakeAuthService
+import io.github.rayzordragon.recipecatalog.platform.SignInResult
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.test.StandardTestDispatcher
+import kotlinx.coroutines.test.advanceUntilIdle
+import kotlinx.coroutines.test.resetMain
+import kotlinx.coroutines.test.runTest
+import kotlinx.coroutines.test.setMain
+import kotlin.test.AfterTest
+import kotlin.test.BeforeTest
+import kotlin.test.Test
+import kotlin.test.assertEquals
+
+@OptIn(ExperimentalCoroutinesApi::class)
+class AccountViewModelTest {
+
+    private val dispatcher = StandardTestDispatcher()
+    private val ada = AuthUser(name = "Ada Lovelace", email = "ada@example.com")
+
+    @BeforeTest
+    fun setUp() {
+        Dispatchers.setMain(dispatcher)
+    }
+
+    @AfterTest
+    fun tearDown() {
+        Dispatchers.resetMain()
+    }
+
+    @Test
+    fun init_alreadySignedIn_showsUser() {
+        val authService = FakeAuthService(user = ada)
+
+        val viewModel = AccountViewModel(authService)
+
+        assertEquals(AccountUiState(user = ada), viewModel.uiState.value)
+    }
+
+    @Test
+    fun signIn_providerSucceeds_showsUser() = runTest(dispatcher) {
+        val viewModel = AccountViewModel(FakeAuthService(result = { SignInResult.SignedIn(ada) }))
+
+        viewModel.signIn(AuthProvider.Google)
+
+        assertEquals(AccountUiState(busy = true), viewModel.uiState.value)
+        advanceUntilIdle()
+        assertEquals(AccountUiState(user = ada), viewModel.uiState.value)
+    }
+
+    @Test
+    fun signIn_apple_asksForApple() = runTest(dispatcher) {
+        val authService = FakeAuthService(result = { SignInResult.SignedIn(ada) })
+        val viewModel = AccountViewModel(authService)
+
+        viewModel.signIn(AuthProvider.Apple)
+
+        advanceUntilIdle()
+        assertEquals(listOf(AuthProvider.Apple), authService.signIns)
+    }
+
+    @Test
+    fun signIn_userCancels_returnsToSignedOutWithNoError() = runTest(dispatcher) {
+        val viewModel = AccountViewModel(FakeAuthService(result = { SignInResult.Cancelled }))
+
+        viewModel.signIn(AuthProvider.Apple)
+
+        advanceUntilIdle()
+        assertEquals(AccountUiState(), viewModel.uiState.value)
+    }
+
+    @Test
+    fun signIn_offline_showsNoConnectionError() = runTest(dispatcher) {
+        val viewModel = AccountViewModel(FakeAuthService(result = { SignInResult.NoConnection }))
+
+        viewModel.signIn(AuthProvider.Google)
+
+        advanceUntilIdle()
+        assertEquals(AccountUiState(error = SignInError.NoConnection), viewModel.uiState.value)
+    }
+
+    @Test
+    fun signIn_providerFails_showsFailedError() = runTest(dispatcher) {
+        val viewModel = AccountViewModel(FakeAuthService(result = { SignInResult.Failed }))
+
+        viewModel.signIn(AuthProvider.Google)
+
+        advanceUntilIdle()
+        assertEquals(AccountUiState(error = SignInError.Failed), viewModel.uiState.value)
+    }
+
+    @Test
+    fun signIn_serviceThrows_showsFailedError() = runTest(dispatcher) {
+        val viewModel = AccountViewModel(FakeAuthService(result = { error("SDK bug") }))
+
+        viewModel.signIn(AuthProvider.Google)
+
+        advanceUntilIdle()
+        assertEquals(AccountUiState(error = SignInError.Failed), viewModel.uiState.value)
+    }
+
+    @Test
+    fun signIn_afterError_clearsErrorWhileTrying() = runTest(dispatcher) {
+        val authService = FakeAuthService(result = { SignInResult.Failed })
+        val viewModel = AccountViewModel(authService)
+        viewModel.signIn(AuthProvider.Google)
+        advanceUntilIdle()
+        authService.result = { SignInResult.SignedIn(ada) }
+
+        viewModel.signIn(AuthProvider.Google)
+
+        assertEquals(AccountUiState(busy = true), viewModel.uiState.value)
+        advanceUntilIdle()
+        assertEquals(AccountUiState(user = ada), viewModel.uiState.value)
+    }
+
+    @Test
+    fun signIn_whileSigningIn_isIgnored() = runTest(dispatcher) {
+        val answer = CompletableDeferred<SignInResult>()
+        val authService = FakeAuthService(result = { answer.await() })
+        val viewModel = AccountViewModel(authService)
+        viewModel.signIn(AuthProvider.Google)
+        advanceUntilIdle()
+
+        viewModel.signIn(AuthProvider.Apple)
+
+        answer.complete(SignInResult.SignedIn(ada))
+        advanceUntilIdle()
+        assertEquals(listOf(AuthProvider.Google), authService.signIns)
+    }
+
+    @Test
+    fun signOut_signedIn_clearsUserAndSignsOutOfService() = runTest(dispatcher) {
+        val authService = FakeAuthService(user = ada)
+        val viewModel = AccountViewModel(authService)
+
+        viewModel.signOut()
+
+        advanceUntilIdle()
+        assertEquals(AccountUiState(), viewModel.uiState.value)
+        assertEquals(1, authService.signOuts)
+    }
+}

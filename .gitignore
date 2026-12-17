@@ -26,3 +26,8 @@ deploy/nas/.env
 
 # Local runs of deploy/nas/backup-db.sh
 deploy/nas/backups/
+
+# Firebase app config (RC-33): kept out of the public repo; CI writes them from
+# the GOOGLE_SERVICES_JSON and GOOGLE_SERVICE_INFO_PLIST secrets.
+app/androidApp/google-services.json
+app/iosApp/iosApp/GoogleService-Info.plist

@@ -6,6 +6,12 @@
 	objectVersion = 77;
 	objects = {
 
+/* Begin PBXBuildFile section */
+		A1F00D0A5E1A4C0B9E7D0021 /* FirebaseAuth in Frameworks */ = {isa = PBXBuildFile; productRef = A1F00D0A5E1A4C0B9E7D0011 /* FirebaseAuth */; };
+		A1F00D0A5E1A4C0B9E7D0022 /* FirebaseCore in Frameworks */ = {isa = PBXBuildFile; productRef = A1F00D0A5E1A4C0B9E7D0012 /* FirebaseCore */; };
+		A1F00D0A5E1A4C0B9E7D0023 /* GoogleSignIn in Frameworks */ = {isa = PBXBuildFile; productRef = A1F00D0A5E1A4C0B9E7D0013 /* GoogleSignIn */; };
+/* End PBXBuildFile section */
+
 /* Begin PBXFileReference section */
 		AA09A81DEC1AB9D1F6A1A36C /* RecipeCatalog.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = RecipeCatalog.app; sourceTree = BUILT_PRODUCTS_DIR; };
 /* End PBXFileReference section */
@@ -15,6 +21,7 @@
 			isa = PBXFileSystemSynchronizedBuildFileExceptionSet;
 			membershipExceptions = (
 				Info.plist,
+				iosApp.entitlements,
 			);
 			target = B43B68A8C3D626CB10349876 /* iosApp */;
 		};
@@ -49,6 +56,9 @@
 			isa = PBXFrameworksBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				A1F00D0A5E1A4C0B9E7D0021 /* FirebaseAuth in Frameworks */,
+				A1F00D0A5E1A4C0B9E7D0022 /* FirebaseCore in Frameworks */,
+				A1F00D0A5E1A4C0B9E7D0023 /* GoogleSignIn in Frameworks */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -83,6 +93,7 @@
 				F6341B53132CFCE923EE459F /* Sources */,
 				4E4514B7867951401545C06F /* Frameworks */,
 				A0C6A88A89041030F9FE17FB /* Resources */,
+				A1F00D0A5E1A4C0B9E7D0031 /* Add Google Sign-In URL Scheme */,
 			);
 			buildRules = (
 			);
@@ -93,6 +104,9 @@
 			);
 			name = iosApp;
 			packageProductDependencies = (
+				A1F00D0A5E1A4C0B9E7D0011 /* FirebaseAuth */,
+				A1F00D0A5E1A4C0B9E7D0012 /* FirebaseCore */,
+				A1F00D0A5E1A4C0B9E7D0013 /* GoogleSignIn */,
 			);
 			productName = iosApp;
 			productReference = AA09A81DEC1AB9D1F6A1A36C /* RecipeCatalog.app */;
@@ -122,6 +136,10 @@
 			);
 			mainGroup = 08B2506D6ED7B66259EA70B3;
 			minimizedProjectReferenceProxies = 1;
+			packageReferences = (
+				A1F00D0A5E1A4C0B9E7D0001 /* XCRemoteSwiftPackageReference "firebase-ios-sdk" */,
+				A1F00D0A5E1A4C0B9E7D0002 /* XCRemoteSwiftPackageReference "GoogleSignIn-iOS" */,
+			);
 			preferredProjectObjectVersion = 77;
 			productRefGroup = B589C1D6DF83D0B71F32D523 /* Products */;
 			projectDirPath = "";
@@ -162,6 +180,27 @@
 			shellPath = /bin/sh;
 			shellScript = "if [ \"YES\" = \"$OVERRIDE_KOTLIN_BUILD_IDE_SUPPORTED\" ]; then\n  echo \"Skipping Gradle build task invocation due to OVERRIDE_KOTLIN_BUILD_IDE_SUPPORTED environment variable set to \\\"YES\\\"\"\n  exit 0\nfi\ncd \"$SRCROOT/../..\"\n./gradlew :app:shared:embedAndSignAppleFrameworkForXcode\n";
 		};
+		A1F00D0A5E1A4C0B9E7D0031 /* Add Google Sign-In URL Scheme */ = {
+			isa = PBXShellScriptBuildPhase;
+			alwaysOutOfDate = 1;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			inputFileListPaths = (
+			);
+			inputPaths = (
+				"$(SRCROOT)/iosApp/GoogleService-Info.plist",
+				"$(TARGET_BUILD_DIR)/$(INFOPLIST_PATH)",
+			);
+			name = "Add Google Sign-In URL Scheme";
+			outputFileListPaths = (
+			);
+			outputPaths = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+			shellPath = /bin/sh;
+			shellScript = "# GoogleSignIn needs the app to handle its REVERSED_CLIENT_ID as a URL scheme.\n# The value lives in the git-ignored GoogleService-Info.plist, so copy it into\n# the built Info.plist here instead of committing it.\nconfig=\"$SRCROOT/iosApp/GoogleService-Info.plist\"\ninfo=\"$TARGET_BUILD_DIR/$INFOPLIST_PATH\"\nif [ ! -f \"$config\" ]; then\n  echo \"error: iosApp/GoogleService-Info.plist is missing. See docs/sign-in-setup.md.\"\n  exit 1\nfi\nscheme=$(/usr/libexec/PlistBuddy -c \"Print :REVERSED_CLIENT_ID\" \"$config\")\n/usr/libexec/PlistBuddy -c \"Delete :CFBundleURLTypes\" \"$info\" 2>/dev/null || true\n/usr/libexec/PlistBuddy \\\n  -c \"Add :CFBundleURLTypes array\" \\\n  -c \"Add :CFBundleURLTypes:0 dict\" \\\n  -c \"Add :CFBundleURLTypes:0:CFBundleURLSchemes array\" \\\n  -c \"Add :CFBundleURLTypes:0:CFBundleURLSchemes:0 string $scheme\" \\\n  \"$info\"\n";
+		};
 /* End PBXShellScriptBuildPhase section */
 
 /* Begin PBXSourcesBuildPhase section */
@@ -182,6 +221,7 @@
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
 				CODE_SIGN_IDENTITY = "Apple Development";
+				CODE_SIGN_ENTITLEMENTS = iosApp/iosApp.entitlements;
 				CODE_SIGN_STYLE = Automatic;
 				DEVELOPMENT_ASSET_PATHS = "\"iosApp/Preview Content\"";
 				DEVELOPMENT_TEAM = "${TEAM_ID}";
@@ -275,6 +315,7 @@
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
 				CODE_SIGN_IDENTITY = "Apple Development";
+				CODE_SIGN_ENTITLEMENTS = iosApp/iosApp.entitlements;
 				CODE_SIGN_STYLE = Automatic;
 				DEVELOPMENT_ASSET_PATHS = "\"iosApp/Preview Content\"";
 				DEVELOPMENT_TEAM = "${TEAM_ID}";
@@ -376,6 +417,43 @@
 			defaultConfigurationName = Release;
 		};
 /* End XCConfigurationList section */
+
+/* Begin XCRemoteSwiftPackageReference section */
+		A1F00D0A5E1A4C0B9E7D0001 /* XCRemoteSwiftPackageReference "firebase-ios-sdk" */ = {
+			isa = XCRemoteSwiftPackageReference;
+			repositoryURL = "https://github.com/firebase/firebase-ios-sdk";
+			requirement = {
+				kind = upToNextMajorVersion;
+				minimumVersion = 13.3.0;
+			};
+		};
+		A1F00D0A5E1A4C0B9E7D0002 /* XCRemoteSwiftPackageReference "GoogleSignIn-iOS" */ = {
+			isa = XCRemoteSwiftPackageReference;
+			repositoryURL = "https://github.com/google/GoogleSignIn-iOS";
+			requirement = {
+				kind = upToNextMajorVersion;
+				minimumVersion = 10.1.0;
+			};
+		};
+/* End XCRemoteSwiftPackageReference section */
+
+/* Begin XCSwiftPackageProductDependency section */
+		A1F00D0A5E1A4C0B9E7D0011 /* FirebaseAuth */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = A1F00D0A5E1A4C0B9E7D0001 /* XCRemoteSwiftPackageReference "firebase-ios-sdk" */;
+			productName = FirebaseAuth;
+		};
+		A1F00D0A5E1A4C0B9E7D0012 /* FirebaseCore */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = A1F00D0A5E1A4C0B9E7D0001 /* XCRemoteSwiftPackageReference "firebase-ios-sdk" */;
+			productName = FirebaseCore;
+		};
+		A1F00D0A5E1A4C0B9E7D0013 /* GoogleSignIn */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = A1F00D0A5E1A4C0B9E7D0002 /* XCRemoteSwiftPackageReference "GoogleSignIn-iOS" */;
+			productName = GoogleSignIn;
+		};
+/* End XCSwiftPackageProductDependency section */
 	};
 	rootObject = FD77A9DC3B90FC288B17D2D1 /* Project object */;
 }

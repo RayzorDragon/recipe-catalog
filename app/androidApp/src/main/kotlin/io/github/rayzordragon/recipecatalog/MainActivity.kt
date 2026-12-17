@@ -27,7 +27,8 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun showApp() {
-        setContent { App(apiBaseUrl = BuildConfig.API_BASE_URL) }
+        val authService = (application as RecipeCatalogApplication).authService
+        setContent { App(apiBaseUrl = BuildConfig.API_BASE_URL, authService = authService) }
     }
 
     /**

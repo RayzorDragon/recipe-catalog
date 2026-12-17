@@ -13,6 +13,7 @@ A recipe catalog app for **Android and iOS**, built with **Kotlin Multiplatform*
 | Shared UI | Compose Multiplatform, Material 3 |
 | Platforms | Android, iOS (shared UI), JVM server |
 | Backend | Ktor (Netty) |
+| Sign-in | Firebase Authentication with Sign in with Apple and Google (native SDKs per platform) |
 | Build | Gradle with Kotlin DSL and a version catalog |
 | CI | GitHub Actions: tests and Android build on Linux, iOS tests on macOS |
 | Project tracking | Jira (Kanban), one ticket per branch and PR |
@@ -48,6 +49,12 @@ For iOS builds, make sure full Xcode is the active developer directory:
 
 ```bash
 sudo xcode-select -s /Applications/Xcode.app/Contents/Developer
+```
+
+Sign-in uses Firebase, whose config files (`google-services.json`, `GoogleService-Info.plist`) are kept out of git, and the apps don't build without them. Get the real ones as described in [docs/sign-in-setup.md](./docs/sign-in-setup.md), or copy in placeholders (everything works except signing in):
+
+```bash
+.github/scripts/write-firebase-config.sh
 ```
 
 ### Run it
