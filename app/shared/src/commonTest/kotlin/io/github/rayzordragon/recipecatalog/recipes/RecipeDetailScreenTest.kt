@@ -14,6 +14,8 @@ import androidx.compose.ui.unit.Density
 import androidx.compose.ui.test.assertHasClickAction
 import androidx.compose.ui.test.assertHasNoClickAction
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsNotSelected
+import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
@@ -39,6 +41,10 @@ import recipecatalog.app.shared.generated.resources.recipe_ingredients_heading
 import recipecatalog.app.shared.generated.resources.recipe_notes_heading
 import recipecatalog.app.shared.generated.resources.recipe_source_heading
 import recipecatalog.app.shared.generated.resources.recipe_steps_heading
+import recipecatalog.app.shared.generated.resources.recipe_scale_double_spoken
+import recipecatalog.app.shared.generated.resources.recipe_scale_half_spoken
+import recipecatalog.app.shared.generated.resources.recipe_scale_one_spoken
+import recipecatalog.app.shared.generated.resources.recipe_scale_triple_spoken
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -398,6 +404,71 @@ class RecipeDetailScreenTest : ScreenTest() {
         setContent { RecipeDetailScreen(RecipeDetailUiState.Success(applePie), onBack = {}) }
 
         onNodeWithText(getString(Res.string.recipe_used_in_heading)).assertDoesNotExist()
+    }
+
+    // Scaling (RC-26).
+    private val scalable = squash.copy(servings = 4, yieldLabel = "24 cookies")
+
+    @Test
+    fun scaleChip_tapped_reportsThatScale() = runComposeUiTest {
+        val picked = mutableListOf<RecipeScale>()
+        setContent { RecipeDetailScreen(RecipeDetailUiState.Success(scalable), onBack = {}, onScale = { picked += it }) }
+
+        onNodeWithContentDescription(getString(Res.string.recipe_scale_double_spoken)).performClick()
+
+        assertEquals(listOf(RecipeScale.DOUBLE), picked)
+    }
+
+    @Test
+    fun content_doubled_showsDoubledServingsYieldAndAmounts() = runComposeUiTest {
+        setContent { RecipeDetailScreen(RecipeDetailUiState.Success(scalable, RecipeScale.DOUBLE), onBack = {}) }
+
+        onNodeWithText("Serves 8 · 48 cookies").assertIsDisplayed()
+        onNodeWithText("3 ½ cups flour").assertIsDisplayed()
+        onNodeWithText("4 × acorn squash").assertIsDisplayed()
+        onNodeWithText("1 tbsp butter, melted").assertIsDisplayed()
+        onNodeWithText("salt, to taste").assertIsDisplayed()
+    }
+
+    @Test
+    fun content_scale_marksOnlyThatChipSelected() = runComposeUiTest {
+        setContent { RecipeDetailScreen(RecipeDetailUiState.Success(scalable, RecipeScale.HALF), onBack = {}) }
+
+        onNodeWithContentDescription(getString(Res.string.recipe_scale_half_spoken)).assertIsSelected().assertHasClickAction()
+        onNodeWithContentDescription(getString(Res.string.recipe_scale_one_spoken)).assertIsNotSelected()
+        onNodeWithContentDescription(getString(Res.string.recipe_scale_double_spoken)).assertIsNotSelected()
+        onNodeWithContentDescription(getString(Res.string.recipe_scale_triple_spoken)).assertIsNotSelected()
+    }
+
+    @Test
+    fun content_oddServingsHalved_showsAFractionAndSaysItInWords() = runComposeUiTest {
+        setContent { RecipeDetailScreen(RecipeDetailUiState.Success(scalable.copy(servings = 3, yieldLabel = null), RecipeScale.HALF), onBack = {}) }
+
+        onNodeWithText("Serves 1 ½").assertIsDisplayed()
+        onNodeWithContentDescription("Serves 1 and one half").assertIsDisplayed()
+    }
+
+    @Test
+    fun content_scaledYieldWithoutLeadingNumber_hidesTheYield() = runComposeUiTest {
+        setContent { RecipeDetailScreen(RecipeDetailUiState.Success(scalable.copy(yieldLabel = "one loaf"), RecipeScale.DOUBLE), onBack = {}) }
+
+        onNodeWithText("Serves 8").assertIsDisplayed()
+        onNodeWithText("loaf", substring = true).assertDoesNotExist()
+    }
+
+    @Test
+    fun content_linkedIngredientDoubled_scalesItsCount() = runComposeUiTest {
+        setContent { RecipeDetailScreen(RecipeDetailUiState.Success(applePie, RecipeScale.DOUBLE), onBack = {}) }
+
+        onNodeWithText("2 × pie crust").assertIsDisplayed()
+        onNodeWithText("12 × apples").assertIsDisplayed()
+    }
+
+    @Test
+    fun content_recipeWithoutAmounts_showsNoScaleChips() = runComposeUiTest {
+        setContent { RecipeDetailScreen(RecipeDetailUiState.Success(recipe.copy(ingredients = listOf(Ingredient("salt", note = "to taste")))), onBack = {}) }
+
+        onNodeWithContentDescription(getString(Res.string.recipe_scale_double_spoken)).assertDoesNotExist()
     }
 
     @Test

@@ -10,6 +10,7 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlin.coroutines.cancellation.CancellationException
 
@@ -17,7 +18,11 @@ import kotlin.coroutines.cancellation.CancellationException
 sealed interface RecipeDetailUiState {
     data object Loading : RecipeDetailUiState
 
-    data class Success(val recipe: Recipe) : RecipeDetailUiState
+    /**
+     * [recipe] as stored, shown at [scale] (RC-26). The screen scales what it
+     * shows; [recipe] itself never changes.
+     */
+    data class Success(val recipe: Recipe, val scale: RecipeScale = RecipeScale.ONE) : RecipeDetailUiState
 
     /**
      * Loading failed because of [error], for example [DataError.NotFound] when
@@ -28,7 +33,8 @@ sealed interface RecipeDetailUiState {
 
 /**
  * Loads the recipe with [recipeId] and exposes it as [uiState]. Starts loading
- * when created. Loading by id, not taking the recipe from the list, lets the
+ * when created, at [RecipeScale.ONE]; the scale lasts as long as this
+ * ViewModel, so it resets when the cook leaves the recipe. Loading by id, not taking the recipe from the list, lets the
  * screen come back after process death and open from a link later (ADR 5).
  */
 class RecipeDetailViewModel(
@@ -43,6 +49,11 @@ class RecipeDetailViewModel(
 
     init {
         load()
+    }
+
+    /** Shows the loaded recipe at [scale]. Does nothing until the recipe has loaded. */
+    fun scaleTo(scale: RecipeScale) {
+        _uiState.update { state -> if (state is RecipeDetailUiState.Success) state.copy(scale = scale) else state }
     }
 
     /** Loads the recipe again, for example from a retry button. */

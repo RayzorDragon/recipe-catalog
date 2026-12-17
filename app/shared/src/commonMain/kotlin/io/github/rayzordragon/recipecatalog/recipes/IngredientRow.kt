@@ -63,12 +63,12 @@ private fun ingredientText(ingredient: Ingredient, spoken: Boolean): String {
         quantity == null -> ingredient.name
         unit == null -> stringResource(
             if (spoken) Res.string.ingredient_counted_spoken else Res.string.ingredient_counted,
-            quantityText(quantity, spoken),
+            quantityText(quantity, unit = null, spoken),
             ingredient.name,
         )
         else -> stringResource(
             Res.string.ingredient_measured,
-            quantityText(quantity, spoken),
+            quantityText(quantity, unit, spoken),
             unitText(unit, quantity, spoken),
             ingredient.name,
         )
@@ -77,9 +77,10 @@ private fun ingredientText(ingredient: Ingredient, spoken: Boolean): String {
     return if (note.isNullOrBlank()) line else stringResource(Res.string.ingredient_with_note, line, note)
 }
 
+/** "1 ¾", or for screen readers "1 and three quarters". [unit] is an [IngredientUnit.code] or null. */
 @Composable
-private fun quantityText(quantity: Double, spoken: Boolean): String {
-    val shown = displayQuantity(quantity)
+internal fun quantityText(quantity: Double, unit: String?, spoken: Boolean): String {
+    val shown = displayQuantity(quantity, unit)
     if (!spoken || shown !is DisplayQuantity.Mixed || shown.fraction == null) return shown.text()
     val words = stringResource(shown.fraction.words())
     return if (shown.whole == 0) words else stringResource(Res.string.quantity_spoken_mixed, shown.whole.toString(), words)
@@ -90,7 +91,7 @@ private fun quantityText(quantity: Double, spoken: Boolean): String {
 private fun unitText(code: String, quantity: Double, spoken: Boolean): String {
     // A unit added on the server after this app was built: show its code.
     val unit = IngredientUnit.fromCode(code) ?: return code
-    val count = if (takesPluralUnit(quantity)) 2 else 1
+    val count = if (takesPluralUnit(quantity, code)) 2 else 1
     return pluralStringResource(if (spoken) unit.spokenName() else unit.shortName(), count)
 }
 

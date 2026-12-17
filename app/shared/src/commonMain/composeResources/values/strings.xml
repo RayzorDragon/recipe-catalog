@@ -45,13 +45,23 @@
     <!-- The number before each step: "1." -->
     <string name="step_number">%1$d.</string>
 
-    <!-- Servings and yield under the title (RC-25): "Serves 4" -->
+    <!-- Servings and yield under the title (RC-25): "Serves 4". %1$s is the number, which has a fraction when a recipe is halved (RC-26): "Serves 1 ½". -->
     <plurals name="recipe_serves">
-        <item quantity="one">Serves %1$d</item>
-        <item quantity="other">Serves %1$d</item>
+        <item quantity="one">Serves %1$s</item>
+        <item quantity="other">Serves %1$s</item>
     </plurals>
     <!-- Servings and yield together: "Serves 8 · 1 pie" -->
     <string name="recipe_serves_and_yield">%1$s · %2$s</string>
+
+    <!-- Batch size chips on the recipe screen (RC-26): the visible label, then what screen readers hear. -->
+    <string name="recipe_scale_half">½×</string>
+    <string name="recipe_scale_one">1×</string>
+    <string name="recipe_scale_double">2×</string>
+    <string name="recipe_scale_triple">3×</string>
+    <string name="recipe_scale_half_spoken">Half batch</string>
+    <string name="recipe_scale_one_spoken">Recipe as written</string>
+    <string name="recipe_scale_double_spoken">Double batch</string>
+    <string name="recipe_scale_triple_spoken">Triple batch</string>
 
     <!-- Recipe times (RC-27), shown under the servings: "Prep 15 min", "Total 1 hr". %1$s is a duration. -->
     <string name="recipe_time_prep">Prep %1$s</string>

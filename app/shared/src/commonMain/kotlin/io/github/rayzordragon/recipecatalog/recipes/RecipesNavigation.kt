@@ -69,5 +69,11 @@ fun RecipeListRoute(onOpenRecipe: (recipeId: String) -> Unit, onOpenAccount: () 
 fun RecipeDetailRoute(recipeId: String, onOpenRecipe: (recipeId: String) -> Unit, onBack: () -> Unit) {
     val viewModel = koinViewModel<RecipeDetailViewModel> { parametersOf(recipeId) }
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
-    RecipeDetailScreen(uiState = uiState, onBack = onBack, onRetry = viewModel::load, onOpenRecipe = onOpenRecipe)
+    RecipeDetailScreen(
+        uiState = uiState,
+        onBack = onBack,
+        onRetry = viewModel::load,
+        onOpenRecipe = onOpenRecipe,
+        onScale = viewModel::scaleTo,
+    )
 }

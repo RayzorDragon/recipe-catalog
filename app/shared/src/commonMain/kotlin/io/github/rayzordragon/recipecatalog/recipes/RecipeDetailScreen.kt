@@ -32,6 +32,7 @@ import androidx.compose.ui.text.TextLinkStyles
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.withLink
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import io.github.rayzordragon.recipecatalog.Recipe
 import io.github.rayzordragon.recipecatalog.RecipeSource
@@ -60,7 +61,7 @@ import recipecatalog.app.shared.generated.resources.step_number
  * One recipe, or a loading indicator, or why it couldn't be loaded. A recipe
  * that no longer exists offers no retry; other errors do. Back is always there.
  * [onOpenRecipe] opens another recipe: one an ingredient is made from, or one
- * that uses this recipe (RC-30).
+ * that uses this recipe (RC-30). [onScale] picks the batch size (RC-26).
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -69,6 +70,7 @@ fun RecipeDetailScreen(
     onBack: () -> Unit,
     onRetry: () -> Unit = {},
     onOpenRecipe: (recipeId: String) -> Unit = {},
+    onScale: (RecipeScale) -> Unit = {},
 ) {
     Scaffold(
         topBar = {
@@ -93,7 +95,7 @@ fun RecipeDetailScreen(
                     DataError.TooManyRequests -> LoadError(Res.string.error_too_many_requests, onRetry, Modifier.align(Alignment.Center))
                     else -> LoadError(Res.string.recipe_detail_error, onRetry, Modifier.align(Alignment.Center))
                 }
-                is RecipeDetailUiState.Success -> RecipeContent(uiState.recipe, onOpenRecipe)
+                is RecipeDetailUiState.Success -> RecipeContent(uiState.recipe, uiState.scale, onScale, onOpenRecipe)
             }
         }
     }
@@ -103,23 +105,38 @@ fun RecipeDetailScreen(
  * The recipe's content: how many it serves and how long it takes, the special
  * equipment it needs, its ingredient list and numbered steps, its text, and its
  * notes and source, and the recipes that use it. Sections the recipe has no
- * content for are left out, not shown empty.
+ * content for are left out, not shown empty. Servings, yield and ingredient
+ * amounts are shown at [scale]; a recipe with no amounts to scale has no
+ * batch size chips.
  */
 @Composable
-private fun RecipeContent(recipe: Recipe, onOpenRecipe: (recipeId: String) -> Unit) {
+private fun RecipeContent(
+    recipe: Recipe,
+    scale: RecipeScale,
+    onScale: (RecipeScale) -> Unit,
+    onOpenRecipe: (recipeId: String) -> Unit,
+) {
     Column(
         modifier = Modifier
             .fillMaxSize()
             .verticalScroll(rememberScrollState())
             .padding(horizontal = MaterialTheme.spacing.medium, vertical = MaterialTheme.spacing.small),
     ) {
-        val servingsLine = servingsLine(recipe.servings, recipe.yieldLabel)
+        val servings = recipe.servings?.let { scaleQuantity(it.toDouble(), unit = null, scale) }
+        val yieldLabel = scaleYield(recipe.yieldLabel, scale)
+        val servingsLine = servingsLine(servings, yieldLabel, spoken = false)
         if (servingsLine != null) {
+            val spokenLine = servingsLine(servings, yieldLabel, spoken = true).orEmpty()
             Text(
                 servingsLine,
+                modifier = Modifier.semantics { contentDescription = spokenLine },
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
+            Spacer(Modifier.height(MaterialTheme.spacing.medium))
+        }
+        if (recipe.ingredients.any { it.quantity != null }) {
+            RecipeScaleChips(scale, onScale)
             Spacer(Modifier.height(MaterialTheme.spacing.medium))
         }
         if (recipe.totalTimeMinutes() != null) {
@@ -143,7 +160,7 @@ private fun RecipeContent(recipe: Recipe, onOpenRecipe: (recipeId: String) -> Un
             recipe.ingredients.forEach { ingredient ->
                 val linkedId = ingredient.recipeId
                 IngredientRow(
-                    ingredient,
+                    ingredient.copy(quantity = ingredient.quantity?.let { scaleQuantity(it, ingredient.unit, scale) }),
                     Modifier.padding(vertical = MaterialTheme.spacing.extraSmall),
                     onOpenRecipe = linkedId?.let { { onOpenRecipe(it) } },
                 )
@@ -234,10 +251,17 @@ private fun SourceCredit(credit: String?, url: String?) {
     Text(text, style = style)
 }
 
-/** "Serves 4", "Serves 8 · 1 pie" or just the yield; null when the recipe has neither. */
+/**
+ * "Serves 4", "Serves 8 · 1 pie" or just the yield; null when the recipe has
+ * neither. Halved servings can have a fraction ("Serves 1 ½"), which the
+ * [spoken] version says in words.
+ */
 @Composable
-private fun servingsLine(servings: Int?, yieldLabel: String?): String? {
-    val serves = servings?.let { pluralStringResource(Res.plurals.recipe_serves, it, it) }
+private fun servingsLine(servings: Double?, yieldLabel: String?, spoken: Boolean): String? {
+    val serves = servings?.let {
+        val count = if (it == 1.0) 1 else 2
+        pluralStringResource(Res.plurals.recipe_serves, count, quantityText(it, unit = null, spoken))
+    }
     val made = yieldLabel?.takeIf { it.isNotBlank() }
     return when {
         serves != null && made != null -> stringResource(Res.string.recipe_serves_and_yield, serves, made)
