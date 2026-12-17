@@ -87,6 +87,49 @@ class PostgresRecipeRepositoryTest {
     }
 
     @Test
+    fun ownership_seededRecipe_hasNoOwner() = withRepository { recipes ->
+        val ownership = recipes.ownership(sampleRecipes.first().id)
+
+        assertEquals(RecipeOwnership(ownerId = null), ownership)
+    }
+
+    @Test
+    fun ownership_unknownId_returnsNull() = withRepository { recipes ->
+        val ownership = recipes.ownership("no-such-recipe")
+
+        assertNull(ownership)
+    }
+
+    @Test
+    fun save_newRecipeWithOwner_storesTheOwner() = withRepository { recipes ->
+        val recipe = sampleRecipes.first().copy(id = "ada-pancakes")
+
+        recipes.save(recipe, ownerId = "ada")
+
+        assertEquals(RecipeOwnership(ownerId = "ada"), recipes.ownership("ada-pancakes"))
+    }
+
+    @Test
+    fun save_existingRecipeWithAnotherOwner_keepsTheFirstOwner() = withRepository { recipes ->
+        val recipe = sampleRecipes.first().copy(id = "ada-pancakes")
+        recipes.save(recipe, ownerId = "ada")
+
+        recipes.save(recipe.copy(title = "Taken Pancakes"), ownerId = "grace")
+
+        assertEquals(RecipeOwnership(ownerId = "ada"), recipes.ownership("ada-pancakes"))
+        assertEquals("Taken Pancakes", recipes.byId("ada-pancakes")?.title)
+    }
+
+    @Test
+    fun save_unownedSeededRecipeWithOwner_staysUnowned() = withRepository { recipes ->
+        val seeded = sampleRecipes.first()
+
+        recipes.save(seeded.copy(title = "Claimed?"), ownerId = "ada")
+
+        assertEquals(RecipeOwnership(ownerId = null), recipes.ownership(seeded.id))
+    }
+
+    @Test
     fun save_existingId_replacesItInPlace() = withRepository { recipes ->
         val first = sampleRecipes.first()
         val edited = first.copy(title = "Fluffy Pancakes", body = "New body")
