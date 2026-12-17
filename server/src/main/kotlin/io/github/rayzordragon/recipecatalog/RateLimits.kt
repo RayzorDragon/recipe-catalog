@@ -3,6 +3,7 @@ package io.github.rayzordragon.recipecatalog
 import io.ktor.server.application.Application
 import io.ktor.server.application.ApplicationCall
 import io.ktor.server.application.install
+import io.ktor.server.auth.principal
 import io.ktor.server.plugins.origin
 import io.ktor.server.plugins.ratelimit.RateLimit
 import io.ktor.server.plugins.ratelimit.RateLimitName
@@ -14,9 +15,9 @@ import kotlin.time.Duration.Companion.minutes
 val READS = RateLimitName("reads")
 
 /**
- * Limit for routes that change data, per client IP until sign-in exists. RC-35
- * keys it by the signed-in user instead. There's no write route yet; the add
- * and edit routes go inside [rateLimitWrites].
+ * Limit for routes that change data: per signed-in user inside [requireSignIn],
+ * per client IP otherwise. There's no write route yet; the add and edit routes
+ * go inside [requireSignIn], which applies it.
  */
 val WRITES = RateLimitName("writes")
 
@@ -62,7 +63,9 @@ fun Application.installRateLimits(config: RateLimitConfig) {
         }
         register(WRITES) {
             rateLimiter(limit = config.writesPerMinute, refillPeriod = 1.minutes)
-            requestKey { call -> call.clientIp(config.clientIpHeader) }
+            // A user keeps one budget across networks, and people sharing an
+            // address (a household behind one router) don't share theirs.
+            requestKey { call -> call.principal<FirebaseUser>()?.let { "user:${it.uid}" } ?: call.clientIp(config.clientIpHeader) }
         }
     }
 }

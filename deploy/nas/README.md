@@ -38,7 +38,7 @@ Files in this folder:
 
 The server stays stateless and reads its config from environment variables
 (`DATABASE_URL`, `DATABASE_USER`, `DATABASE_PASSWORD`, `PORT`, `LOG_LEVEL`,
-`CLIENT_IP_HEADER`), so
+`CLIENT_IP_HEADER`, `FIREBASE_PROJECT_ID`), so
 the same image can move to Google Cloud Run with a managed Postgres later
 without changes. On start it creates or updates the database tables itself
 (Flyway migrations in `server/src/main/resources/db/migration`).
@@ -78,6 +78,9 @@ has the current path.
      `openssl rand -base64 32` on your Mac. Postgres keeps the password it was
      first created with, so set it before the first start and don't change it
      in `.env` afterwards.
+   - `FIREBASE_PROJECT_ID`: the project ID from the Firebase console
+     (**Project settings → General**). The server checks sign-in tokens
+     against it; without it, adding or changing recipes is refused.
 
    Keep this file off shared or synced folders. (File Station can't create
    text files; upload one made on your Mac, or use SSH.)

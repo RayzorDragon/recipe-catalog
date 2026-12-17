@@ -17,7 +17,7 @@ fun main() {
     val recipes = PostgresRecipeRepository(dataSource)
     embeddedServer(Netty, port = port, host = "0.0.0.0") {
         monitor.subscribe(ApplicationStopped) { dataSource.close() }
-        module(recipes, RateLimitConfig.fromEnvironment())
+        module(recipes, RateLimitConfig.fromEnvironment(), FirebaseAuthConfig.fromEnvironment())
     }.start(wait = true)
 }
 
@@ -32,11 +32,16 @@ fun portFrom(value: String?): Int {
     return port
 }
 
-fun Application.module(recipes: RecipeRepository, rateLimits: RateLimitConfig = RateLimitConfig()) {
+fun Application.module(
+    recipes: RecipeRepository,
+    rateLimits: RateLimitConfig = RateLimitConfig(),
+    auth: FirebaseAuthConfig = FirebaseAuthConfig(projectId = null),
+) {
     install(ContentNegotiation) {
         json()
     }
     installRateLimits(rateLimits)
+    installFirebaseAuth(auth)
     routing {
         get("/") {
             call.respondText("Hello, Ktor!")
@@ -58,5 +63,7 @@ fun Application.module(recipes: RecipeRepository, rateLimits: RateLimitConfig = 
                 if (recipe == null) call.respond(HttpStatusCode.NotFound) else call.respond(recipe)
             }
         }
+        // Reads above need no sign-in. Writes (RC-45, RC-46, RC-54) go inside requireSignIn { }.
+
     }
 }
