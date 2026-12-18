@@ -13,9 +13,11 @@ name: Account - signed out - offers Apple and Google
     permissions:
       all: allow
 
+# Up to 60 s: a cold launch on a busy CI runner can be slow (RC-119). The
+# wait ends as soon as the list appears.
 - extendedWaitUntil:
     visible: "Buttermilk Pancakes"
-    timeout: 15000
+    timeout: 60000
     label: "List shows the recipes from the server"
 
 - tapOn:
