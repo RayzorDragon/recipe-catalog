@@ -1,22 +1,30 @@
 package io.github.rayzordragon.recipecatalog
 
+import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.rayzordragon.recipecatalog.account.accountModule
+import io.github.rayzordragon.recipecatalog.data.SettingsRepository
+import io.github.rayzordragon.recipecatalog.data.ThemeMode
 import io.github.rayzordragon.recipecatalog.data.dataModule
 import io.github.rayzordragon.recipecatalog.designsystem.RecipeCatalogTheme
+import io.github.rayzordragon.recipecatalog.designsystem.SystemBarsAppearance
 import io.github.rayzordragon.recipecatalog.navigation.AppNavigation
 import io.github.rayzordragon.recipecatalog.platform.AuthService
 import io.github.rayzordragon.recipecatalog.platform.platformModule
 import io.github.rayzordragon.recipecatalog.recipes.recipesModule
+import io.github.rayzordragon.recipecatalog.settings.settingsModule
 import org.koin.compose.KoinApplication
+import org.koin.compose.koinInject
 import org.koin.core.module.Module
 
 /**
  * Every Koin module of the app (ADR 4). `AppModulesTest` verifies the whole
  * graph, so a missing binding fails the tests instead of the app.
  */
-fun appModules(apiBaseUrl: String, authService: AuthService): List<Module> =
-    listOf(dataModule(apiBaseUrl), platformModule(authService), recipesModule, accountModule)
+fun appModules(apiBaseUrl: String, authService: AuthService, settingsPath: String): List<Module> =
+    listOf(dataModule(apiBaseUrl, settingsPath), platformModule(authService), recipesModule, accountModule, settingsModule)
 
 /**
  * Root of the shared UI, used by both the Android and iOS apps. Starts Koin
@@ -25,12 +33,25 @@ fun appModules(apiBaseUrl: String, authService: AuthService): List<Module> =
  * @param apiBaseUrl address of the recipe server, chosen by each app per build type.
  * @param authService the platform's sign-in, created once per process: Koin
  * starts once and keeps the first values it was given.
+ * @param settingsPath where the app keeps its settings file (RC-57): an
+ * absolute path in the app's private storage, ending in `.preferences_pb`.
  */
 @Composable
-fun App(apiBaseUrl: String, authService: AuthService) {
-    KoinApplication(application = { modules(appModules(apiBaseUrl, authService)) }) {
-        RecipeCatalogTheme {
+fun App(apiBaseUrl: String, authService: AuthService, settingsPath: String) {
+    KoinApplication(application = { modules(appModules(apiBaseUrl, authService, settingsPath)) }) {
+        // The app root may read a repository directly: it knows every package (ADR 3).
+        val themeMode by koinInject<SettingsRepository>().themeMode.collectAsStateWithLifecycle(ThemeMode.SYSTEM)
+        val darkTheme = isDarkTheme(themeMode, systemDark = isSystemInDarkTheme())
+        SystemBarsAppearance(darkTheme = darkTheme, followSystem = themeMode == ThemeMode.SYSTEM)
+        RecipeCatalogTheme(darkTheme = darkTheme) {
             AppNavigation()
         }
     }
+}
+
+/** Whether to use the dark colors: the phone's choice for [ThemeMode.SYSTEM], otherwise the user's. */
+internal fun isDarkTheme(mode: ThemeMode, systemDark: Boolean): Boolean = when (mode) {
+    ThemeMode.SYSTEM -> systemDark
+    ThemeMode.LIGHT -> false
+    ThemeMode.DARK -> true
 }

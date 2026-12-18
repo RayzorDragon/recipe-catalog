@@ -15,6 +15,9 @@ import io.github.rayzordragon.recipecatalog.recipes.RecipeDetail
 import io.github.rayzordragon.recipecatalog.recipes.RecipeList
 import io.github.rayzordragon.recipecatalog.recipes.recipesEntries
 import io.github.rayzordragon.recipecatalog.recipes.recipesNavKeys
+import io.github.rayzordragon.recipecatalog.settings.Settings
+import io.github.rayzordragon.recipecatalog.settings.settingsEntries
+import io.github.rayzordragon.recipecatalog.settings.settingsNavKeys
 import kotlinx.serialization.modules.SerializersModule
 import kotlinx.serialization.modules.polymorphic
 
@@ -27,6 +30,7 @@ internal val navKeys = SavedStateConfiguration {
         polymorphic(NavKey::class) {
             recipesNavKeys()
             accountNavKeys()
+            settingsNavKeys()
         }
     }
 }
@@ -51,9 +55,11 @@ fun AppNavigation() {
             recipesEntries(
                 onOpenRecipe = { backStack.openOrReturnTo(RecipeDetail(it)) },
                 onOpenAccount = { backStack.add(Account) },
+                onOpenSettings = { backStack.add(Settings) },
                 onBack = back,
             )
             accountEntries(onBack = back)
+            settingsEntries(onBack = back)
         },
     )
 }

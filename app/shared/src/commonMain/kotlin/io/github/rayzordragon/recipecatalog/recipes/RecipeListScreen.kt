@@ -36,6 +36,7 @@ import org.jetbrains.compose.resources.stringResource
 import recipecatalog.app.shared.generated.resources.Res
 import recipecatalog.app.shared.generated.resources.account_open
 import recipecatalog.app.shared.generated.resources.ic_account
+import recipecatalog.app.shared.generated.resources.ic_settings
 import recipecatalog.app.shared.generated.resources.clear_filter
 import recipecatalog.app.shared.generated.resources.ic_check
 import recipecatalog.app.shared.generated.resources.recipe_list_filter_empty
@@ -43,6 +44,7 @@ import recipecatalog.app.shared.generated.resources.recipe_list_empty
 import recipecatalog.app.shared.generated.resources.recipe_list_error
 import recipecatalog.app.shared.generated.resources.error_too_many_requests
 import recipecatalog.app.shared.generated.resources.recipe_list_title
+import recipecatalog.app.shared.generated.resources.settings_open
 
 /**
  * The recipe list, or a loading indicator, empty message or error with retry.
@@ -59,12 +61,19 @@ fun RecipeListScreen(
     onTagClick: (String) -> Unit = {},
     onClearFilter: () -> Unit = {},
     onAccountClick: () -> Unit = {},
+    onSettingsClick: () -> Unit = {},
 ) {
     Scaffold(
         topBar = {
             TopAppBar(
                 title = { Text(stringResource(Res.string.recipe_list_title)) },
                 actions = {
+                    IconButton(onClick = onSettingsClick) {
+                        Icon(
+                            painterResource(Res.drawable.ic_settings),
+                            contentDescription = stringResource(Res.string.settings_open),
+                        )
+                    }
                     IconButton(onClick = onAccountClick) {
                         Icon(
                             painterResource(Res.drawable.ic_account),

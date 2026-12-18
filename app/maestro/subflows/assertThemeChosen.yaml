@@ -1,0 +1,21 @@
+# Checks that the Appearance option named ${CHOICE} is the chosen one. The
+# whole row is a radio button: Android reports it as checked, iOS as selected.
+appId: ${APP_ID || 'io.github.rayzordragon.recipecatalog'}
+---
+- runFlow:
+    when:
+      platform: Android
+    commands:
+      - assertVisible:
+          checked: true
+          containsDescendants:
+            - ${CHOICE}
+          label: "${CHOICE} is chosen"
+- runFlow:
+    when:
+      platform: iOS
+    commands:
+      - assertVisible:
+          text: ${CHOICE}
+          selected: true
+          label: "${CHOICE} is chosen"

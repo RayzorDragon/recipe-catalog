@@ -10,8 +10,12 @@ import org.koin.dsl.module
  * survive a rotation keep a working client.
  *
  * @param apiBaseUrl address of the recipe server, chosen by each app per build type.
+ * @param settingsPath where the settings file lives, an absolute path chosen
+ * by each platform. One DataStore per file and process, hence a single.
  */
-fun dataModule(apiBaseUrl: String) = module {
+fun dataModule(apiBaseUrl: String, settingsPath: String) = module {
     single { createHttpClient() }
     single<RecipeRepository> { KtorRecipeRepository(get(), apiBaseUrl) }
+    single { createSettingsDataStore(settingsPath) }
+    single<SettingsRepository> { DataStoreSettingsRepository(get()) }
 }

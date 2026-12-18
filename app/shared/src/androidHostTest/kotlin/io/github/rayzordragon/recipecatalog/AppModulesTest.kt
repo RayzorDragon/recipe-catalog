@@ -19,7 +19,7 @@ class AppModulesTest {
 
     @Test
     fun appModules_wholeGraph_resolvesEveryDefinition() {
-        val graph = module { includes(appModules(apiBaseUrl = "http://test-server", authService = FakeAuthService())) }
+        val graph = module { includes(appModules(apiBaseUrl = "http://test-server", authService = FakeAuthService(), settingsPath = "/test/settings.preferences_pb")) }
 
         graph.verify(
             // HttpClient is built by createHttpClient(), not from its constructor.
