@@ -2,7 +2,12 @@ package io.github.rayzordragon.recipecatalog
 
 import androidx.compose.ui.window.ComposeUIViewController
 import io.github.rayzordragon.recipecatalog.platform.AuthService
+import kotlinx.cinterop.ExperimentalForeignApi
+import platform.Foundation.NSApplicationSupportDirectory
 import platform.Foundation.NSBundle
+import platform.Foundation.NSFileManager
+import platform.Foundation.NSURL
+import platform.Foundation.NSUserDomainMask
 
 /**
  * Entry point for the iOS app. The server address comes from the app's
@@ -11,9 +16,24 @@ import platform.Foundation.NSBundle
  * @param authService the Swift sign-in service, created once when the app starts.
  */
 fun MainViewController(authService: AuthService) =
-    ComposeUIViewController { App(apiBaseUrl = infoPlistApiBaseUrl(), authService = authService) }
+    ComposeUIViewController {
+        App(apiBaseUrl = infoPlistApiBaseUrl(), authService = authService, settingsPath = settingsPath())
+    }
 
 private fun infoPlistApiBaseUrl(): String =
     checkNotNull(NSBundle.mainBundle.objectForInfoDictionaryKey("ApiBaseUrl") as? String) {
         "ApiBaseUrl is missing from Info.plist"
     }
+
+/** The settings file in Application Support, which iOS backs up but never shows the user. */
+@OptIn(ExperimentalForeignApi::class)
+private fun settingsPath(): String {
+    val directory: NSURL? = NSFileManager.defaultManager.URLForDirectory(
+        directory = NSApplicationSupportDirectory,
+        inDomain = NSUserDomainMask,
+        appropriateForURL = null,
+        create = true,
+        error = null,
+    )
+    return checkNotNull(directory?.path) { "Application Support is not available" } + "/settings.preferences_pb"
+}

@@ -1,0 +1,70 @@
+# End-to-end flow (ADR 7): from the recipe list, the settings button opens
+# Settings, where choosing Dark under Appearance switches the app at once and
+# is still chosen after the app restarts (RC-57). The screenshots show the
+# colors; the chosen radio row shows the saved choice.
+# Needs dev Postgres and the server running; see README "End-to-end tests".
+# Android by default, iOS with -e APP_ID=io.github.rayzordragon.recipecatalog.RecipeCatalog
+appId: io.github.rayzordragon.recipecatalog
+name: Settings - choose Dark - keeps it after a restart
+---
+- launchApp:
+    appId: ${APP_ID || 'io.github.rayzordragon.recipecatalog'}
+    clearState: true
+    permissions:
+      all: allow
+
+# Up to 60 s: a cold launch on a busy CI runner can be slow (RC-119). The
+# wait ends as soon as the list appears.
+- extendedWaitUntil:
+    visible: "Buttermilk Pancakes"
+    timeout: 60000
+    label: "List shows the recipes from the server"
+
+- tapOn:
+    text: "Settings"
+    index: 0
+    label: "Open Settings"
+- assertVisible: "Appearance"
+- runFlow:
+    file: subflows/assertThemeChosen.yaml
+    env:
+      CHOICE: System
+- takeScreenshot: settingsSystem
+
+- tapOn:
+    text: "Dark"
+    label: "Choose Dark"
+- runFlow:
+    file: subflows/assertThemeChosen.yaml
+    env:
+      CHOICE: Dark
+- takeScreenshot: settingsDark
+
+# Restart without clearing data: the choice must have been saved.
+- stopApp:
+    appId: ${APP_ID || 'io.github.rayzordragon.recipecatalog'}
+- launchApp:
+    appId: ${APP_ID || 'io.github.rayzordragon.recipecatalog'}
+- extendedWaitUntil:
+    visible: "Buttermilk Pancakes"
+    timeout: 60000
+    label: "List shows again after the restart"
+- takeScreenshot: recipeListDark
+
+- tapOn:
+    text: "Settings"
+    index: 0
+    label: "Open Settings again"
+- runFlow:
+    file: subflows/assertThemeChosen.yaml
+    env:
+      CHOICE: Dark
+
+- tapOn:
+    text: "Light"
+    label: "Choose Light"
+- runFlow:
+    file: subflows/assertThemeChosen.yaml
+    env:
+      CHOICE: Light
+- takeScreenshot: settingsLight

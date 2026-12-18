@@ -17,8 +17,8 @@ import androidx.compose.ui.unit.dp
  * its spacing from `MaterialTheme.spacing`; values are written only in this
  * package (ArchitectureTest checks it).
  *
- * @param darkTheme which scheme to use; follows the phone until the
- * System/Light/Dark setting (RC-57) exists.
+ * @param darkTheme which scheme to use. The app root passes the user's
+ * System/Light/Dark choice (RC-57); the default follows the phone.
  */
 @Composable
 fun RecipeCatalogTheme(

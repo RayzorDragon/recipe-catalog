@@ -16,6 +16,7 @@ import io.github.rayzordragon.recipecatalog.ScreenTest
 import org.jetbrains.compose.resources.getString
 import recipecatalog.app.shared.generated.resources.Res
 import recipecatalog.app.shared.generated.resources.account_open
+import recipecatalog.app.shared.generated.resources.settings_open
 import recipecatalog.app.shared.generated.resources.clear_filter
 import recipecatalog.app.shared.generated.resources.recipe_list_filter_empty
 import recipecatalog.app.shared.generated.resources.recipe_list_empty
@@ -91,6 +92,18 @@ class RecipeListScreenTest : ScreenTest() {
         }
 
         onNodeWithContentDescription(getString(Res.string.account_open)).performClick()
+
+        assertEquals(1, clicks)
+    }
+
+    @Test
+    fun settingsButton_tapped_callsOnSettingsClick() = runComposeUiTest {
+        var clicks = 0
+        setContent {
+            RecipeListScreen(RecipeListUiState.Loading, onRetry = {}, onRecipeClick = {}, onSettingsClick = { clicks++ })
+        }
+
+        onNodeWithContentDescription(getString(Res.string.settings_open)).performClick()
 
         assertEquals(1, clicks)
     }

@@ -28,7 +28,11 @@ class MainActivity : ComponentActivity() {
 
     private fun showApp() {
         val authService = (application as RecipeCatalogApplication).authService
-        setContent { App(apiBaseUrl = BuildConfig.API_BASE_URL, authService = authService) }
+        // The settings file lives in the app's private files directory.
+        val settingsPath = filesDir.resolve("settings.preferences_pb").absolutePath
+        setContent {
+            App(apiBaseUrl = BuildConfig.API_BASE_URL, authService = authService, settingsPath = settingsPath)
+        }
     }
 
     /**

@@ -34,9 +34,10 @@ fun PolymorphicModuleBuilder<NavKey>.recipesNavKeys() {
 fun EntryProviderScope<NavKey>.recipesEntries(
     onOpenRecipe: (recipeId: String) -> Unit,
     onOpenAccount: () -> Unit,
+    onOpenSettings: () -> Unit,
     onBack: () -> Unit,
 ) {
-    entry<RecipeList> { RecipeListRoute(onOpenRecipe, onOpenAccount) }
+    entry<RecipeList> { RecipeListRoute(onOpenRecipe, onOpenAccount, onOpenSettings) }
     entry<RecipeDetail> { key -> RecipeDetailRoute(key.recipeId, onOpenRecipe, onBack) }
 }
 
@@ -48,7 +49,11 @@ val recipesModule = module {
 
 /** Connects the list screen to its ViewModel. */
 @Composable
-fun RecipeListRoute(onOpenRecipe: (recipeId: String) -> Unit, onOpenAccount: () -> Unit) {
+fun RecipeListRoute(
+    onOpenRecipe: (recipeId: String) -> Unit,
+    onOpenAccount: () -> Unit,
+    onOpenSettings: () -> Unit,
+) {
     val viewModel = koinViewModel<RecipeListViewModel>()
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     RecipeListScreen(
@@ -58,6 +63,7 @@ fun RecipeListRoute(onOpenRecipe: (recipeId: String) -> Unit, onOpenAccount: () 
         onTagClick = viewModel::selectTag,
         onClearFilter = viewModel::clearFilter,
         onAccountClick = onOpenAccount,
+        onSettingsClick = onOpenSettings,
     )
 }
 

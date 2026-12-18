@@ -73,6 +73,7 @@ kotlin {
             implementation(libs.ktor.clientCore)
             implementation(libs.ktor.clientContentNegotiation)
             implementation(libs.ktor.serializationKotlinxJson)
+            implementation(libs.androidx.datastore.preferencesCore)
         }
         iosMain.dependencies {
             implementation(libs.ktor.clientDarwin)
@@ -82,6 +83,7 @@ kotlin {
             implementation(libs.ktor.clientMock)
             implementation(libs.kotlinx.coroutines.test)
             implementation(libs.compose.uiTest)
+            implementation(libs.okio.fakefilesystem)
         }
         getByName("androidHostTest").dependencies {
             implementation(libs.androidx.testExtJunit)
