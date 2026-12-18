@@ -152,9 +152,9 @@ class ArchitectureTest {
             hardCodedThemeValues(file.text, KOTLIN_THEME_LITERALS).map { "${file.relativePath()}:$it" }
         }
         assertNone(
-            rule = "Colors, spacing and shapes come from the theme (RC-56): write color values " +
-                "and dp sizes only in the designsystem package, and read them through " +
-                "MaterialTheme.colorScheme, .shapes and .spacing",
+            rule = "Colors, text styles, spacing and shapes come from the theme (RC-56, RC-58): " +
+                "write color values, dp and sp sizes, fonts and text styles only in the designsystem " +
+                "package, and read them through MaterialTheme.colorScheme, .typography, .shapes and .spacing",
             violations = violations,
         )
     }
@@ -186,11 +186,16 @@ class ArchitectureTest {
             val b = Color.Red
             Modifier.padding(16.dp)
             Spacer(Modifier.height(0.5.dp))
+            Text("Hi", fontSize = 18.sp)
+            Text("Hi", fontWeight = FontWeight.Bold)
+            val style = TextStyle(letterSpacing = 1.5.em)
+            Text("Hi", fontFamily = FontFamily.Serif)
+            val bigger = MaterialTheme.typography.bodyLarge.copy(lineHeight = x)
         """.trimIndent()
 
         val found = hardCodedThemeValues(source, KOTLIN_THEME_LITERALS)
 
-        assertEquals(listOf(1, 2, 3, 4), found.map { it.substringBefore(':').toInt() })
+        assertEquals(listOf(1, 2, 3, 4, 5, 6, 7, 8, 9), found.map { it.substringBefore(':').toInt() })
     }
 
     @Test
@@ -200,6 +205,7 @@ class ArchitectureTest {
             /** KDoc too: Color.Red */
             val color = MaterialTheme.colorScheme.primary
             val gap = MaterialTheme.spacing.medium
+            Text("Hi", style = MaterialTheme.typography.titleMedium)
             val none = Color.Unspecified
             val clear = Color.Transparent
             fun recipeColor(color: Color) = color
@@ -307,13 +313,17 @@ class ArchitectureTest {
         /**
          * Theme values written in place: a Color constructor, a named Color
          * constant (Unspecified and Transparent mean "no color" and are fine),
-         * a color scheme built outside the theme, or a dp size.
+         * a color scheme built outside the theme, a dp or sp size, or a text
+         * style, font or font setting written in place of the type scale.
          */
         val KOTLIN_THEME_LITERALS = listOf(
             Regex("""\bColor\s*\("""),
             Regex("""\bColor\.(?!Unspecified\b|Transparent\b)[A-Z]\w*"""),
             Regex("""\b(light|dark)ColorScheme\s*\("""),
             Regex("""\b\d+(\.\d+)?\.dp\b"""),
+            Regex("""\b\d+(\.\d+)?\.(sp|em)\b"""),
+            Regex("""\b(TextStyle|FontFamily|FontWeight|Font)\s*[(.]"""),
+            Regex("""\b(fontSize|fontWeight|fontFamily|fontStyle|letterSpacing|lineHeight)\s*="""),
         )
 
         /** SwiftUI and UIKit colors: initialisers and named or system colors. */
