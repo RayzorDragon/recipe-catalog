@@ -13,7 +13,6 @@ class RecipeTest {
     private val recipe = Recipe(
         id = "pancakes",
         title = "Pancakes",
-        body = "Mix flour, milk and eggs.\nCook on a hot pan.",
         ingredients = listOf(
             Ingredient("flour", quantity = 1.75, unit = "cup"),
             Ingredient("acorn squash", quantity = 2.0),
@@ -43,10 +42,19 @@ class RecipeTest {
         val fields = Json.parseToJsonElement(json).jsonObject
 
         assertEquals(
-            setOf("id", "title", "body", "ingredients", "steps", "notes", "language", "source", "servings", "yield"),
+            setOf("id", "title", "ingredients", "steps", "notes", "language", "source", "servings", "yield"),
             fields.keys,
         )
         assertEquals("Pancakes", fields.getValue("title").jsonPrimitive.content)
+    }
+
+    @Test
+    fun decodeFromString_jsonWithoutBody_hasAnEmptyBody() {
+        val json = """{"id":"a","title":"A","steps":["Bake."]}"""
+
+        val decoded = Json.decodeFromString<Recipe>(json)
+
+        assertEquals("", decoded.body)
     }
 
     @Test

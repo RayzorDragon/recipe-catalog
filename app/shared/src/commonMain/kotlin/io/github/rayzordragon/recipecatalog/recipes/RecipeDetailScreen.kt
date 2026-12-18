@@ -174,8 +174,6 @@ private fun RecipeContent(
             }
             Spacer(Modifier.height(MaterialTheme.spacing.medium))
         }
-        // Structured recipes have no body text (RC-23 retires it); don't leave a gap for it.
-        if (recipe.body.isNotBlank()) Text(recipe.body, style = MaterialTheme.typography.bodyLarge)
         val notes = recipe.notes
         if (!notes.isNullOrBlank()) {
             Spacer(Modifier.height(MaterialTheme.spacing.medium))

@@ -51,6 +51,14 @@ class ApplicationTest {
     }
 
     @Test
+    fun getRecipes_anyRecipe_sendsAnEmptyBodyForOlderApps() = testApp {
+        val response = client.get("/recipes")
+
+        val first = Json.parseToJsonElement(response.bodyAsText()).jsonArray.first().jsonObject
+        assertEquals("", first.getValue("body").jsonPrimitive.content)
+    }
+
+    @Test
     fun getRecipes_tagParameter_returnsOnlyRecipesWithThatTag() = testApplication {
         val cake = Recipe("cake", "Cake", "", tags = listOf("dessert"))
         val soup = Recipe("soup", "Soup", "", tags = listOf("dinner"))
@@ -290,7 +298,7 @@ class ApplicationTest {
         assertEquals(sampleRecipes.size, sampleRecipes.map { it.id }.toSet().size)
         sampleRecipes.forEach {
             assertTrue(it.title.isNotBlank(), "title of ${it.id}")
-            assertTrue(it.body.isNotBlank(), "body of ${it.id}")
+            assertTrue(it.steps.isNotEmpty(), "steps of ${it.id}")
         }
     }
 

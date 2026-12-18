@@ -53,7 +53,6 @@ interface RecipeRepository {
 private object RecipesTable : Table("recipes") {
     val id = text("id")
     val title = text("title")
-    val body = text("body")
     val notes = text("notes").nullable()
     val language = text("language")
     val sourceName = text("source_name").nullable()
@@ -153,7 +152,6 @@ class PostgresRecipeRepository(dataSource: DataSource) : RecipeRepository {
             RecipesTable.upsert(onUpdateExclude = listOf(RecipesTable.ownerId)) {
                 it[id] = recipe.id
                 it[title] = recipe.title
-                it[body] = recipe.body
                 it[notes] = recipe.notes
                 it[language] = recipe.language
                 it[sourceName] = recipe.source?.name
@@ -277,7 +275,6 @@ class PostgresRecipeRepository(dataSource: DataSource) : RecipeRepository {
     ) = Recipe(
         id = this[RecipesTable.id],
         title = this[RecipesTable.title],
-        body = this[RecipesTable.body],
         ingredients = ingredients,
         steps = steps,
         notes = this[RecipesTable.notes],

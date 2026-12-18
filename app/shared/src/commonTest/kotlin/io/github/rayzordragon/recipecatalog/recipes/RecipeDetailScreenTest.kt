@@ -53,14 +53,23 @@ import kotlin.test.assertTrue
 @OptIn(ExperimentalTestApi::class)
 class RecipeDetailScreenTest : ScreenTest() {
 
-    private val recipe = Recipe("a", "Pancakes", "Mix flour, milk and eggs.\nCook on a hot pan.")
+    private val recipe = Recipe("a", "Pancakes", steps = listOf("Mix flour, milk and eggs."))
 
     @Test
-    fun content_anyRecipe_showsTitleAndBody() = runComposeUiTest {
+    fun content_anyRecipe_showsTitleAndSteps() = runComposeUiTest {
         setContent { RecipeDetailScreen(RecipeDetailUiState.Success(recipe), onBack = {}) }
 
         onNodeWithText("Pancakes").assertIsDisplayed()
-        onNodeWithText("Mix flour, milk and eggs.\nCook on a hot pan.").assertIsDisplayed()
+        onNodeWithText("Mix flour, milk and eggs.").assertIsDisplayed()
+    }
+
+    @Test
+    fun content_recipeWithOldBodyText_doesNotShowIt() = runComposeUiTest {
+        val withBody = recipe.copy(body = "Old free-form text")
+
+        setContent { RecipeDetailScreen(RecipeDetailUiState.Success(withBody), onBack = {}) }
+
+        onNodeWithText("Old free-form text").assertDoesNotExist()
     }
 
     @Test
@@ -103,7 +112,6 @@ class RecipeDetailScreenTest : ScreenTest() {
     private val squash = Recipe(
         id = "squash",
         title = "Roast Squash",
-        body = "Roast until tender.",
         ingredients = listOf(
             Ingredient("flour", quantity = 1.75, unit = "cup"),
             Ingredient("acorn squash", quantity = 2.0),
@@ -120,7 +128,6 @@ class RecipeDetailScreenTest : ScreenTest() {
         onNodeWithText("1 ¾ cups flour").assertIsDisplayed()
         onNodeWithText("2 × acorn squash").assertIsDisplayed()
         onNodeWithText("½ tbsp butter, melted").assertIsDisplayed()
-        onNodeWithText("Roast until tender.").assertIsDisplayed()
     }
 
     @Test
@@ -250,7 +257,7 @@ class RecipeDetailScreenTest : ScreenTest() {
 
     @Test
     fun content_recipeWithoutSteps_showsNoStepsHeading() = runComposeUiTest {
-        setContent { RecipeDetailScreen(RecipeDetailUiState.Success(recipe), onBack = {}) }
+        setContent { RecipeDetailScreen(RecipeDetailUiState.Success(recipe.copy(steps = emptyList())), onBack = {}) }
 
         onNodeWithText(getString(Res.string.recipe_steps_heading)).assertDoesNotExist()
     }
@@ -340,7 +347,6 @@ class RecipeDetailScreenTest : ScreenTest() {
     private val applePie = Recipe(
         id = "apple-pie",
         title = "Apple Pie",
-        body = "",
         ingredients = listOf(
             Ingredient("pie crust", quantity = 1.0, recipeId = "pie-crust"),
             Ingredient("apples", quantity = 6.0),

@@ -2,7 +2,7 @@
 
 Kotlin Multiplatform portfolio app: an Android and iOS client (shared Compose Multiplatform UI) that lists recipes served by a Ktor backend. Kotlin everywhere, including the server.
 
-The MVP (Jira epic RC-1) is done: the server returns 3 recipes, each a single text blob, and both apps show them in a list and a detail screen. Current work is epic RC-12 (structured recipes); recipes are stored in PostgreSQL. Structured recipes, add/edit, login, theming, UI localization and recipe translations are planned epics (RC-12 to RC-17); don't build them early, but don't block them either (see Conventions).
+The MVP (Jira epic RC-1) is done: the server returns 3 recipes, first stored as text blobs (since RC-23 structured, with the original text kept in `legacy_body`), and both apps show them in a list and a detail screen. Current work is epic RC-12 (structured recipes); recipes are stored in PostgreSQL. Structured recipes, add/edit, login, theming, UI localization and recipe translations are planned epics (RC-12 to RC-17); don't build them early, but don't block them either (see Conventions).
 
 ## Modules
 
@@ -12,7 +12,7 @@ The MVP (Jira epic RC-1) is done: the server returns 3 recipes, each a single te
 | `:app:shared` | KMP library with the shared Compose UI, ViewModels and app logic. Depends on `:core`. Builds the `Shared` iOS framework. |
 | `:app:androidApp` | Android application entry point (`MainActivity`). Depends on `:app:shared`. |
 | `app/iosApp` | Xcode project, iOS entry point (not a Gradle module). Embeds the `Shared` framework. |
-| `:server` | Ktor server on Netty (JVM). Depends on `:core`. Entry point `ApplicationKt.main`, port 8080. Stores recipes in PostgreSQL through `RecipeRepository` (Exposed, HikariCP); Flyway migrations in `server/src/main/resources/db/migration` run on startup. Packaged by `server/Dockerfile`; `.github/workflows/server-image.yml` publishes `ghcr.io/rayzordragon/recipe-catalog-server` from `main`. |
+| `:server` | Ktor server on Netty (JVM). Depends on `:core`. Entry point `ApplicationKt.main`, port 8080. Stores recipes in PostgreSQL through `RecipeRepository` (Exposed, HikariCP); Flyway migrations in `server/src/main/resources/db/migration` (SQL) and the `data.migration` package (Kotlin, for logic worth unit testing, like RC-23's text parser) run on startup. Packaged by `server/Dockerfile`; `.github/workflows/server-image.yml` publishes `ghcr.io/rayzordragon/recipe-catalog-server` from `main`. |
 | `:architecture-test` | JVM test-only module. `ArchitectureTest` (Konsist) reads the whole repo's source and checks the rules in `docs/architecture.md`. |
 
 Package root for all modules: `io.github.rayzordragon.recipecatalog`.

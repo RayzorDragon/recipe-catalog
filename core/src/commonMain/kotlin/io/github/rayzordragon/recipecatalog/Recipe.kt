@@ -6,20 +6,24 @@ import kotlinx.serialization.Serializable
 /**
  * A recipe as exchanged between the server and the apps.
  *
- * The MVP's content is a single free-form [body]. Structured fields replace
- * it one story at a time (epic RC-12); RC-23 moves existing recipes over and
- * retires the body.
+ * The content is structured: ingredients, steps, servings and so on (epic
+ * RC-12). The MVP's free-form [body] is retired (RC-23).
  */
 @Serializable
 data class Recipe(
     val id: String,
     val title: String,
-    val body: String,
-    /** In the order they're listed in the recipe. Empty for recipes not yet structured. */
+    /**
+     * Always empty. The MVP's free-form text, kept only so apps from before
+     * RC-23, which require the field, can still read recipes. The server keeps
+     * the old text in its database and never sends it.
+     */
+    val body: String = "",
+    /** In the order they're listed in the recipe. */
     val ingredients: List<Ingredient> = emptyList(),
     /**
      * The instructions, one string per step, in order. [validate] requires at
-     * least one; recipes not yet structured (RC-23) have none.
+     * least one.
      */
     val steps: List<String> = emptyList(),
     /** Tips and variations, in the author's words. Null when there are none. */
@@ -34,8 +38,7 @@ data class Recipe(
     val source: RecipeSource? = null,
     /**
      * How many people it serves, a whole number above 0. [validate] requires
-     * it; recipes not yet structured (RC-23) have none. Scaling (RC-26) starts
-     * from this number.
+     * it. Scaling (RC-26) starts from this number.
      */
     val servings: Int? = null,
     /** What the recipe makes, such as "1 loaf" or "24 cookies". Sent as `yield`. */
