@@ -6,7 +6,8 @@ import org.flywaydb.core.Flyway
 
 /**
  * Opens a connection pool and brings the schema up to date by running the
- * Flyway migrations in `src/main/resources/db/migration`.
+ * Flyway migrations: SQL in `src/main/resources/db/migration`, and Kotlin
+ * ones (for logic SQL can't test well) in the `data.migration` package.
  *
  * Startup waits for the database for up to about two minutes (it may still be
  * starting after a NAS reboot). After that, the pool replaces broken
@@ -30,6 +31,7 @@ fun openDatabase(config: DatabaseConfig): HikariDataSource {
     try {
         Flyway.configure()
             .dataSource(dataSource)
+            .locations(*MIGRATION_LOCATIONS)
             .connectRetries(12)
             .connectRetriesInterval(10)
             .load()
@@ -40,3 +42,9 @@ fun openDatabase(config: DatabaseConfig): HikariDataSource {
     }
     return dataSource
 }
+
+/** Where Flyway finds the migrations, SQL and Kotlin. */
+internal val MIGRATION_LOCATIONS = arrayOf(
+    "classpath:db/migration",
+    "classpath:io/github/rayzordragon/recipecatalog/data/migration",
+)

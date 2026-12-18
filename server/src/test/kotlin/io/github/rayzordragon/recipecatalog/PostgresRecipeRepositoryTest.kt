@@ -6,6 +6,8 @@ import io.ktor.client.request.*
 import io.ktor.serialization.kotlinx.json.*
 import io.ktor.server.testing.*
 import kotlinx.coroutines.runBlocking
+import io.github.rayzordragon.recipecatalog.data.migration.structureTextRecipes
+import org.flywaydb.core.Flyway
 import org.junit.AfterClass
 import org.testcontainers.postgresql.PostgreSQLContainer
 import java.sql.DriverManager
@@ -63,21 +65,91 @@ class PostgresRecipeRepositoryTest {
     }
 
     @Test
+    fun openDatabase_seededRecipes_keepsTheirTextAsLegacyBody() {
+        val config = emptyDatabase()
+
+        val texts = openDatabase(config).use { dataSource ->
+            dataSource.connection.use { connection ->
+                connection.createStatement().executeQuery("SELECT id, legacy_body FROM recipes").use { rows ->
+                    buildMap { while (rows.next()) put(rows.getString(1), rows.getString(2)) }
+                }
+            }
+        }
+
+        assertEquals(sampleRecipeTexts, texts)
+    }
+
+    @Test
+    fun structureTextRecipes_runTwice_changesNothing() {
+        val config = emptyDatabase()
+        migrateTo(config, "12")
+        val afterFirstRun = snapshot(config)
+
+        DriverManager.getConnection(config.url, config.user, config.password).use { structureTextRecipes(it) }
+
+        assertEquals(afterFirstRun, snapshot(config))
+        assertTrue(afterFirstRun.any { it.startsWith("step buttermilk-pancakes 0 ") })
+    }
+
+    @Test
+    fun structureTextRecipes_recipeWithStepsAlready_isLeftAlone() {
+        val config = emptyDatabase()
+        migrateTo(config, "11")
+        DriverManager.getConnection(config.url, config.user, config.password).use { connection ->
+            connection.createStatement().execute(
+                """
+                INSERT INTO recipes (id, title, body, servings) VALUES ('toast', 'Toast', 'Ingredients:
+                - 1 slice bread', 1);
+                INSERT INTO recipe_steps (recipe_id, position, text) VALUES ('toast', 0, 'Toast the bread.');
+                """.trimIndent(),
+            )
+        }
+
+        migrateTo(config, "12")
+
+        val toast = snapshot(config).filter { " toast " in it || it.startsWith("recipe toast ") }
+        assertEquals(listOf("recipe toast servings=1 total=null notes=null", "step toast 0 Toast the bread."), toast)
+    }
+
+    /** Runs the migrations up to and including [version], as an older server would have. */
+    private fun migrateTo(config: DatabaseConfig, version: String) {
+        Flyway.configure()
+            .dataSource(config.url, config.user, config.password)
+            .locations(*MIGRATION_LOCATIONS)
+            .target(version)
+            .load()
+            .migrate()
+    }
+
+    /** Every recipe's structured columns, ingredients and steps, one line each, in a fixed order. */
+    private fun snapshot(config: DatabaseConfig): List<String> =
+        DriverManager.getConnection(config.url, config.user, config.password).use { connection ->
+            fun lines(sql: String, line: (java.sql.ResultSet) -> String) =
+                connection.createStatement().executeQuery(sql).use { rows -> buildList { while (rows.next()) add(line(rows)) } }
+            lines("SELECT id, servings, total_minutes, notes FROM recipes ORDER BY id") {
+                "recipe ${it.getString(1)} servings=${it.getObject(2)} total=${it.getObject(3)} notes=${it.getString(4)}"
+            } + lines("SELECT recipe_id, position, name, quantity, unit, note FROM recipe_ingredients ORDER BY recipe_id, position") {
+                "ingredient ${it.getString(1)} ${it.getInt(2)} ${it.getString(3)} ${it.getObject(4)} ${it.getString(5)} ${it.getString(6)}"
+            } + lines("SELECT recipe_id, position, text FROM recipe_steps ORDER BY recipe_id, position") {
+                "step ${it.getString(1)} ${it.getInt(2)} ${it.getString(3)}"
+            }
+        }
+
+    @Test
     fun save_newRecipeWithTrickyText_readsBackUnchanged() = withRepository { recipes ->
         val recipe = Recipe(
             id = "tricky-text",
             title = "Crème brûlée – \"Grandma's\" 🍮",
-            body = """
-                Ingredients:
-                - ½ cup sugar
-                - 1/3 cup cream, plus 1 ¾ cups
-                - 2.5 ml vanilla; a pinch of salt\n (literal backslash-n)
-
-                Steps:
-                3. Out-of-order numbers stay as written.
-                1. Tabs	and  double  spaces stay too.
-                2. 'Quotes', ${'$'}dollar${'$'} and 100% — kept.
-            """.trimIndent() + "\n\n",
+            ingredients = listOf(
+                Ingredient("sugar; a pinch of salt\\n (literal backslash-n)", quantity = 0.5, unit = "cup"),
+                Ingredient("cream", quantity = 0.333, unit = "cup", note = "plus 1 ¾ cups"),
+            ),
+            steps = listOf(
+                "Tabs\tand  double  spaces stay.",
+                "'Quotes', ${'$'}dollar${'$'} and 100% — kept.",
+                "Line\nbreaks too.",
+            ),
+            notes = "  Leading and trailing spaces stay.\n\n",
         )
 
         recipes.save(recipe)
@@ -132,7 +204,7 @@ class PostgresRecipeRepositoryTest {
     @Test
     fun save_existingId_replacesItInPlace() = withRepository { recipes ->
         val first = sampleRecipes.first()
-        val edited = first.copy(title = "Fluffy Pancakes", body = "New body")
+        val edited = first.copy(title = "Fluffy Pancakes", notes = "New notes")
 
         recipes.save(edited)
 
@@ -144,7 +216,6 @@ class PostgresRecipeRepositoryTest {
         val recipe = Recipe(
             id = "squash",
             title = "Roast Squash",
-            body = "",
             ingredients = listOf(
                 Ingredient("flour", quantity = 1.75, unit = "cup"),
                 Ingredient("acorn squash", quantity = 2.0),
