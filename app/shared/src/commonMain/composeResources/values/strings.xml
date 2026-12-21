@@ -26,6 +26,10 @@
     <string name="account_signed_in">You’re signed in.</string>
     <string name="account_sign_in_apple">Sign in with Apple</string>
     <string name="account_sign_in_google">Sign in with Google</string>
+    <!-- Debug builds started with the Auth Emulator flag only (RC-122). -->
+    <string name="account_test_accounts">Test accounts (local emulator)</string>
+    <!-- %1$s: a test account's name, e.g. "Test cook 1". -->
+    <string name="account_sign_in_test_account">Sign in as %1$s</string>
     <string name="account_sign_out">Sign out</string>
     <string name="account_signing_in">Signing in…</string>
     <string name="account_error_no_connection">No internet connection. Connect and try again.</string>

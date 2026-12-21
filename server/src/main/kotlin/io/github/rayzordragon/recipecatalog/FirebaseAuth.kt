@@ -43,10 +43,15 @@ val ApplicationCall.firebaseUser: FirebaseUser
  *   `FIREBASE_PROJECT_ID`. It isn't a secret: it is in every app build. When
  *   null, every route inside [requireSignIn] answers 401, and reads still work.
  * @param keys where the token signing keys come from; Google's, cached.
+ * @param acceptEmulatorTokens also accept the unsigned tokens of the local
+ *   Firebase Auth Emulator (RC-122), for development and end-to-end tests.
+ *   Anyone can make such a token, so this must never be on for the NAS or
+ *   Cloud Run. Set by `FIREBASE_AUTH_EMULATOR_HOST`.
  */
 class FirebaseAuthConfig(
     val projectId: String?,
     val keys: JwkProvider = googleKeys(),
+    val acceptEmulatorTokens: Boolean = false,
 ) {
     /** The `iss` claim Firebase puts in this project's tokens. */
     val issuer: String? get() = projectId?.let { "https://securetoken.google.com/$it" }
@@ -56,12 +61,22 @@ class FirebaseAuthConfig(
      * for [projectId], unexpired with a minute of leeway. Null when there's no
      * project or no such key, so the token can't pass. Both [installFirebaseAuth]
      * and [optionalFirebaseUser] use it, so they accept the same tokens.
+     *
+     * With [acceptEmulatorTokens], an unsigned token (`alg: none`, as the Auth
+     * Emulator issues) gets the same checks except the signature.
      */
     fun verifierFor(token: String): JWTVerifier? {
         val projectId = projectId ?: return null
-        val keyId = runCatching { JWT.decode(token).keyId }.getOrNull() ?: return null
-        val key = runCatching { keys.get(keyId).publicKey as RSAPublicKey }.getOrNull() ?: return null
-        return JWT.require(Algorithm.RSA256(key, null))
+        val header = runCatching { JWT.decode(token) }.getOrNull() ?: return null
+        val algorithm = if (header.algorithm == "none") {
+            if (!acceptEmulatorTokens) return null
+            Algorithm.none()
+        } else {
+            val keyId = header.keyId ?: return null
+            val key = runCatching { keys.get(keyId).publicKey as RSAPublicKey }.getOrNull() ?: return null
+            Algorithm.RSA256(key, null)
+        }
+        return JWT.require(algorithm)
             .withIssuer(issuer)
             .withAudience(projectId)
             .acceptLeeway(60)
@@ -69,9 +84,15 @@ class FirebaseAuthConfig(
     }
 
     companion object {
-        /** Reads `FIREBASE_PROJECT_ID`; unset or blank means sign-in is off. */
-        fun fromEnvironment(env: (String) -> String? = System::getenv) =
-            FirebaseAuthConfig(projectId = env("FIREBASE_PROJECT_ID")?.trim()?.ifEmpty { null })
+        /**
+         * Reads `FIREBASE_PROJECT_ID`; unset or blank means sign-in is off.
+         * `FIREBASE_AUTH_EMULATOR_HOST` (the name Firebase's own tools use)
+         * set to anything turns on [acceptEmulatorTokens].
+         */
+        fun fromEnvironment(env: (String) -> String? = System::getenv) = FirebaseAuthConfig(
+            projectId = env("FIREBASE_PROJECT_ID")?.trim()?.ifEmpty { null },
+            acceptEmulatorTokens = !env("FIREBASE_AUTH_EMULATOR_HOST").isNullOrBlank(),
+        )
 
         /**
          * Google's keys, cached for a day by key id (a token with a new key
@@ -87,7 +108,8 @@ class FirebaseAuthConfig(
 
 /**
  * Installs the check for `Authorization: Bearer <Firebase ID token>`. A token
- * passes only if Google's key for its `kid` signed it with RS256, it was
+ * passes only if Google's key for its `kid` signed it with RS256 (or, with
+ * [FirebaseAuthConfig.acceptEmulatorTokens], it is an emulator token), it was
  * issued by and for [FirebaseAuthConfig.projectId], it hasn't expired (a
  * minute of clock leeway) and it names a user.
  */
@@ -95,6 +117,12 @@ fun Application.installFirebaseAuth(config: FirebaseAuthConfig) {
     val projectId = config.projectId
     if (projectId == null) {
         log.warn("FIREBASE_PROJECT_ID is not set: routes that need sign-in will answer 401")
+    }
+    if (config.acceptEmulatorTokens) {
+        log.warn(
+            "FIREBASE_AUTH_EMULATOR_HOST is set: accepting UNSIGNED Auth Emulator tokens. " +
+                "Anyone can sign in as anyone. Only for development and tests, never in production."
+        )
     }
     install(Authentication) {
         jwt(FIREBASE) {

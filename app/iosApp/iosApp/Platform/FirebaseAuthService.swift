@@ -15,6 +15,8 @@ final class FirebaseAuthService: NSObject, AuthService {
     private let pathMonitor = NWPathMonitor()
     /// Kept while Apple's sheet is open: the controller holds its delegate weakly.
     private var appleSignIn: AppleSignIn?
+    /// Set by `useAuthEmulatorIfAsked()` in Debug builds (RC-122).
+    var usingEmulator = false
 
     override init() {
         super.init()
@@ -68,6 +70,29 @@ final class FirebaseAuthService: NSObject, AuthService {
     func signIn(provider: AuthProvider, completionHandler: @escaping (SignInResult?, Error?) -> Void) {
         Task { @MainActor in
             completionHandler(await signIn(provider), nil)
+        }
+    }
+
+    var testAccounts: [TestAccount] {
+        usingEmulator ? TestAccountKt.TEST_ACCOUNTS : []
+    }
+
+    func signInWithTestAccount(account: TestAccount, completionHandler: @escaping (SignInResult?, Error?) -> Void) {
+        guard usingEmulator else {
+            completionHandler(SignInResultFailed.shared, nil)
+            return
+        }
+        Task { @MainActor in
+            do {
+                let result = try await Auth.auth().signIn(withEmail: account.email, password: account.password)
+                completionHandler(SignInResultSignedIn(user: Self.authUser(result.user)), nil)
+            } catch let error as NSError where error.domain == AuthErrors.domain
+                && error.code == AuthErrorCode.networkError.rawValue {
+                // Usually the emulator isn't running.
+                completionHandler(SignInResultNoConnection.shared, nil)
+            } catch {
+                completionHandler(SignInResultFailed.shared, nil)
+            }
         }
     }
 

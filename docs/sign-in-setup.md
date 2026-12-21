@@ -109,3 +109,53 @@ is missing". To build without the real project, run
   offers to add one. Apple opens a Chrome tab and needs step 4.2.
 - **Offline:** turn off Wi-Fi and mobile data, then tap a sign-in button. The
   app says "No internet connection" (Google's own sheet may say so first).
+
+## 8. Test accounts (Auth Emulator)
+
+For development and the end-to-end flows (RC-122), debug builds can sign in
+to the local [Firebase Auth Emulator](https://firebase.google.com/docs/emulator-suite/connect_auth)
+instead of Firebase, with two seeded accounts and no passwords to type:
+**Test cook 1** (user id `test-cook-1`) and **Test cook 2** (`test-cook-2`).
+They exist only in the emulator, never in the Firebase project.
+
+1. Start the emulator. It needs Node 22 or later and Java; the first run
+   installs the pinned Firebase CLI (`deploy/dev/firebase/package.json`) and
+   downloads the emulator. It listens on `127.0.0.1:9099` and forgets every
+   change when stopped.
+
+   ```bash
+   deploy/dev/auth-emulator.sh
+   ```
+
+2. Start the server with `FIREBASE_AUTH_EMULATOR_HOST=127.0.0.1:9099`, which
+   makes it accept the emulator's unsigned tokens too. **Never set it on the
+   NAS or Cloud Run:** with it, anyone can sign in as anyone. The server logs
+   a warning when it's on. The emulator and the server must use the same
+   `FIREBASE_PROJECT_ID`; the emulator defaults to `demo-recipe-catalog`. To
+   keep real sign-in working on the same server, start both with the real
+   project ID:
+
+   ```bash
+   export FIREBASE_PROJECT_ID=<your project id> FIREBASE_AUTH_EMULATOR_HOST=127.0.0.1:9099
+   deploy/dev/auth-emulator.sh        # in one terminal
+   ./gradlew :server:run              # in another, with the same variables
+   ```
+
+3. Launch a debug build with the emulator flag. The Account screen then also
+   shows **Sign in as Test cook 1** and **Sign in as Test cook 2**. A normal
+   launch, and every release build, uses the real Firebase project.
+
+   ```bash
+   adb shell am start -n io.github.rayzordragon.recipecatalog/.MainActivity --ez authEmulator true
+   xcrun simctl launch booted io.github.rayzordragon.recipecatalog.RecipeCatalog -authEmulator YES
+   ```
+
+   Maestro flows pass `arguments: { authEmulator: true }` to `launchApp`, and
+   sign in with `app/maestro/subflows/signInAsTestCook.yaml`.
+
+The switch lives only in debug code (`app/androidApp/src/debug/` and the
+`#if DEBUG` file `app/iosApp/iosApp/Platform/AuthEmulator.swift`);
+`ArchitectureTest` fails if it shows up anywhere else. On iOS, Firebase keeps
+the session in the Keychain, so a test account can still be signed in after
+the app is reinstalled; sign out before trying real sign-in again.
+

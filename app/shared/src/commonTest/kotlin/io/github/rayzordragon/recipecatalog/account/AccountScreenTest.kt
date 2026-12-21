@@ -7,20 +7,27 @@ import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.runComposeUiTest
+import io.github.rayzordragon.recipecatalog.AtTextScale
+import io.github.rayzordragon.recipecatalog.LARGEST_SUPPORTED_TEXT_SCALE
 import io.github.rayzordragon.recipecatalog.ScreenTest
+import io.github.rayzordragon.recipecatalog.assertNoTextCutOff
 import io.github.rayzordragon.recipecatalog.platform.AuthProvider
 import io.github.rayzordragon.recipecatalog.platform.AuthUser
+import io.github.rayzordragon.recipecatalog.platform.TEST_ACCOUNTS
+import io.github.rayzordragon.recipecatalog.platform.TestAccount
 import org.jetbrains.compose.resources.getString
 import recipecatalog.app.shared.generated.resources.Res
 import recipecatalog.app.shared.generated.resources.account_error_failed
 import recipecatalog.app.shared.generated.resources.account_error_no_connection
 import recipecatalog.app.shared.generated.resources.account_sign_in_apple
 import recipecatalog.app.shared.generated.resources.account_sign_in_google
+import recipecatalog.app.shared.generated.resources.account_sign_in_test_account
 import recipecatalog.app.shared.generated.resources.account_sign_out
 import recipecatalog.app.shared.generated.resources.account_signed_in
 import recipecatalog.app.shared.generated.resources.account_signed_in_as
 import recipecatalog.app.shared.generated.resources.account_signed_out
 import recipecatalog.app.shared.generated.resources.account_signing_in
+import recipecatalog.app.shared.generated.resources.account_test_accounts
 import recipecatalog.app.shared.generated.resources.account_title
 import recipecatalog.app.shared.generated.resources.navigate_back
 import kotlin.test.Test
@@ -127,5 +134,39 @@ class AccountScreenTest : ScreenTest() {
         onNodeWithContentDescription(getString(Res.string.navigate_back)).performClick()
 
         assertEquals(1, backs)
+    }
+
+    @Test
+    fun content_noTestAccounts_offersNone() = runComposeUiTest {
+        setContent { AccountScreen(AccountUiState(), onBack = {}) }
+
+        onNodeWithText(getString(Res.string.account_test_accounts)).assertDoesNotExist()
+    }
+
+    @Test
+    fun testAccountButton_tapped_signsInAsThatAccount() = runComposeUiTest {
+        val accounts = mutableListOf<TestAccount>()
+        setContent {
+            AccountScreen(
+                AccountUiState(testAccounts = TEST_ACCOUNTS),
+                onBack = {},
+                onSignInWithTestAccount = { accounts += it },
+            )
+        }
+
+        onNodeWithText(getString(Res.string.account_sign_in_test_account, "Test cook 2")).performClick()
+
+        assertEquals(listOf(TEST_ACCOUNTS[1]), accounts)
+    }
+
+    @Test
+    fun content_signedOutWithTestAccountsAt200Percent_cutsNoTextOff() = runComposeUiTest {
+        setContent {
+            AtTextScale(LARGEST_SUPPORTED_TEXT_SCALE) {
+                AccountScreen(AccountUiState(testAccounts = TEST_ACCOUNTS, error = SignInError.NoConnection), onBack = {})
+            }
+        }
+
+        assertNoTextCutOff()
     }
 }

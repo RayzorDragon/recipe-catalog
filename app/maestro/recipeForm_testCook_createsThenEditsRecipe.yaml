@@ -1,0 +1,80 @@
+# End-to-end flow (ADR 7, RC-122): a signed-in cook adds a recipe (RC-45) and
+# then edits it (RC-46). Signs in with a test account from the Firebase Auth
+# Emulator, so it needs deploy/dev/auth-emulator.sh running, plus dev Postgres
+# and the server started with FIREBASE_AUTH_EMULATOR_HOST and the emulator's
+# FIREBASE_PROJECT_ID; see README "End-to-end tests".
+# Android by default, iOS with -e APP_ID=io.github.rayzordragon.recipecatalog.RecipeCatalog
+appId: io.github.rayzordragon.recipecatalog
+name: Recipe form - test cook - creates then edits a recipe
+---
+- launchApp:
+    appId: ${APP_ID || 'io.github.rayzordragon.recipecatalog'}
+    clearState: true
+    permissions:
+      all: allow
+    arguments:
+      authEmulator: true
+
+# Up to 60 s: a cold launch on a busy CI runner can be slow (RC-119).
+- extendedWaitUntil:
+    visible: "Buttermilk Pancakes"
+    timeout: 60000
+    label: "List shows the recipes from the server"
+
+- runFlow:
+    file: subflows/signInAsTestCook.yaml
+    env:
+      NAME: Test cook 1
+
+# A new title each run, since the recipes stay in the database.
+- evalScript: ${output.title = 'Maestro Toast ' + Date.now()}
+
+- tapOn:
+    text: "New recipe"
+    label: "Open the new recipe form"
+- tapOn: "Title"
+- inputText: ${output.title}
+- tapOn: "Servings"
+- inputText: "2"
+- tapOn: "Ingredient 1"
+- inputText: "Bread"
+- scrollUntilVisible:
+    element:
+      text: "Step 1"
+    direction: DOWN
+- tapOn: "Step 1"
+- inputText: "Toast the bread."
+- takeScreenshot: newRecipeFilledIn
+- tapOn:
+    text: "Save"
+    label: "Save the new recipe"
+- extendedWaitUntil:
+    visible: "Serves 2"
+    timeout: 15000
+    label: "Detail shows the saved recipe"
+- assertVisible: ${output.title}
+- takeScreenshot: newRecipeSaved
+
+- tapOn:
+    text: "Edit recipe"
+    label: "Open the edit form"
+- extendedWaitUntil:
+    visible: ${output.title}
+    timeout: 15000
+    label: "Edit form is filled in"
+- tapOn: "Servings"
+- eraseText: 3
+- inputText: "4"
+- tapOn:
+    text: "Save"
+    label: "Save the change"
+- extendedWaitUntil:
+    visible: "Serves 4"
+    timeout: 15000
+    label: "Detail shows the change"
+- takeScreenshot: editedRecipeSaved
+
+- tapOn:
+    text: "Back"
+    label: "Go back to the list"
+- runFlow: subflows/signOut.yaml

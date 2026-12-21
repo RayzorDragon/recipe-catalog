@@ -1,0 +1,8 @@
+{
+  "name": "recipe-catalog-auth-emulator",
+  "private": true,
+  "description": "Pins the Firebase CLI that runs the local Auth Emulator (RC-122). See docs/sign-in-setup.md, section 8.",
+  "devDependencies": {
+    "firebase-tools": "16.0.1"
+  }
+}

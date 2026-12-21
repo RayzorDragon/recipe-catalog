@@ -53,6 +53,16 @@ class FakeAuthService(
         return result(provider).also { if (it is SignInResult.SignedIn) user = it.user }
     }
 
+    /** The test accounts to offer; none by default, as in a normal launch. */
+    override var testAccounts: List<TestAccount> = emptyList()
+    val testSignIns = mutableListOf<TestAccount>()
+
+    /** Signs in as [account] with its name and email. */
+    override suspend fun signInWithTestAccount(account: TestAccount): SignInResult {
+        testSignIns += account
+        return SignInResult.SignedIn(AuthUser(account.name, account.email)).also { user = it.user }
+    }
+
     override suspend fun signOut() {
         signOuts++
         user = null

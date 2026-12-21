@@ -1,7 +1,8 @@
 # End-to-end flow (ADR 7): from the recipe list, the account button opens the
 # Account screen, which offers both sign-in methods to a signed-out user.
-# Signing in itself needs a real Apple or Google account, so it is checked by
-# hand (see docs/sign-in-setup.md); CI builds use placeholder Firebase config.
+# Real Apple or Google sign-in is checked by hand (see docs/sign-in-setup.md);
+# flows sign in with the Auth Emulator's test accounts instead (RC-122). This
+# launch has no emulator flag, so no test accounts are offered.
 # Needs dev Postgres and the server running; see README "End-to-end tests".
 # Android by default, iOS with -e APP_ID=io.github.rayzordragon.recipecatalog.RecipeCatalog
 appId: io.github.rayzordragon.recipecatalog
@@ -26,6 +27,9 @@ name: Account - signed out - offers Apple and Google
 - assertVisible: "Sign in to add and manage your own recipes."
 - assertVisible: "Sign in with Apple"
 - assertVisible: "Sign in with Google"
+- assertNotVisible:
+    text: "Test accounts.*"
+    label: "No test accounts without the emulator flag (RC-122)"
 - takeScreenshot: accountSignedOut
 
 - tapOn:

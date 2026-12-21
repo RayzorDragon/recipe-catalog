@@ -1,0 +1,43 @@
+# End-to-end flow (ADR 7, RC-122): a signed-in cook can edit only their own
+# recipes. Test cook 1 opens Green Salad, which belongs to Test cook 2
+# (fixtures/test-cook-recipes.sql), and is offered no Edit button. Needs the
+# same setup as recipeForm_testCook_createsThenEditsRecipe.yaml.
+# Android by default, iOS with -e APP_ID=io.github.rayzordragon.recipecatalog.RecipeCatalog
+appId: io.github.rayzordragon.recipecatalog
+name: Recipe detail - other cook's recipe - offers no edit
+---
+- launchApp:
+    appId: ${APP_ID || 'io.github.rayzordragon.recipecatalog'}
+    clearState: true
+    permissions:
+      all: allow
+    arguments:
+      authEmulator: true
+
+# Up to 60 s: a cold launch on a busy CI runner can be slow (RC-119).
+- extendedWaitUntil:
+    visible: "Green Salad"
+    timeout: 60000
+    label: "List shows the other cook's recipe"
+
+- runFlow:
+    file: subflows/signInAsTestCook.yaml
+    env:
+      NAME: Test cook 1
+
+- tapOn:
+    text: "Green Salad"
+    label: "Open Green Salad"
+- extendedWaitUntil:
+    visible: "Wash and dress the lettuce.*"
+    timeout: 15000
+    label: "Detail shows the recipe"
+- assertNotVisible:
+    text: "Edit recipe"
+    label: "No Edit button on someone else's recipe"
+- takeScreenshot: otherCooksRecipe
+
+- tapOn:
+    text: "Back"
+    label: "Go back to the list"
+- runFlow: subflows/signOut.yaml

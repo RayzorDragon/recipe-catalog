@@ -4,6 +4,7 @@ import io.github.rayzordragon.recipecatalog.platform.AuthProvider
 import io.github.rayzordragon.recipecatalog.platform.AuthUser
 import io.github.rayzordragon.recipecatalog.platform.FakeAuthService
 import io.github.rayzordragon.recipecatalog.platform.SignInResult
+import io.github.rayzordragon.recipecatalog.platform.TEST_ACCOUNTS
 import androidx.lifecycle.ViewModelStore
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
@@ -210,5 +211,40 @@ class AccountViewModelTest {
         store.clear()
 
         assertEquals(0, authService.observerCount)
+    }
+
+    @Test
+    fun init_emulatorOffersTestAccounts_showsThem() {
+        val authService = FakeAuthService().apply { testAccounts = TEST_ACCOUNTS }
+
+        val viewModel = AccountViewModel(authService)
+
+        assertEquals(TEST_ACCOUNTS, viewModel.uiState.value.testAccounts)
+    }
+
+    @Test
+    fun signInWithTestAccount_succeeds_showsThatAccountAndKeepsTheList() = runTest(dispatcher) {
+        val authService = FakeAuthService().apply { testAccounts = TEST_ACCOUNTS }
+        val viewModel = AccountViewModel(authService)
+
+        viewModel.signInWithTestAccount(TEST_ACCOUNTS[1])
+        advanceUntilIdle()
+
+        assertEquals(listOf(TEST_ACCOUNTS[1]), authService.testSignIns)
+        assertEquals(
+            AccountUiState(user = AuthUser("Test cook 2", "test-cook-2@example.com"), testAccounts = TEST_ACCOUNTS),
+            viewModel.uiState.value,
+        )
+    }
+
+    @Test
+    fun signOut_withTestAccounts_offersThemAgain() = runTest(dispatcher) {
+        val authService = FakeAuthService(user = ada).apply { testAccounts = TEST_ACCOUNTS }
+        val viewModel = AccountViewModel(authService)
+
+        viewModel.signOut()
+        advanceUntilIdle()
+
+        assertEquals(AccountUiState(testAccounts = TEST_ACCOUNTS), viewModel.uiState.value)
     }
 }

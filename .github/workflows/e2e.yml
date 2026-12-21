@@ -15,6 +15,8 @@ on:
       - .github/workflows/e2e.yml
       - .github/scripts/**
       - .github/firebase/**
+      - deploy/dev/auth-emulator.sh
+      - deploy/dev/firebase/**
 
 concurrency:
   group: e2e-${{ github.ref }}
@@ -28,6 +30,12 @@ env:
   MAESTRO_CLI_ANALYSIS_NOTIFICATION_DISABLED: true
   DATABASE_URL: jdbc:postgresql://localhost:5432/recipe_catalog
   DATABASE_USER: recipe_catalog
+  # Test accounts come from the Firebase Auth Emulator (RC-122), which both the
+  # emulator script and the server read from here. demo-* projects are
+  # emulator-only, so nothing real is involved, whatever Firebase config the
+  # apps were built with: the apps ask the emulator, which names this project.
+  FIREBASE_PROJECT_ID: demo-recipe-catalog
+  FIREBASE_AUTH_EMULATOR_HOST: 127.0.0.1:9099
 
 jobs:
   android:
@@ -70,6 +78,15 @@ jobs:
       - name: Build the server and the debug app
         run: ./gradlew :server:buildFatJar :app:androidApp:assembleDebug
 
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: deploy/dev/firebase/package-lock.json
+
+      - name: Start the Auth Emulator
+        run: .github/scripts/start-auth-emulator.sh
+
       - name: Start the server
         run: .github/scripts/start-server.sh
 
@@ -110,6 +127,7 @@ jobs:
           path: |
             maestro-output/
             server.log
+            auth-emulator.log
           retention-days: 14
 
   ios:
@@ -145,6 +163,15 @@ jobs:
           "$pg/createuser" recipe_catalog
           "$pg/createdb" -O recipe_catalog recipe_catalog
 
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: deploy/dev/firebase/package-lock.json
+
+      - name: Start the Auth Emulator
+        run: .github/scripts/start-auth-emulator.sh
+
       - name: Build and start the server
         run: |
           ./gradlew :server:buildFatJar
@@ -168,7 +195,10 @@ jobs:
       # Debug builds point at http://localhost:8080, which the simulator shares
       # with the runner. The project has no shared scheme (the one Android
       # Studio uses lives in git-ignored xcuserdata), so build the target
-      # directly, for arm64 only to match the Kotlin framework.
+      # directly, for arm64 only to match the Kotlin framework. Signed ad hoc
+      # (no certificate needed) rather than unsigned: an unsigned app gets no
+      # Keychain access on the simulator, and Firebase Auth keeps the session
+      # there, so signing in with a test account (RC-122) fails with 17995.
       # google-services.json and GoogleService-Info.plist are git-ignored.
       - name: Write Firebase config
         run: .github/scripts/write-firebase-config.sh
@@ -180,7 +210,8 @@ jobs:
         run: |
           xcodebuild -project app/iosApp/iosApp.xcodeproj -target iosApp \
             -configuration Debug -sdk iphonesimulator -arch arm64 \
-            CODE_SIGNING_ALLOWED=NO COMPILER_INDEX_STORE_ENABLE=NO \
+            CODE_SIGN_IDENTITY=- CODE_SIGN_STYLE=Manual DEVELOPMENT_TEAM= \
+            PROVISIONING_PROFILE_SPECIFIER= COMPILER_INDEX_STORE_ENABLE=NO \
             SYMROOT="$PWD/build/ios-e2e" build -quiet
           xcrun simctl install "$SIMULATOR_UDID" build/ios-e2e/Debug-iphonesimulator/RecipeCatalog.app
 
@@ -206,4 +237,5 @@ jobs:
           path: |
             maestro-output/
             server.log
+            auth-emulator.log
           retention-days: 14

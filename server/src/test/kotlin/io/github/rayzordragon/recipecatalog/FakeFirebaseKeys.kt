@@ -53,6 +53,15 @@ class FakeFirebaseKeys : JwkProvider {
         .withExpiresAt(Date.from(expiresAt))
         .sign(signWith)
 
+    /** An unsigned token like the Firebase Auth Emulator's (`alg: none`, no `kid`). */
+    fun emulatorToken(uid: String = "test-cook-1", projectId: String = PROJECT_ID): String = JWT.create()
+        .withIssuer("https://securetoken.google.com/$projectId")
+        .withAudience(projectId)
+        .withSubject(uid)
+        .withIssuedAt(Date.from(Instant.now()))
+        .withExpiresAt(Date.from(Instant.now().plusSeconds(3600)))
+        .sign(Algorithm.none())
+
     companion object {
         const val PROJECT_ID = "recipe-catalog-test"
         const val KEY_ID = "test-key"

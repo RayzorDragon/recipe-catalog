@@ -180,6 +180,40 @@ class ArchitectureTest {
     }
 
     @Test
+    fun authEmulator_appSource_isSwitchedOnOnlyInDebugCode() {
+        val sources = File(projectRoot, "app").walkTopDown()
+            .onEnter { it.name != "build" && !it.name.startsWith(".") }
+            .filter { it.extension == "kt" || it.extension == "swift" }
+            .toList()
+        val mentioning = sources.filter { "useEmulator" in it.readText() }
+        if (mentioning.isEmpty()) fail("Found no Auth Emulator code in app/; update ArchitectureTest if it moved")
+
+        val violations = mentioning
+            .map { it.relativeTo(projectRoot).invariantSeparatorsPath to it }
+            .filterNot { (path, file) ->
+                path.startsWith("app/androidApp/src/debug/") ||
+                    path == ANDROID_AUTH_SERVICE ||
+                    (file.extension == "swift" && isWhollyDebugOnly(file.readText()))
+            }
+            .map { it.first }
+        assertNone(
+            rule = "Only debug code turns on the Firebase Auth Emulator (RC-122): Android in " +
+                "app/androidApp/src/debug/, Swift in a file wholly inside #if DEBUG",
+            violations = violations,
+        )
+    }
+
+    @Test
+    fun isWhollyDebugOnly_swiftFiles_acceptsOnlyAFileWrappedInIfDebug() {
+        val wrapped = "#if DEBUG\nimport FirebaseAuth\nfunc on() { Auth.auth().useEmulator(withHost: \"localhost\", port: 9099) }\n#endif\n"
+        val partly = "import FirebaseAuth\n#if DEBUG\nfunc on() {}\n#endif\nfunc off() { Auth.auth().useEmulator(withHost: \"localhost\", port: 9099) }\n"
+
+        val results = listOf(isWhollyDebugOnly(wrapped), isWhollyDebugOnly(partly))
+
+        assertEquals(listOf(true, false), results)
+    }
+
+    @Test
     fun hardCodedThemeValues_colorsAndSizesInCode_findsEachLine() {
         val source = """
             val a = Color(0xFF336699)
@@ -250,6 +284,16 @@ class ArchitectureTest {
         assertNone(rule, violations)
     }
 
+    /**
+     * True when every line of Swift [source] outside comments sits between a
+     * first `#if DEBUG` and a last `#endif`, so release builds leave it out.
+     */
+    private fun isWhollyDebugOnly(source: String): Boolean {
+        val code = source.lines().map { it.trim() }.filter { it.isNotEmpty() && !it.startsWith("//") }
+        return code.firstOrNull() == "#if DEBUG" && code.lastOrNull() == "#endif" &&
+            code.drop(1).dropLast(1).none { it.startsWith("#else") || it.startsWith("#elseif") }
+    }
+
     private fun assertNone(rule: String, violations: List<String>) {
         assertTrue(
             violations.isEmpty(),
@@ -280,6 +324,10 @@ class ArchitectureTest {
 
     internal companion object {
         const val ROOT_PACKAGE = "io.github.rayzordragon.recipecatalog"
+
+        /** Defines `useEmulator`, which only the debug build calls (RC-122). */
+        const val ANDROID_AUTH_SERVICE =
+            "app/shared/src/androidMain/kotlin/io/github/rayzordragon/recipecatalog/platform/FirebaseAuthService.kt"
         const val DATA = "data"
         const val DESIGNSYSTEM = "designsystem"
 

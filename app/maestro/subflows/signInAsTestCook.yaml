@@ -1,0 +1,26 @@
+# Signs in as one of the Auth Emulator's test accounts (RC-122), from the
+# recipe list, and comes back to it. The app must have been launched with
+# `arguments: { authEmulator: true }` and the emulator must be running
+# (deploy/dev/auth-emulator.sh). Signs out first if someone is signed in: on
+# iOS, Firebase keeps the session in the Keychain even through clearState.
+# Run with env NAME, e.g. "Test cook 1".
+appId: io.github.rayzordragon.recipecatalog
+---
+- tapOn:
+    text: "Account"
+    label: "Open the Account screen"
+- runFlow:
+    when:
+      visible: "Sign out"
+    commands:
+      - tapOn: "Sign out"
+- tapOn:
+    text: "Sign in as ${NAME}"
+    label: "Sign in as ${NAME}"
+- extendedWaitUntil:
+    visible: "Signed in as ${NAME}"
+    timeout: 15000
+    label: "Account shows ${NAME} signed in"
+- tapOn:
+    text: "Back"
+    label: "Go back to the list"

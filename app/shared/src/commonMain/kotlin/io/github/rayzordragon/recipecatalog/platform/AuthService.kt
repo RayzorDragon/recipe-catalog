@@ -42,6 +42,15 @@ interface AuthService {
     /** Shows the provider's sign-in sheet and signs in to Firebase with the result. */
     suspend fun signIn(provider: AuthProvider): SignInResult
 
+    /**
+     * The Auth Emulator's [TEST_ACCOUNTS] when a debug build was started with
+     * the emulator flag (RC-122), otherwise none. Release builds never offer any.
+     */
+    val testAccounts: List<TestAccount>
+
+    /** Signs in to the Auth Emulator as [account], one of [testAccounts]. */
+    suspend fun signInWithTestAccount(account: TestAccount): SignInResult
+
     /** Signs out of Firebase and clears the provider's saved credential state. */
     suspend fun signOut()
 }

@@ -40,6 +40,7 @@ fun AccountRoute(onBack: () -> Unit) {
         uiState = uiState,
         onBack = onBack,
         onSignIn = viewModel::signIn,
+        onSignInWithTestAccount = viewModel::signInWithTestAccount,
         onSignOut = viewModel::signOut,
     )
 }
