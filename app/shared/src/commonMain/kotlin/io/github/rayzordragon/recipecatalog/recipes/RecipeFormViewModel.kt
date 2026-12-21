@@ -7,7 +7,10 @@ import io.github.rayzordragon.recipecatalog.Recipe
 import io.github.rayzordragon.recipecatalog.normalizeTag
 import io.github.rayzordragon.recipecatalog.data.DataError
 import io.github.rayzordragon.recipecatalog.data.DataException
+import io.github.rayzordragon.recipecatalog.data.DraftRepository
+import io.github.rayzordragon.recipecatalog.data.RecipeDraft
 import io.github.rayzordragon.recipecatalog.data.RecipeRepository
+import io.github.rayzordragon.recipecatalog.platform.AuthService
 import io.github.rayzordragon.recipecatalog.platform.LanguageLabel
 import io.github.rayzordragon.recipecatalog.platform.LanguageNames
 import io.github.rayzordragon.recipecatalog.platform.label
@@ -16,6 +19,9 @@ import io.github.rayzordragon.recipecatalog.platform.recipeLanguages
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlin.coroutines.cancellation.CancellationException
@@ -55,6 +61,14 @@ enum class MissingField { Title, Servings, ServingsNotANumber, Ingredient, Step 
  *   empty when they couldn't be loaded.
  * @param savedRecipeId set once the recipe is saved: the screen opens it (new)
  *   or goes back to it (edit), then calls [RecipeFormViewModel.savedRecipeOpened].
+ * @param baseline the form's content when it was opened or last loaded, to
+ *   tell whether anything changed ([hasChanges]); null until an edit has loaded.
+ * @param leaving true while the screen asks whether to save, discard or keep
+ *   editing the changes before leaving (RC-53 AC1).
+ * @param left set when the form should close: the screen goes back, then
+ *   calls [RecipeFormViewModel.leftForm].
+ * @param restored true when the form opened with unsaved changes kept from
+ *   last time (RC-53 AC2): the screen says so and offers to start over.
  */
 data class RecipeFormUiState(
     val title: String = "",
@@ -77,7 +91,19 @@ data class RecipeFormUiState(
     val loadError: DataError? = null,
     val conflict: Recipe? = null,
     val savedRecipeId: String? = null,
+    val baseline: FormContent? = null,
+    val leaving: Boolean = false,
+    val left: Boolean = false,
+    val restored: Boolean = false,
 ) {
+    /** The form as typed, to keep on the device until it's saved. */
+    val draft: RecipeFormDraft
+        get() = RecipeFormDraft(title, servings, languageTag, ingredients, steps, details)
+
+    /** True when something was changed since the form opened or loaded. */
+    val hasChanges: Boolean
+        get() = baseline != null && draft.content != baseline
+
     /** What still needs filling in before Save is allowed. */
     val missing: Set<MissingField>
         get() = buildSet {
@@ -144,24 +170,31 @@ private fun FormField.isDetail(): Boolean = when (this) {
  * already in use are loaded to suggest (RC-49). [save]
  * sends the recipe; on success [RecipeFormUiState.savedRecipeId] says which
  * recipe was saved.
+ *
+ * Unsaved changes are kept on the device in [drafts] as they're typed, for
+ * the signed-in user (RC-53). Opening the form again brings them back, and
+ * saving or discarding removes them. An edit's draft keeps the recipe it
+ * started from, so it comes back offline and its save still notices changes
+ * made elsewhere meanwhile.
  */
 class RecipeFormViewModel(
     private val recipeId: String?,
     private val repository: RecipeRepository,
     private val languageNames: LanguageNames,
+    private val drafts: DraftRepository,
+    authService: AuthService,
 ) : ViewModel() {
 
     private val _uiState = MutableStateFlow(
-        languageNames.newRecipeLanguage().let { tag ->
-            RecipeFormUiState(
-                languageTag = tag,
-                language = languageNames.label(tag),
-                languages = languageNames.recipeLanguages(),
-                editing = recipeId != null,
-            )
-        },
+        freshForm().let { if (recipeId == null) it.copy(baseline = it.draft.content) else it.copy(loading = true) },
     )
     val uiState: StateFlow<RecipeFormUiState> = _uiState.asStateFlow()
+
+    /** Whose drafts these are; no drafts are kept while signed out. */
+    private val userId = authService.currentUser()?.id
+
+    /** True once the form was saved or its changes discarded: its draft goes and stays gone. */
+    private val closed = MutableStateFlow(false)
 
     /** The [IngredientDraft.key] for the next new ingredient row; row 0 has key 0. */
     private var nextKey = 1L
@@ -179,8 +212,88 @@ class RecipeFormViewModel(
     private var stored: Recipe? = null
 
     init {
-        if (recipeId != null) load()
+        viewModelScope.launch {
+            openForm()
+            keepDraft()
+        }
         loadKnownTags()
+    }
+
+    /** An empty form, with the language picker filled in. */
+    private fun freshForm(): RecipeFormUiState = languageNames.newRecipeLanguage().let { tag ->
+        RecipeFormUiState(
+            languageTag = tag,
+            language = languageNames.label(tag),
+            languages = languageNames.recipeLanguages(),
+            editing = recipeId != null,
+        )
+    }
+
+    /**
+     * Brings back the draft from last time, if there is one; otherwise an edit
+     * loads its recipe. A new recipe's draft is only brought back while
+     * nothing has been typed yet.
+     */
+    private suspend fun openForm() {
+        val draft = userId?.let { drafts.draft(it, recipeId) }?.content?.let(RecipeFormDraft::decode)
+        val base = draft?.base
+        when {
+            draft != null && recipeId == null -> if (!_uiState.value.hasChanges) restore(draft)
+            draft != null && base != null -> {
+                fill(base)
+                restore(draft)
+            }
+            recipeId != null -> load()
+        }
+    }
+
+    /** Puts [draft]'s fields in the form, keeping the baseline so they count as changes. */
+    private fun restore(draft: RecipeFormDraft) {
+        nextKey = (draft.ingredients.maxOfOrNull { it.key } ?: 0) + 1
+        nextStepKey = (draft.steps.maxOfOrNull { it.key } ?: 0) + 1
+        nextEquipmentKey = (draft.details.equipment.maxOfOrNull { it.key } ?: 0) + 1
+        _uiState.update {
+            val restored = it.copy(
+                title = draft.title,
+                servings = draft.servings,
+                languageTag = draft.languageTag,
+                language = languageNames.label(draft.languageTag),
+                ingredients = draft.ingredients.ifEmpty { listOf(IngredientDraft(nextKey++)) },
+                steps = draft.steps.ifEmpty { listOf(StepDraft(nextStepKey++)) },
+                details = draft.details,
+                detailsExpanded = it.detailsExpanded || !draft.details.isEmpty,
+            )
+            restored.copy(restored = restored.hasChanges)
+        }
+    }
+
+    /**
+     * Keeps the draft on the device in step with the form, for as long as the
+     * view model lives: written while there are changes, removed when there
+     * are none or the form was saved or discarded.
+     */
+    private suspend fun keepDraft() {
+        val user = userId ?: return
+        combine(_uiState, closed) { state, closed ->
+            when {
+                closed -> DraftAction.Remove
+                state.baseline == null || state.loading -> DraftAction.Wait
+                state.hasChanges -> DraftAction.Keep(state.draft.copy(base = stored))
+                else -> DraftAction.Remove
+            }
+        }.distinctUntilChanged().collectLatest { action ->
+            when (action) {
+                DraftAction.Wait -> Unit
+                DraftAction.Remove -> drafts.deleteDraft(user, recipeId)
+                is DraftAction.Keep -> drafts.saveDraft(user, RecipeDraft(recipeId, action.draft.title.trim(), action.draft.encode()))
+            }
+        }
+    }
+
+    /** Stops keeping a draft and removes the one kept so far. */
+    private suspend fun closeDraft() {
+        closed.value = true
+        userId?.let { drafts.deleteDraft(it, recipeId) }
     }
 
     /** Loads the tags in use, for suggestions. Without them the form works the same, with no suggestions. */
@@ -212,7 +325,7 @@ class RecipeFormViewModel(
         }
     }
 
-    /** Puts [recipe] in the form, replacing whatever was typed. */
+    /** Puts [recipe] in the form, replacing whatever was typed; that's now the unchanged form. */
     private fun fill(recipe: Recipe) {
         stored = recipe
         val ingredients = recipe.ingredients.mapIndexed { index, ingredient -> IngredientDraft.from(index.toLong(), ingredient) }
@@ -222,7 +335,7 @@ class RecipeFormViewModel(
         val details = RecipeDetailsDraft.from(recipe)
         nextEquipmentKey = details.equipment.size.toLong().coerceAtLeast(1)
         _uiState.update {
-            it.copy(
+            val filled = it.copy(
                 title = recipe.title,
                 servings = recipe.servings?.toString().orEmpty(),
                 languageTag = recipe.language,
@@ -238,7 +351,9 @@ class RecipeFormViewModel(
                 loading = false,
                 loadError = null,
                 conflict = null,
+                restored = false,
             )
+            filled.copy(baseline = filled.draft.content)
         }
     }
 
@@ -398,6 +513,8 @@ class RecipeFormViewModel(
         viewModelScope.launch {
             try {
                 val saved = if (base == null) repository.createRecipe(recipe) else repository.updateRecipe(recipe)
+                // Gone before the screen leaves, which ends this view model.
+                closeDraft()
                 _uiState.update { it.copy(saving = false, savedRecipeId = saved.id) }
             } catch (e: CancellationException) {
                 throw e
@@ -448,6 +565,49 @@ class RecipeFormViewModel(
     /** The screen opened the saved recipe; forget it so it isn't opened twice. */
     fun savedRecipeOpened() = _uiState.update { it.copy(savedRecipeId = null) }
 
+    /** Back, by the button or the system's gesture: asks first when something changed (RC-53 AC1). */
+    fun back() = _uiState.update { if (it.hasChanges) it.copy(leaving = true) else it.copy(left = true) }
+
+    /** Closes the question about leaving and stays on the form. */
+    fun keepEditing() = _uiState.update { it.copy(leaving = false) }
+
+    /** Saves, from the question about leaving; the form closes once it's saved. */
+    fun saveAndLeave() {
+        _uiState.update { it.copy(leaving = false) }
+        save()
+    }
+
+    /** Drops the changes and their draft, then leaves. */
+    fun discard() {
+        _uiState.update { it.copy(leaving = false) }
+        viewModelScope.launch {
+            closeDraft()
+            _uiState.update { it.copy(left = true) }
+        }
+    }
+
+    /** The screen went back; forget it. */
+    fun leftForm() = _uiState.update { it.copy(left = false) }
+
+    /**
+     * Drops a draft brought back from last time: an empty form again, or the
+     * recipe as the edit started from it.
+     */
+    fun startOver() {
+        val base = stored
+        if (base != null) {
+            fill(base)
+        } else {
+            nextKey = 1
+            nextStepKey = 1
+            nextEquipmentKey = 1
+            _uiState.update { freshForm().copy(baseline = it.baseline, knownTags = it.knownTags) }
+        }
+    }
+
+    /** Closes the note that the changes from last time are back. */
+    fun dismissRestored() = _uiState.update { it.copy(restored = false) }
+
     private fun editIngredient(key: Long, part: IngredientPart, change: IngredientDraft.() -> IngredientDraft) =
         edit(FormField.Ingredient(key, part), FormField.Ingredients) {
             copy(ingredients = ingredients.map { if (it.key == key) it.change() else it })
@@ -459,6 +619,16 @@ class RecipeFormViewModel(
     /** Applies [change] and clears the server's errors for [fields], which the user is changing. */
     private fun edit(vararg fields: FormField, change: RecipeFormUiState.() -> RecipeFormUiState) =
         _uiState.update { it.change().copy(serverErrors = it.serverErrors - fields.toSet(), error = null) }
+}
+
+/** What to do with the draft on the device. */
+private sealed interface DraftAction {
+    /** The form isn't ready yet: leave the draft as it is. */
+    data object Wait : DraftAction
+
+    data object Remove : DraftAction
+
+    data class Keep(val draft: RecipeFormDraft) : DraftAction
 }
 
 /** [tags] with [more] added, normalized, each once. */

@@ -7,6 +7,9 @@ import androidx.compose.runtime.remember
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation3.runtime.EntryProviderScope
 import androidx.navigation3.runtime.NavKey
+import androidx.navigationevent.NavigationEventInfo
+import androidx.navigationevent.compose.NavigationBackHandler
+import androidx.navigationevent.compose.rememberNavigationEventState
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.modules.PolymorphicModuleBuilder
 import kotlinx.serialization.modules.subclass
@@ -53,7 +56,7 @@ fun EntryProviderScope<NavKey>.recipesEntries(
     onEditRecipe: (recipeId: String) -> Unit,
     onBack: () -> Unit,
 ) {
-    entry<RecipeList> { RecipeListRoute(onOpenRecipe, onOpenAccount, onOpenSettings, onNewRecipe) }
+    entry<RecipeList> { RecipeListRoute(onOpenRecipe, onOpenAccount, onOpenSettings, onNewRecipe, onEditRecipe) }
     entry<RecipeDetail> { key -> RecipeDetailRoute(key.recipeId, onOpenRecipe, onEditRecipe, onBack) }
     entry<NewRecipe> { RecipeFormRoute(recipeId = null, onSaved = onRecipeCreated, onBack = onBack) }
     // After an edit, Back returns to the recipe, which reloads itself.
@@ -65,7 +68,7 @@ val recipesModule = module {
     viewModelOf(::RecipeListViewModel)
     viewModelOf(::RecipeDetailViewModel)
     // The recipe id comes from the destination: null for a new recipe.
-    viewModel { (recipeId: String?) -> RecipeFormViewModel(recipeId, get(), get()) }
+    viewModel { (recipeId: String?) -> RecipeFormViewModel(recipeId, get(), get(), get(), get()) }
 }
 
 /** Connects the list screen to its ViewModel. */
@@ -75,6 +78,7 @@ fun RecipeListRoute(
     onOpenAccount: () -> Unit,
     onOpenSettings: () -> Unit,
     onNewRecipe: () -> Unit,
+    onEditRecipe: (recipeId: String) -> Unit,
 ) {
     val viewModel = koinViewModel<RecipeListViewModel>()
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
@@ -87,6 +91,8 @@ fun RecipeListRoute(
         onAccountClick = onOpenAccount,
         onSettingsClick = onOpenSettings,
         onNewRecipeClick = onNewRecipe,
+        onOpenDraft = { draft -> draft.recipeId?.let(onEditRecipe) ?: onNewRecipe() },
+        onDiscardDraft = { draft -> viewModel.discardDraft(draft.recipeId) },
     )
 }
 
@@ -116,7 +122,8 @@ fun RecipeDetailRoute(
 /**
  * Connects the recipe form to its ViewModel: a new recipe when [recipeId] is
  * null, otherwise an edit of that recipe (RC-46). Once saved, reports the
- * recipe's id through [onSaved].
+ * recipe's id through [onSaved]. Back, by the button or the system's gesture,
+ * goes through the ViewModel, which asks first when there are changes (RC-53).
  */
 @Composable
 fun RecipeFormRoute(recipeId: String?, onSaved: (recipeId: String) -> Unit, onBack: () -> Unit) {
@@ -128,9 +135,21 @@ fun RecipeFormRoute(recipeId: String?, onSaved: (recipeId: String) -> Unit, onBa
             onSaved(id)
         }
     }
+    LaunchedEffect(uiState.left) {
+        if (uiState.left) {
+            viewModel.leftForm()
+            onBack()
+        }
+    }
+    // Only while there are changes: otherwise the back stack handles it as usual.
+    NavigationBackHandler(
+        state = rememberNavigationEventState(NavigationEventInfo.None),
+        isBackEnabled = uiState.hasChanges,
+        onBackCompleted = viewModel::back,
+    )
     RecipeFormScreen(
         uiState = uiState,
-        onBack = onBack,
+        onBack = viewModel::back,
         onTitleChange = viewModel::setTitle,
         onServingsChange = viewModel::setServings,
         onLanguageChange = viewModel::setLanguage,
@@ -177,5 +196,14 @@ fun RecipeFormRoute(recipeId: String?, onSaved: (recipeId: String) -> Unit, onBa
         onKeepMyChanges = viewModel::keepMyChanges,
         onLoadSavedVersion = viewModel::loadSavedVersion,
         onDismissConflict = viewModel::dismissConflict,
+        unsavedChangesCallbacks = remember(viewModel) {
+            UnsavedChangesCallbacks(
+                onSaveAndLeave = viewModel::saveAndLeave,
+                onDiscard = viewModel::discard,
+                onKeepEditing = viewModel::keepEditing,
+                onStartOver = viewModel::startOver,
+                onDismissRestored = viewModel::dismissRestored,
+            )
+        },
     )
 }

@@ -53,7 +53,8 @@ import recipecatalog.app.shared.generated.resources.settings_open
  * The recipe list, or a loading indicator, empty message or error with retry.
  * When recipes have tags, a row of chips above the list filters by one tag;
  * a filter that matches nothing says so and offers to clear it. The top bar's
- * account button opens the Account screen.
+ * account button opens the Account screen. Forms left unsaved when the app
+ * closed are listed above it all, to open or discard (RC-53).
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -66,6 +67,8 @@ fun RecipeListScreen(
     onAccountClick: () -> Unit = {},
     onSettingsClick: () -> Unit = {},
     onNewRecipeClick: () -> Unit = {},
+    onOpenDraft: (UnsavedDraft) -> Unit = {},
+    onDiscardDraft: (UnsavedDraft) -> Unit = {},
 ) {
     Scaffold(
         floatingActionButton = {
@@ -99,25 +102,28 @@ fun RecipeListScreen(
             )
         },
     ) { padding ->
-        Box(Modifier.fillMaxSize().padding(padding)) {
-            when (uiState) {
-                is RecipeListUiState.Loading -> CircularProgressIndicator(Modifier.align(Alignment.Center))
-                is RecipeListUiState.Error -> LoadError(uiState.error, onRetry, Modifier.align(Alignment.Center))
-                is RecipeListUiState.Success -> Column(Modifier.fillMaxSize()) {
-                    if (uiState.tags.isNotEmpty()) {
-                        TagFilter(uiState.tags, uiState.selectedTag, onTagClick)
-                    }
-                    Box(Modifier.fillMaxSize()) {
-                        when {
-                            uiState.isFiltering -> CircularProgressIndicator(Modifier.align(Alignment.Center))
-                            uiState.recipes.isNotEmpty() -> RecipeList(uiState.recipes, onRecipeClick)
-                            uiState.selectedTag != null ->
-                                NoMatches(uiState.selectedTag, onClearFilter, Modifier.align(Alignment.Center))
-                            else -> Text(
-                                stringResource(Res.string.recipe_list_empty),
-                                Modifier.align(Alignment.Center).padding(MaterialTheme.spacing.large),
-                                style = MaterialTheme.typography.bodyLarge,
-                            )
+        Column(Modifier.fillMaxSize().padding(padding)) {
+            UnsavedDrafts(uiState.unsavedDrafts, onOpenDraft, onDiscardDraft)
+            Box(Modifier.fillMaxSize()) {
+                when (uiState) {
+                    is RecipeListUiState.Loading -> CircularProgressIndicator(Modifier.align(Alignment.Center))
+                    is RecipeListUiState.Error -> LoadError(uiState.error, onRetry, Modifier.align(Alignment.Center))
+                    is RecipeListUiState.Success -> Column(Modifier.fillMaxSize()) {
+                        if (uiState.tags.isNotEmpty()) {
+                            TagFilter(uiState.tags, uiState.selectedTag, onTagClick)
+                        }
+                        Box(Modifier.fillMaxSize()) {
+                            when {
+                                uiState.isFiltering -> CircularProgressIndicator(Modifier.align(Alignment.Center))
+                                uiState.recipes.isNotEmpty() -> RecipeList(uiState.recipes, onRecipeClick)
+                                uiState.selectedTag != null ->
+                                    NoMatches(uiState.selectedTag, onClearFilter, Modifier.align(Alignment.Center))
+                                else -> Text(
+                                    stringResource(Res.string.recipe_list_empty),
+                                    Modifier.align(Alignment.Center).padding(MaterialTheme.spacing.large),
+                                    style = MaterialTheme.typography.bodyLarge,
+                                )
+                            }
                         }
                     }
                 }

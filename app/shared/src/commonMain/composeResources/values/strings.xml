@@ -152,7 +152,7 @@
     <string name="new_recipe_servings_not_a_number">Enter a whole number, 1 or more</string>
     <string name="new_recipe_ingredient_required">Add at least one ingredient</string>
     <string name="new_recipe_step_required">Add at least one step</string>
-    <string name="new_recipe_error_network">Couldn’t save. Check your connection and try again.</string>
+    <string name="new_recipe_error_network">Couldn’t reach the server, so it isn’t saved yet. Your changes are kept on this device; save again once you’re online.</string>
     <string name="new_recipe_error_signed_out">You’re signed out. Sign in, then save again.</string>
     <string name="new_recipe_error_failed">Couldn’t save the recipe. Try again.</string>
     <plurals name="recipe_serves">
@@ -304,4 +304,25 @@
         <item quantity="one">pinch</item>
         <item quantity="other">pinches</item>
     </plurals>
+
+    <!-- Unsaved changes in the recipe form (RC-53). -->
+    <string name="recipe_form_leave_title">Save your changes?</string>
+    <string name="recipe_form_leave_text">You’ve made changes that aren’t saved yet.</string>
+    <string name="recipe_form_leave_text_incomplete">You’ve made changes that aren’t saved yet. To save them, finish the required fields first.</string>
+    <string name="recipe_form_leave_save">Save</string>
+    <string name="recipe_form_leave_discard">Discard</string>
+    <string name="recipe_form_leave_keep_editing">Keep editing</string>
+    <string name="recipe_form_restored">Your unsaved changes from last time are back.</string>
+    <string name="recipe_form_start_over">Start over</string>
+    <string name="recipe_form_restored_ok">OK</string>
+    <!-- On the recipe list, for a form left unsaved when the app closed. %1$s is the title as typed. -->
+    <string name="recipe_list_draft_new">Unsaved new recipe: %1$s</string>
+    <string name="recipe_list_draft_new_untitled">Unsaved new recipe</string>
+    <string name="recipe_list_draft_edit">Unsaved changes to %1$s</string>
+    <string name="recipe_list_draft_edit_untitled">Unsaved changes to a recipe</string>
+    <string name="recipe_list_draft_open">Open</string>
+    <string name="recipe_list_draft_discard">Discard</string>
+    <string name="recipe_list_draft_discard_title">Discard unsaved changes?</string>
+    <string name="recipe_list_draft_discard_text">They were never saved, so they can’t be brought back.</string>
+    <string name="recipe_list_draft_discard_cancel">Cancel</string>
 </resources>

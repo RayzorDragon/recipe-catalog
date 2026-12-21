@@ -77,7 +77,9 @@ import recipecatalog.app.shared.generated.resources.recipe_steps_heading
  * required is filled in; each field says what it still needs. Server errors
  * show next to their field. An edit first loads the recipe, with a retry if
  * that fails, and asks what to do if the recipe was saved elsewhere meanwhile
- * ([ConflictDialog]).
+ * ([ConflictDialog]). Leaving with changes asks whether to save, discard or
+ * keep editing ([LeaveDialog]); changes kept from last time are pointed out,
+ * with a way to start over ([RestoredNote], RC-53).
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -97,8 +99,10 @@ fun RecipeFormScreen(
     onKeepMyChanges: () -> Unit = {},
     onLoadSavedVersion: () -> Unit = {},
     onDismissConflict: () -> Unit = {},
+    unsavedChangesCallbacks: UnsavedChangesCallbacks = UnsavedChangesCallbacks(),
 ) {
     if (uiState.conflict != null) ConflictDialog(onKeepMyChanges, onLoadSavedVersion, onDismissConflict)
+    if (uiState.leaving) LeaveDialog(uiState.canSave, unsavedChangesCallbacks)
     Scaffold(
         topBar = {
             TopAppBar(
@@ -138,7 +142,7 @@ fun RecipeFormScreen(
             }
             else -> FormContent(
                 uiState, padding, onTitleChange, onServingsChange, onLanguageChange,
-                ingredientCallbacks, onAddIngredient, stepCallbacks, onAddStep, detailsCallbacks,
+                ingredientCallbacks, onAddIngredient, stepCallbacks, onAddStep, detailsCallbacks, unsavedChangesCallbacks,
             )
         }
     }
@@ -157,6 +161,7 @@ private fun FormContent(
     stepCallbacks: StepEditorCallbacks,
     onAddStep: () -> Unit,
     detailsCallbacks: RecipeDetailsCallbacks,
+    unsavedChangesCallbacks: UnsavedChangesCallbacks,
 ) {
     val focusManager = LocalFocusManager.current
     Column(
@@ -170,6 +175,7 @@ private fun FormContent(
             .padding(MaterialTheme.spacing.medium),
         verticalArrangement = Arrangement.spacedBy(MaterialTheme.spacing.small),
     ) {
+        if (uiState.restored) RestoredNote(unsavedChangesCallbacks)
         FormErrors(uiState)
         val missing = uiState.missing
         FormTextField(

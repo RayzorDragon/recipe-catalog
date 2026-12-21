@@ -4,6 +4,7 @@ import io.github.rayzordragon.recipecatalog.Recipe
 import io.github.rayzordragon.recipecatalog.RecipeSource
 import io.github.rayzordragon.recipecatalog.isWebUrl
 import io.github.rayzordragon.recipecatalog.normalizeTag
+import kotlinx.serialization.Serializable
 
 /** The recipe's three times (RC-49). */
 enum class TimeKind { Prep, Cook, Total }
@@ -26,6 +27,7 @@ enum class DetailsProblem {
  * A time as typed in the form: hours and minutes, either one empty (RC-49).
  * Stored as whole minutes.
  */
+@Serializable
 data class DurationDraft(val hours: String = "", val minutes: String = "") {
     val isBlank: Boolean get() = hours.isBlank() && minutes.isBlank()
 
@@ -67,6 +69,7 @@ data class DurationDraft(val hours: String = "", val minutes: String = "") {
 }
 
 /** One equipment row of the recipe form; [key] stays with the row (RC-49). */
+@Serializable
 data class EquipmentDraft(val key: Long, val text: String = "")
 
 /**
@@ -76,6 +79,7 @@ data class EquipmentDraft(val key: Long, val text: String = "")
  * @param tags the tags added so far, normalized ([normalizeTag]).
  * @param tagInput a tag being typed; it's added when saving too.
  */
+@Serializable
 data class RecipeDetailsDraft(
     val notes: String = "",
     val sourceName: String = "",

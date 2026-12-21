@@ -1,10 +1,13 @@
 package io.github.rayzordragon.recipecatalog.recipes
 
+import kotlinx.serialization.Serializable
+
 /**
  * One step row of the recipe form, as typed (RC-48).
  *
  * @param key stays with the row when rows move, so errors and focus follow it.
  */
+@Serializable
 data class StepDraft(val key: Long, val text: String = "")
 
 /** "Step 3", "Step 3:" or "step 3 -" at the start of a line. */

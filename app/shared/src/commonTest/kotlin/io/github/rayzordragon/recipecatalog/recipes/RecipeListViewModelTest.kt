@@ -3,6 +3,8 @@ package io.github.rayzordragon.recipecatalog.recipes
 import io.github.rayzordragon.recipecatalog.Recipe
 import io.github.rayzordragon.recipecatalog.data.DataError
 import io.github.rayzordragon.recipecatalog.data.DataException
+import io.github.rayzordragon.recipecatalog.data.FakeDraftRepository
+import io.github.rayzordragon.recipecatalog.data.RecipeDraft
 import io.github.rayzordragon.recipecatalog.data.RecipeRepository
 import io.github.rayzordragon.recipecatalog.platform.AuthUser
 import io.github.rayzordragon.recipecatalog.platform.FakeAuthService
@@ -25,6 +27,7 @@ import kotlin.test.assertTrue
 class RecipeListViewModelTest {
 
     private val dispatcher = StandardTestDispatcher()
+    private val drafts = FakeDraftRepository()
     private val recipes = listOf(Recipe("a", "Pancakes", "Mix and fry."))
 
     private val cake = Recipe("cake", "Cake", "", tags = listOf("dessert"))
@@ -71,7 +74,7 @@ class RecipeListViewModelTest {
     fun init_repositoryReturnsRecipes_showsLoadingThenRecipes() = runTest(dispatcher) {
         val repository = FakeRepository { recipes }
 
-        val viewModel = RecipeListViewModel(repository, FakeAuthService())
+        val viewModel = RecipeListViewModel(repository, FakeAuthService(), drafts)
 
         assertEquals(RecipeListUiState.Loading(), viewModel.uiState.value)
         advanceUntilIdle()
@@ -82,7 +85,7 @@ class RecipeListViewModelTest {
     fun init_repositoryThrows_showsError() = runTest(dispatcher) {
         val repository = FakeRepository { throw DataException(DataError.Network) }
 
-        val viewModel = RecipeListViewModel(repository, FakeAuthService())
+        val viewModel = RecipeListViewModel(repository, FakeAuthService(), drafts)
         advanceUntilIdle()
 
         assertEquals(RecipeListUiState.Error(DataError.Network), viewModel.uiState.value)
@@ -92,7 +95,7 @@ class RecipeListViewModelTest {
     fun init_tooManyRequests_showsThatErrorWithoutRetrying() = runTest(dispatcher) {
         val repository = FakeRepository { throw DataException(DataError.TooManyRequests) }
 
-        val viewModel = RecipeListViewModel(repository, FakeAuthService())
+        val viewModel = RecipeListViewModel(repository, FakeAuthService(), drafts)
         advanceUntilIdle()
 
         assertEquals(RecipeListUiState.Error(DataError.TooManyRequests), viewModel.uiState.value)
@@ -102,7 +105,7 @@ class RecipeListViewModelTest {
     @Test
     fun load_afterAnError_showsLoadingThenRecipes() = runTest(dispatcher) {
         val repository = FakeRepository { throw DataException(DataError.Network) }
-        val viewModel = RecipeListViewModel(repository, FakeAuthService())
+        val viewModel = RecipeListViewModel(repository, FakeAuthService(), drafts)
         advanceUntilIdle()
         repository.result = { recipes }
 
@@ -118,7 +121,7 @@ class RecipeListViewModelTest {
     fun init_recipesHaveTags_offersEachTagOnceInOrder() = runTest(dispatcher) {
         val repository = serverWith(cake, soup, pie)
 
-        val viewModel = RecipeListViewModel(repository, FakeAuthService())
+        val viewModel = RecipeListViewModel(repository, FakeAuthService(), drafts)
         advanceUntilIdle()
 
         assertEquals(
@@ -130,7 +133,7 @@ class RecipeListViewModelTest {
     @Test
     fun selectTag_tag_asksTheServerAndShowsOnlyItsRecipes() = runTest(dispatcher) {
         val repository = serverWith(cake, soup, pie)
-        val viewModel = RecipeListViewModel(repository, FakeAuthService())
+        val viewModel = RecipeListViewModel(repository, FakeAuthService(), drafts)
         advanceUntilIdle()
 
         viewModel.selectTag("dessert")
@@ -145,7 +148,7 @@ class RecipeListViewModelTest {
 
     @Test
     fun selectTag_whileLoading_keepsTheTagsAndMarksItFiltering() = runTest(dispatcher) {
-        val viewModel = RecipeListViewModel(serverWith(cake, soup), FakeAuthService())
+        val viewModel = RecipeListViewModel(serverWith(cake, soup), FakeAuthService(), drafts)
         advanceUntilIdle()
 
         viewModel.selectTag("winter")
@@ -158,7 +161,7 @@ class RecipeListViewModelTest {
 
     @Test
     fun selectTag_theSelectedTagAgain_showsAllRecipes() = runTest(dispatcher) {
-        val viewModel = RecipeListViewModel(serverWith(cake, soup), FakeAuthService())
+        val viewModel = RecipeListViewModel(serverWith(cake, soup), FakeAuthService(), drafts)
         advanceUntilIdle()
         viewModel.selectTag("dessert")
         advanceUntilIdle()
@@ -172,7 +175,7 @@ class RecipeListViewModelTest {
     @Test
     fun clearFilter_afterFilteringToNothing_showsAllRecipes() = runTest(dispatcher) {
         val repository = serverWith(cake)
-        val viewModel = RecipeListViewModel(repository, FakeAuthService())
+        val viewModel = RecipeListViewModel(repository, FakeAuthService(), drafts)
         advanceUntilIdle()
         repository.result = { tag -> if (tag == null) listOf(cake) else emptyList() }
         viewModel.selectTag("dessert")
@@ -187,7 +190,7 @@ class RecipeListViewModelTest {
     @Test
     fun load_whileFiltered_reloadsTheSameFilter() = runTest(dispatcher) {
         val repository = serverWith(cake, soup)
-        val viewModel = RecipeListViewModel(repository, FakeAuthService())
+        val viewModel = RecipeListViewModel(repository, FakeAuthService(), drafts)
         advanceUntilIdle()
         viewModel.selectTag("dinner")
         advanceUntilIdle()
@@ -200,9 +203,9 @@ class RecipeListViewModelTest {
 
     @Test
     fun init_signedIn_offersNewRecipe() = runTest(dispatcher) {
-        val authService = FakeAuthService(user = AuthUser("Ada", null))
+        val authService = FakeAuthService(user = AuthUser("ada", "Ada", null))
 
-        val viewModel = RecipeListViewModel(FakeRepository { recipes }, authService)
+        val viewModel = RecipeListViewModel(FakeRepository { recipes }, authService, drafts)
 
         advanceUntilIdle()
         assertTrue(viewModel.uiState.value.canCreateRecipe)
@@ -210,7 +213,7 @@ class RecipeListViewModelTest {
 
     @Test
     fun init_signedOut_doesNotOfferNewRecipe() = runTest(dispatcher) {
-        val viewModel = RecipeListViewModel(FakeRepository { recipes }, FakeAuthService())
+        val viewModel = RecipeListViewModel(FakeRepository { recipes }, FakeAuthService(), drafts)
 
         advanceUntilIdle()
 
@@ -219,8 +222,8 @@ class RecipeListViewModelTest {
 
     @Test
     fun observeUser_signsOutWhileOpen_stopsOfferingNewRecipe() = runTest(dispatcher) {
-        val authService = FakeAuthService(user = AuthUser("Ada", null))
-        val viewModel = RecipeListViewModel(FakeRepository { recipes }, authService)
+        val authService = FakeAuthService(user = AuthUser("ada", "Ada", null))
+        val viewModel = RecipeListViewModel(FakeRepository { recipes }, authService, drafts)
         advanceUntilIdle()
 
         authService.endSession()
@@ -231,7 +234,7 @@ class RecipeListViewModelTest {
     @Test
     fun changes_recipeAdded_loadsAgainWithoutASpinner() = runTest(dispatcher) {
         val repository = FakeRepository { recipes }
-        val viewModel = RecipeListViewModel(repository, FakeAuthService())
+        val viewModel = RecipeListViewModel(repository, FakeAuthService(), drafts)
         advanceUntilIdle()
         val added = recipes + Recipe("b", "Soup")
         repository.result = { added }
@@ -242,5 +245,56 @@ class RecipeListViewModelTest {
         advanceUntilIdle()
         assertEquals(RecipeListUiState.Success(added), viewModel.uiState.value)
         assertEquals(2, repository.calls)
+    }
+
+    // Unsaved drafts (RC-53).
+
+    @Test
+    fun init_signedInWithDrafts_listsThatUsersDrafts() = runTest(dispatcher) {
+        drafts.saveDraft("ada", RecipeDraft(null, "Bread", "{}"))
+        drafts.saveDraft("bob", RecipeDraft("a", "Pancakes", "{}"))
+
+        val viewModel = RecipeListViewModel(FakeRepository { recipes }, FakeAuthService(user = AuthUser("ada", "Ada", null)), drafts)
+        advanceUntilIdle()
+
+        assertEquals(listOf(UnsavedDraft(null, "Bread")), viewModel.uiState.value.unsavedDrafts)
+    }
+
+    @Test
+    fun init_listFailsToLoad_stillListsTheDrafts() = runTest(dispatcher) {
+        drafts.saveDraft("ada", RecipeDraft(null, "Bread", "{}"))
+        val repository = FakeRepository { throw DataException(DataError.Network) }
+
+        val viewModel = RecipeListViewModel(repository, FakeAuthService(user = AuthUser("ada", "Ada", null)), drafts)
+        advanceUntilIdle()
+
+        assertEquals(RecipeListUiState.Error(DataError.Network, canCreateRecipe = true, unsavedDrafts = listOf(UnsavedDraft(null, "Bread"))), viewModel.uiState.value)
+    }
+
+    @Test
+    fun observeUser_signsOutWhileOpen_listsNoDrafts() = runTest(dispatcher) {
+        drafts.saveDraft("ada", RecipeDraft(null, "Bread", "{}"))
+        val authService = FakeAuthService(user = AuthUser("ada", "Ada", null))
+        val viewModel = RecipeListViewModel(FakeRepository { recipes }, authService, drafts)
+        advanceUntilIdle()
+
+        authService.endSession()
+        advanceUntilIdle()
+
+        assertEquals(emptyList(), viewModel.uiState.value.unsavedDrafts)
+    }
+
+    @Test
+    fun discardDraft_listedDraft_removesIt() = runTest(dispatcher) {
+        drafts.saveDraft("ada", RecipeDraft(null, "Bread", "{}"))
+        drafts.saveDraft("ada", RecipeDraft("a", "Pancakes", "{}"))
+        val viewModel = RecipeListViewModel(FakeRepository { recipes }, FakeAuthService(user = AuthUser("ada", "Ada", null)), drafts)
+        advanceUntilIdle()
+
+        viewModel.discardDraft(null)
+        advanceUntilIdle()
+
+        assertEquals(listOf(UnsavedDraft("a", "Pancakes")), viewModel.uiState.value.unsavedDrafts)
+        assertEquals(listOf("a"), drafts.draftsOf("ada").map { it.recipeId })
     }
 }

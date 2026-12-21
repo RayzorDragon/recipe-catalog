@@ -9,6 +9,15 @@ import recipecatalog.app.shared.generated.resources.edit_recipe_conflict_keep_mi
 import recipecatalog.app.shared.generated.resources.edit_recipe_conflict_text
 import recipecatalog.app.shared.generated.resources.edit_recipe_conflict_title
 import recipecatalog.app.shared.generated.resources.edit_recipe_title
+import recipecatalog.app.shared.generated.resources.recipe_form_leave_discard
+import recipecatalog.app.shared.generated.resources.recipe_form_leave_keep_editing
+import recipecatalog.app.shared.generated.resources.recipe_form_leave_save
+import recipecatalog.app.shared.generated.resources.recipe_form_leave_text
+import recipecatalog.app.shared.generated.resources.recipe_form_leave_text_incomplete
+import recipecatalog.app.shared.generated.resources.recipe_form_leave_title
+import recipecatalog.app.shared.generated.resources.recipe_form_restored
+import recipecatalog.app.shared.generated.resources.recipe_form_restored_ok
+import recipecatalog.app.shared.generated.resources.recipe_form_start_over
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -24,6 +33,7 @@ import androidx.compose.ui.test.hasAnyDescendant
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.isDialog
 import androidx.compose.ui.test.isPopup
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
@@ -616,6 +626,113 @@ class RecipeFormScreenTest : ScreenTest() {
         setContent { AtTextScale(LARGEST_SUPPORTED_TEXT_SCALE) { RecipeFormScreen(state, onBack = {}) } }
 
         onNodeWithText(getString(Res.string.new_recipe_details_problem)).performScrollTo()
+        assertNoTextCutOff()
+    }
+
+    // Unsaved changes (RC-53).
+
+    private fun inDialog(text: String) = hasText(text) and hasAnyAncestor(isDialog())
+
+    @Test
+    fun content_leavingWithChanges_asksAndReportsSave() = runComposeUiTest {
+        var saves = 0
+        setContent {
+            RecipeFormScreen(filled.copy(leaving = true), onBack = {}, unsavedChangesCallbacks = UnsavedChangesCallbacks(onSaveAndLeave = { saves++ }))
+        }
+
+        onNodeWithText(getString(Res.string.recipe_form_leave_title)).assertIsDisplayed()
+        onNodeWithText(getString(Res.string.recipe_form_leave_text)).assertIsDisplayed()
+        onNode(inDialog(getString(Res.string.recipe_form_leave_save))).performClick()
+
+        assertEquals(1, saves)
+    }
+
+    @Test
+    fun content_leavingDiscardTapped_reportsIt() = runComposeUiTest {
+        var discards = 0
+        setContent {
+            RecipeFormScreen(filled.copy(leaving = true), onBack = {}, unsavedChangesCallbacks = UnsavedChangesCallbacks(onDiscard = { discards++ }))
+        }
+
+        onNode(inDialog(getString(Res.string.recipe_form_leave_discard))).performClick()
+
+        assertEquals(1, discards)
+    }
+
+    @Test
+    fun content_leavingKeepEditingTapped_reportsIt() = runComposeUiTest {
+        var keeps = 0
+        setContent {
+            RecipeFormScreen(filled.copy(leaving = true), onBack = {}, unsavedChangesCallbacks = UnsavedChangesCallbacks(onKeepEditing = { keeps++ }))
+        }
+
+        onNode(inDialog(getString(Res.string.recipe_form_leave_keep_editing))).performClick()
+
+        assertEquals(1, keeps)
+    }
+
+    @Test
+    fun content_leavingWithSomethingMissing_offersNoSave() = runComposeUiTest {
+        setContent { RecipeFormScreen(empty.copy(title = "Soup", leaving = true), onBack = {}) }
+
+        onNodeWithText(getString(Res.string.recipe_form_leave_text_incomplete)).assertIsDisplayed()
+        onNode(inDialog(getString(Res.string.recipe_form_leave_save))).assertDoesNotExist()
+        onNode(inDialog(getString(Res.string.recipe_form_leave_discard))).assertIsDisplayed()
+    }
+
+    @Test
+    fun content_leavingAt200Percent_cutsNoTextOff() = runComposeUiTest {
+        setContent {
+            AtTextScale(LARGEST_SUPPORTED_TEXT_SCALE) {
+                RecipeFormScreen(filled.copy(leaving = true), onBack = {})
+            }
+        }
+
+        onNodeWithText(getString(Res.string.recipe_form_leave_text)).assertIsDisplayed()
+        assertNoTextCutOff()
+    }
+
+    @Test
+    fun content_restored_saysSoAndReportsStartOver() = runComposeUiTest {
+        var startOvers = 0
+        setContent {
+            RecipeFormScreen(filled.copy(restored = true), onBack = {}, unsavedChangesCallbacks = UnsavedChangesCallbacks(onStartOver = { startOvers++ }))
+        }
+
+        onNodeWithText(getString(Res.string.recipe_form_restored)).assertIsDisplayed()
+        onNodeWithText(getString(Res.string.recipe_form_start_over)).performClick()
+
+        assertEquals(1, startOvers)
+    }
+
+    @Test
+    fun content_restoredOkTapped_reportsIt() = runComposeUiTest {
+        var dismissals = 0
+        setContent {
+            RecipeFormScreen(filled.copy(restored = true), onBack = {}, unsavedChangesCallbacks = UnsavedChangesCallbacks(onDismissRestored = { dismissals++ }))
+        }
+
+        onNodeWithText(getString(Res.string.recipe_form_restored_ok)).performClick()
+
+        assertEquals(1, dismissals)
+    }
+
+    @Test
+    fun content_notRestored_saysNothingAboutLastTime() = runComposeUiTest {
+        setContent { RecipeFormScreen(filled, onBack = {}) }
+
+        onNodeWithText(getString(Res.string.recipe_form_restored)).assertDoesNotExist()
+    }
+
+    @Test
+    fun content_restoredAt200Percent_cutsNoTextOff() = runComposeUiTest {
+        setContent {
+            AtTextScale(LARGEST_SUPPORTED_TEXT_SCALE) {
+                RecipeFormScreen(filled.copy(restored = true), onBack = {})
+            }
+        }
+
+        onNodeWithText(getString(Res.string.recipe_form_restored)).assertIsDisplayed()
         assertNoTextCutOff()
     }
 }

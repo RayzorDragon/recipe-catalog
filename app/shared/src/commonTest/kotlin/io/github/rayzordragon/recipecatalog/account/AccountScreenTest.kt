@@ -91,7 +91,7 @@ class AccountScreenTest : ScreenTest() {
 
     @Test
     fun content_signedInWithName_showsNameEmailAndSignOut() = runComposeUiTest {
-        val user = AuthUser(name = "Ada Lovelace", email = "ada@example.com")
+        val user = AuthUser(id = "ada", name = "Ada Lovelace", email = "ada@example.com")
         setContent { AccountScreen(AccountUiState(user = user), onBack = {}) }
 
         onNodeWithText(getString(Res.string.account_signed_in_as, "Ada Lovelace")).assertIsDisplayed()
@@ -102,7 +102,7 @@ class AccountScreenTest : ScreenTest() {
 
     @Test
     fun content_signedInWithEmailOnly_showsEmail() = runComposeUiTest {
-        val user = AuthUser(name = null, email = "ada@example.com")
+        val user = AuthUser(id = "ada", name = null, email = "ada@example.com")
         setContent { AccountScreen(AccountUiState(user = user), onBack = {}) }
 
         onNodeWithText(getString(Res.string.account_signed_in_as, "ada@example.com")).assertIsDisplayed()
@@ -110,7 +110,7 @@ class AccountScreenTest : ScreenTest() {
 
     @Test
     fun content_signedInWithNeitherNameNorEmail_saysSignedIn() = runComposeUiTest {
-        setContent { AccountScreen(AccountUiState(user = AuthUser(null, null)), onBack = {}) }
+        setContent { AccountScreen(AccountUiState(user = AuthUser("ada", null, null)), onBack = {}) }
 
         onNodeWithText(getString(Res.string.account_signed_in)).assertIsDisplayed()
     }
@@ -118,7 +118,7 @@ class AccountScreenTest : ScreenTest() {
     @Test
     fun signOutButton_tapped_callsOnSignOut() = runComposeUiTest {
         var signOuts = 0
-        val user = AuthUser(name = "Ada Lovelace", email = null)
+        val user = AuthUser(id = "ada", name = "Ada Lovelace", email = null)
         setContent { AccountScreen(AccountUiState(user = user), onBack = {}, onSignOut = { signOuts++ }) }
 
         onNodeWithText(getString(Res.string.account_sign_out)).performClick()

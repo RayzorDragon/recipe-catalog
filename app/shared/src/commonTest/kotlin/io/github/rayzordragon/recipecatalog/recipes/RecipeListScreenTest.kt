@@ -9,6 +9,8 @@ import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasProgressBarRangeInfo
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onLast
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.runComposeUiTest
@@ -27,6 +29,12 @@ import recipecatalog.app.shared.generated.resources.recipe_list_error
 import recipecatalog.app.shared.generated.resources.error_too_many_requests
 import recipecatalog.app.shared.generated.resources.recipe_list_title
 import recipecatalog.app.shared.generated.resources.retry
+import recipecatalog.app.shared.generated.resources.recipe_list_draft_discard
+import recipecatalog.app.shared.generated.resources.recipe_list_draft_discard_cancel
+import recipecatalog.app.shared.generated.resources.recipe_list_draft_discard_title
+import recipecatalog.app.shared.generated.resources.recipe_list_draft_edit_untitled
+import recipecatalog.app.shared.generated.resources.recipe_list_draft_new
+import recipecatalog.app.shared.generated.resources.recipe_list_draft_open
 import io.github.rayzordragon.recipecatalog.AtTextScale
 import io.github.rayzordragon.recipecatalog.LARGEST_SUPPORTED_TEXT_SCALE
 import io.github.rayzordragon.recipecatalog.assertNoTextCutOff
@@ -213,6 +221,82 @@ class RecipeListScreenTest : ScreenTest() {
         setContent {
             AtTextScale(LARGEST_SUPPORTED_TEXT_SCALE) {
                 RecipeListScreen(RecipeListUiState.Success(recipes, tags = listOf("breakfast", "soup")), onRetry = {}, onRecipeClick = {})
+            }
+        }
+
+        assertNoTextCutOff()
+    }
+
+    // Unsaved drafts (RC-53).
+
+    private val drafts = listOf(UnsavedDraft(null, "Bread"), UnsavedDraft("b", ""))
+
+    @Test
+    fun content_unsavedDrafts_namesEachAndReportsWhichToOpen() = runComposeUiTest {
+        var opened: UnsavedDraft? = null
+        setContent {
+            RecipeListScreen(
+                RecipeListUiState.Error(DataError.Network, unsavedDrafts = drafts),
+                onRetry = {},
+                onRecipeClick = {},
+                onOpenDraft = { opened = it },
+            )
+        }
+
+        onNodeWithText(getString(Res.string.recipe_list_draft_new, "Bread")).assertIsDisplayed()
+        onNodeWithText(getString(Res.string.recipe_list_draft_edit_untitled)).assertIsDisplayed()
+        onAllNodesWithText(getString(Res.string.recipe_list_draft_open))[1].performClick()
+
+        assertEquals(UnsavedDraft("b", ""), opened)
+    }
+
+    @Test
+    fun content_discardDraftTapped_asksFirstThenReportsIt() = runComposeUiTest {
+        var discarded: UnsavedDraft? = null
+        setContent {
+            RecipeListScreen(
+                RecipeListUiState.Success(listOf(soup), unsavedDrafts = drafts),
+                onRetry = {},
+                onRecipeClick = {},
+                onDiscardDraft = { discarded = it },
+            )
+        }
+
+        onAllNodesWithText(getString(Res.string.recipe_list_draft_discard))[0].performClick()
+        onNodeWithText(getString(Res.string.recipe_list_draft_discard_title)).assertIsDisplayed()
+        assertEquals(null, discarded)
+        onAllNodesWithText(getString(Res.string.recipe_list_draft_discard)).onLast().performClick()
+
+        assertEquals(UnsavedDraft(null, "Bread"), discarded)
+        onNodeWithText(getString(Res.string.recipe_list_draft_discard_title)).assertDoesNotExist()
+    }
+
+    @Test
+    fun content_discardDraftCancelled_keepsIt() = runComposeUiTest {
+        var discarded: UnsavedDraft? = null
+        setContent {
+            RecipeListScreen(
+                RecipeListUiState.Success(listOf(soup), unsavedDrafts = drafts),
+                onRetry = {},
+                onRecipeClick = {},
+                onDiscardDraft = { discarded = it },
+            )
+        }
+
+        onAllNodesWithText(getString(Res.string.recipe_list_draft_discard))[0].performClick()
+        onNodeWithText(getString(Res.string.recipe_list_draft_discard_cancel)).performClick()
+
+        assertEquals(null, discarded)
+        onNodeWithText(getString(Res.string.recipe_list_draft_discard_title)).assertDoesNotExist()
+    }
+
+    @Test
+    fun content_unsavedDraftsAt200Percent_cutsNoTextOff() = runComposeUiTest {
+        val long = listOf(UnsavedDraft("a", "Grandma's Slow-Roasted Tomato and Garlic Soup"))
+
+        setContent {
+            AtTextScale(LARGEST_SUPPORTED_TEXT_SCALE) {
+                RecipeListScreen(RecipeListUiState.Success(listOf(soup), unsavedDrafts = long), onRetry = {}, onRecipeClick = {})
             }
         }
 
