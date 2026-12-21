@@ -155,6 +155,23 @@ fun RecipeFormRoute(recipeId: String?, onSaved: (recipeId: String) -> Unit, onBa
             )
         },
         onAddStep = viewModel::addStep,
+        detailsCallbacks = remember(viewModel) {
+            RecipeDetailsCallbacks(
+                onToggle = viewModel::toggleDetails,
+                onNotesChange = viewModel::setNotes,
+                onYieldChange = viewModel::setYield,
+                onTimeChange = viewModel::setTime,
+                onEquipmentChange = viewModel::setEquipment,
+                onAddEquipment = viewModel::addEquipment,
+                onRemoveEquipment = viewModel::removeEquipment,
+                onSourceNameChange = viewModel::setSourceName,
+                onSourceAuthorChange = viewModel::setSourceAuthor,
+                onSourceUrlChange = viewModel::setSourceUrl,
+                onTagInputChange = viewModel::setTagInput,
+                onAddTag = viewModel::addTag,
+                onRemoveTag = viewModel::removeTag,
+            )
+        },
         onSave = viewModel::save,
         onRetryLoad = viewModel::load,
         onKeepMyChanges = viewModel::keepMyChanges,

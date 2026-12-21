@@ -110,6 +110,44 @@
     </plurals>
     <string name="new_recipe_step_split">Split</string>
     <string name="new_recipe_step_keep_as_one">Keep as one</string>
+    <!-- The recipe form's optional details (RC-49), in a section that opens and closes. -->
+    <string name="new_recipe_details_heading">More details (optional)</string>
+    <string name="new_recipe_details_summary">Notes, yield, times, equipment, source and tags</string>
+    <!-- Screen readers: whether the details section is open. -->
+    <string name="new_recipe_details_expanded">Expanded</string>
+    <string name="new_recipe_details_collapsed">Collapsed</string>
+    <!-- Shown under the closed section when something in it stops the recipe from saving. -->
+    <string name="new_recipe_details_problem">Something in the details needs fixing. Open them to see what.</string>
+    <string name="new_recipe_field_yield">Makes</string>
+    <string name="new_recipe_yield_example">For example, 1 loaf or 24 cookies</string>
+    <string name="new_recipe_time_heading">Time</string>
+    <string name="new_recipe_time_prep">Prep time</string>
+    <string name="new_recipe_time_cook">Cook time</string>
+    <string name="new_recipe_time_total">Total time</string>
+    <string name="new_recipe_time_hours">Hours</string>
+    <string name="new_recipe_time_minutes">Minutes</string>
+    <!-- Screen readers: %1$s is new_recipe_time_prep, _cook or _total: "Prep time, hours". -->
+    <string name="new_recipe_time_hours_spoken">%1$s, hours</string>
+    <string name="new_recipe_time_minutes_spoken">%1$s, minutes</string>
+    <string name="new_recipe_time_total_hint">Leave empty to add up prep and cook time</string>
+    <string name="new_recipe_time_invalid">Enter whole numbers of hours and minutes</string>
+    <string name="new_recipe_time_total_too_short">Total time can’t be less than prep and cook time together</string>
+    <!-- %1$s: the row's number, as in new_recipe_step_label. -->
+    <string name="new_recipe_equipment_label">Equipment %1$s</string>
+    <string name="new_recipe_equipment_remove">Remove equipment %1$s</string>
+    <string name="new_recipe_add_equipment">Add equipment</string>
+    <string name="new_recipe_source_name">Book or website</string>
+    <string name="new_recipe_source_author">Author</string>
+    <string name="new_recipe_source_url">Web address</string>
+    <string name="new_recipe_source_url_invalid">Enter a web address starting with http:// or https://</string>
+    <string name="new_recipe_tags_heading">Tags</string>
+    <string name="new_recipe_tag_input">Add a tag</string>
+    <string name="new_recipe_tag_input_hint">Separate tags with commas</string>
+    <!-- Existing tags that match what's being typed. -->
+    <string name="new_recipe_tag_suggestions">Suggestions</string>
+    <!-- %1$s: a tag, e.g. "dessert". -->
+    <string name="new_recipe_tag_add_suggestion">Add tag %1$s</string>
+    <string name="new_recipe_tag_remove">Remove tag %1$s</string>
     <string name="new_recipe_required">Required</string>
     <string name="new_recipe_servings_not_a_number">Enter a whole number, 1 or more</string>
     <string name="new_recipe_ingredient_required">Add at least one ingredient</string>

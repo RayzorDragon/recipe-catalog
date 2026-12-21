@@ -34,8 +34,8 @@ fun AtTextScale(fontScale: Float, content: @Composable () -> Unit) {
 /**
  * Fails if any text on screen is cut off: wrapped past its line limit,
  * ellipsized, or clipped by a container too small for it (such as a top bar
- * with a fixed height). Text a scrolling list has moved partly off screen is
- * left out, since scrolling shows it. Text in a dialog is measured against
+ * with a fixed height). Text a scrolling list has moved partly off screen, or
+ * partly out of the list's own area, is left out, since scrolling shows it. Text in a dialog is measured against
  * the dialog's window.
  */
 @OptIn(ExperimentalTestApi::class)
@@ -52,10 +52,18 @@ fun ComposeUiTest.assertNoTextCutOff() {
         val screen = node.layoutInfo.coordinates.findRootCoordinates().size
         val wholeOnScreen = position.x >= 0f && position.y >= 0f &&
             position.x + size.width <= screen.width && position.y + size.height <= screen.height
+        // Partly scrolled out of a scrolling area (under a top bar, say) counts as off screen too.
+        val scroller = generateSequence(node.parent) { it.parent }.firstOrNull {
+            SemanticsProperties.VerticalScrollAxisRange in it.config || SemanticsProperties.HorizontalScrollAxisRange in it.config
+        }
+        val wholeInScroller = scroller == null || scroller.boundsInRoot.let { area ->
+            position.x >= area.left - 1f && position.y >= area.top - 1f &&
+                position.x + size.width <= area.right + 1f && position.y + size.height <= area.bottom + 1f
+        }
         when {
             layout != null && (0 until layout.lineCount).any { layout.isLineEllipsized(it) } -> "\"$label\" is ellipsized"
             layout != null && layout.doesNotFit() -> "\"$label\" doesn't fit its own space"
-            wholeOnScreen && (node.boundsInRoot.height < size.height - 1f || node.boundsInRoot.width < size.width - 1f) ->
+            wholeOnScreen && wholeInScroller && (node.boundsInRoot.height < size.height - 1f || node.boundsInRoot.width < size.width - 1f) ->
                 "\"$label\" is clipped by its container"
             else -> null
         }

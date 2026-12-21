@@ -247,4 +247,22 @@ class RecipeValidationTest {
 
         assertEquals(listOf(FieldError("ingredients", "At least one ingredient is required.")), errors)
     }
+
+    @Test
+    fun isWebUrl_httpAndHttpsAddresses_returnsTrue() {
+        val urls = listOf("https://example.com", "http://example.com/pie?x=1#top", "HTTPS://Example.com/a")
+
+        val results = urls.map(::isWebUrl)
+
+        assertEquals(listOf(true, true, true), results)
+    }
+
+    @Test
+    fun isWebUrl_notAWebAddress_returnsFalse() {
+        val urls = listOf("example.com", "ftp://example.com", "https://", "https://exa mple.com", "")
+
+        val results = urls.map(::isWebUrl)
+
+        assertEquals(listOf(false, false, false, false, false), results)
+    }
 }
