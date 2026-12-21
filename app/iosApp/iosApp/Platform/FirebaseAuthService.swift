@@ -55,6 +55,16 @@ final class FirebaseAuthService: NSObject, AuthService {
         return [.userNotFound, .userDisabled, .userTokenExpired, .invalidUserToken].contains(code)
     }
 
+    func idToken(completionHandler: @escaping (String?, Error?) -> Void) {
+        guard let user = Auth.auth().currentUser else {
+            completionHandler(nil, nil)
+            return
+        }
+        // Firebase refreshes the token when it's about to expire. Offline with
+        // an expired token there's none: the server then answers 401.
+        user.getIDToken { token, _ in completionHandler(token, nil) }
+    }
+
     func signIn(provider: AuthProvider, completionHandler: @escaping (SignInResult?, Error?) -> Void) {
         Task { @MainActor in
             completionHandler(await signIn(provider), nil)

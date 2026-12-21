@@ -23,6 +23,11 @@ data class Spacing(
     val medium: Dp = 16.dp,
     /** Around a lone message, e.g. an error with Retry. */
     val large: Dp = 24.dp,
+    /**
+     * Room left under the end of a list so a floating action button
+     * (56 dp high, 16 dp from the edge) never covers its last item.
+     */
+    val floatingButtonClearance: Dp = 88.dp,
 )
 
 internal val LocalSpacing = staticCompositionLocalOf { Spacing() }

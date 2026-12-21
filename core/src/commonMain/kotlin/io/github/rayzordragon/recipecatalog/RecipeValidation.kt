@@ -13,9 +13,15 @@ data class ValidationErrors(val errors: List<FieldError>)
 /**
  * Checks the recipe's structured fields. Returns every problem found, or an
  * empty list if it's valid. The server runs this before saving; the recipe
- * form (RC-13) can run the same checks before sending.
+ * form (RC-45) checks the same required fields before sending.
  */
 fun Recipe.validate(): List<FieldError> = buildList {
+    if (title.isBlank()) {
+        add(FieldError("title", "Title is required."))
+    }
+    if (ingredients.isEmpty()) {
+        add(FieldError("ingredients", "At least one ingredient is required."))
+    }
     ingredients.forEachIndexed { index, ingredient -> addAll(ingredient.validate("ingredients[$index]")) }
     if (steps.isEmpty()) {
         add(FieldError("steps", "At least one step is required."))

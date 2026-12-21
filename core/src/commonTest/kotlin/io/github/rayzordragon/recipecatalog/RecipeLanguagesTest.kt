@@ -8,7 +8,7 @@ class RecipeLanguagesTest {
 
     @Test
     fun recipeLanguages_everyTag_passesValidation() {
-        val recipe = Recipe("a", "A", steps = listOf("Mix."), servings = 4)
+        val recipe = Recipe("a", "A", ingredients = listOf(Ingredient("flour")), steps = listOf("Mix."), servings = 4)
 
         val errors = RECIPE_LANGUAGES.flatMap { recipe.copy(language = it).validate() }
 

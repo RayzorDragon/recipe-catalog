@@ -20,7 +20,7 @@ class RecipeValidationTest {
         assertEquals(emptyList(), errors)
     }
 
-    private val valid = Recipe("a", "A", "", steps = listOf("Mix."), servings = 4)
+    private val valid = Recipe("a", "A", "", listOf(Ingredient("flour")), steps = listOf("Mix."), servings = 4)
 
     @Test
     fun validate_wellFormedLanguageTags_returnsNoErrors() {
@@ -105,7 +105,7 @@ class RecipeValidationTest {
 
     @Test
     fun validate_noSteps_namesTheStepsField() {
-        val recipe = Recipe("a", "A", "", steps = emptyList(), servings = 4)
+        val recipe = valid.copy(steps = emptyList())
 
         val errors = recipe.validate()
 
@@ -114,7 +114,7 @@ class RecipeValidationTest {
 
     @Test
     fun validate_emptyOrWhitespaceStep_namesThatStep() {
-        val recipe = Recipe("a", "A", "", steps = listOf("Mix.", "", "Bake.", " \t\n "), servings = 4)
+        val recipe = valid.copy(steps = listOf("Mix.", "", "Bake.", " \t\n "))
 
         val errors = recipe.validate()
 
@@ -228,5 +228,23 @@ class RecipeValidationTest {
         val errors = recipe.validate()
 
         assertEquals(listOf("tags[1]"), errors.map { it.field })
+    }
+
+    @Test
+    fun validate_blankTitle_namesTheTitleField() {
+        val recipes = listOf("", "  ").map { valid.copy(title = it) }
+
+        val errors = recipes.map { it.validate() }
+
+        assertEquals(List(2) { listOf(FieldError("title", "Title is required.")) }, errors)
+    }
+
+    @Test
+    fun validate_noIngredients_namesTheIngredientsField() {
+        val recipe = valid.copy(ingredients = emptyList())
+
+        val errors = recipe.validate()
+
+        assertEquals(listOf(FieldError("ingredients", "At least one ingredient is required.")), errors)
     }
 }

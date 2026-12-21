@@ -12,8 +12,7 @@ import io.ktor.server.response.respond
  * duplicate equipment dropped and tags normalized. Otherwise responds 400 with
  * [ValidationErrors] naming each invalid field, and returns null.
  *
- * There's no write route yet: creating and editing recipes needs sign-in
- * first (RC-35, RC-45). Those routes call this.
+ * `POST /recipes` (RC-45) calls this; the edit route (RC-46) will too.
  */
 suspend fun ApplicationCall.receiveValidRecipe(): Recipe? {
     val recipe = receive<Recipe>()

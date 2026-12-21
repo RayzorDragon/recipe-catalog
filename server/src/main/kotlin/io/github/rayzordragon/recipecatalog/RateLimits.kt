@@ -16,8 +16,8 @@ val READS = RateLimitName("reads")
 
 /**
  * Limit for routes that change data: per signed-in user inside [requireSignIn],
- * per client IP otherwise. There's no write route yet; the add and edit routes
- * go inside [requireSignIn], which applies it.
+ * per client IP otherwise. `POST /recipes` and the later edit and delete
+ * routes go inside [requireSignIn], which applies it.
  */
 val WRITES = RateLimitName("writes")
 

@@ -74,6 +74,18 @@ class FirebaseAuthService(
         }
     }
 
+    override suspend fun idToken(): String? {
+        val user = auth.currentUser ?: return null
+        return try {
+            user.getIdToken(false).await().token
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            // Offline with an expired token, or the account was ended: no token.
+            null
+        }
+    }
+
     override suspend fun signIn(provider: AuthProvider): SignInResult {
         val activity = resumedActivity.get() ?: return SignInResult.Failed
         return try {

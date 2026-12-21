@@ -11,6 +11,7 @@ import androidx.savedstate.serialization.SavedStateConfiguration
 import io.github.rayzordragon.recipecatalog.account.Account
 import io.github.rayzordragon.recipecatalog.account.accountEntries
 import io.github.rayzordragon.recipecatalog.account.accountNavKeys
+import io.github.rayzordragon.recipecatalog.recipes.NewRecipe
 import io.github.rayzordragon.recipecatalog.recipes.RecipeDetail
 import io.github.rayzordragon.recipecatalog.recipes.RecipeList
 import io.github.rayzordragon.recipecatalog.recipes.recipesEntries
@@ -56,6 +57,9 @@ fun AppNavigation() {
                 onOpenRecipe = { backStack.openOrReturnTo(RecipeDetail(it)) },
                 onOpenAccount = { backStack.add(Account) },
                 onOpenSettings = { backStack.add(Settings) },
+                onNewRecipe = { backStack.add(NewRecipe) },
+                // The saved recipe takes the form's place, so Back goes to the list.
+                onRecipeCreated = { id -> backStack[backStack.lastIndex] = RecipeDetail(id) },
                 onBack = back,
             )
             accountEntries(onBack = back)

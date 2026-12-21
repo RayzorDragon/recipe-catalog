@@ -13,6 +13,7 @@ import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.ExtendedFloatingActionButton
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.Icon
@@ -36,10 +37,12 @@ import org.jetbrains.compose.resources.stringResource
 import recipecatalog.app.shared.generated.resources.Res
 import recipecatalog.app.shared.generated.resources.account_open
 import recipecatalog.app.shared.generated.resources.ic_account
+import recipecatalog.app.shared.generated.resources.ic_add
 import recipecatalog.app.shared.generated.resources.ic_settings
 import recipecatalog.app.shared.generated.resources.clear_filter
 import recipecatalog.app.shared.generated.resources.ic_check
 import recipecatalog.app.shared.generated.resources.recipe_list_filter_empty
+import recipecatalog.app.shared.generated.resources.new_recipe_open
 import recipecatalog.app.shared.generated.resources.recipe_list_empty
 import recipecatalog.app.shared.generated.resources.recipe_list_error
 import recipecatalog.app.shared.generated.resources.error_too_many_requests
@@ -62,8 +65,20 @@ fun RecipeListScreen(
     onClearFilter: () -> Unit = {},
     onAccountClick: () -> Unit = {},
     onSettingsClick: () -> Unit = {},
+    onNewRecipeClick: () -> Unit = {},
 ) {
     Scaffold(
+        floatingActionButton = {
+            // Only signed-in users can add recipes (RC-45).
+            if (uiState.canCreateRecipe) {
+                // The content-slot form merges the text into the button, so screen readers
+                // say "New recipe"; the icon and text slots form leaves the button unnamed on iOS.
+                ExtendedFloatingActionButton(onClick = onNewRecipeClick) {
+                    Icon(painterResource(Res.drawable.ic_add), contentDescription = null)
+                    Text(stringResource(Res.string.new_recipe_open), Modifier.padding(start = MaterialTheme.spacing.small))
+                }
+            }
+        },
         topBar = {
             TopAppBar(
                 title = { Text(stringResource(Res.string.recipe_list_title)) },
@@ -86,7 +101,7 @@ fun RecipeListScreen(
     ) { padding ->
         Box(Modifier.fillMaxSize().padding(padding)) {
             when (uiState) {
-                RecipeListUiState.Loading -> CircularProgressIndicator(Modifier.align(Alignment.Center))
+                is RecipeListUiState.Loading -> CircularProgressIndicator(Modifier.align(Alignment.Center))
                 is RecipeListUiState.Error -> LoadError(uiState.error, onRetry, Modifier.align(Alignment.Center))
                 is RecipeListUiState.Success -> Column(Modifier.fillMaxSize()) {
                     if (uiState.tags.isNotEmpty()) {
@@ -165,7 +180,7 @@ private fun NoMatches(tag: String, onClearFilter: () -> Unit, modifier: Modifier
 
 @Composable
 private fun RecipeList(recipes: List<Recipe>, onRecipeClick: (Recipe) -> Unit) {
-    LazyColumn(Modifier.fillMaxSize()) {
+    LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = MaterialTheme.spacing.floatingButtonClearance)) {
         items(recipes, key = { it.id }) { recipe ->
             ListItem(modifier = Modifier.clickable { onRecipeClick(recipe) }) {
                 Text(recipe.title)

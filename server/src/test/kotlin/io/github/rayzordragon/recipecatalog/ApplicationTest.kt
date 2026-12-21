@@ -96,7 +96,7 @@ class ApplicationTest {
 
     @Test
     fun receiveValidRecipe_tagsInMixedCase_passesThemNormalized() = testValidation {
-        val body = """{"id":"a","title":"A","body":"","steps":["Bake."],"servings":4,"tags":["Dessert","dessert "]}"""
+        val body = """{"id":"a","title":"A","body":"","ingredients":[{"name":"milk"}],"steps":["Bake."],"servings":4,"tags":["Dessert","dessert "]}"""
 
         val response = client.post("/validate") {
             contentType(ContentType.Application.Json)
@@ -162,7 +162,7 @@ class ApplicationTest {
 
     @Test
     fun receiveValidRecipe_blankStep_responds400NamingTheStep() = testValidation {
-        val body = """{"id":"a","title":"A","body":"","steps":["Pour.","   "],"servings":2}"""
+        val body = """{"id":"a","title":"A","body":"","ingredients":[{"name":"milk"}],"steps":["Pour.","   "],"servings":2}"""
 
         val response = client.post("/validate") {
             contentType(ContentType.Application.Json)
@@ -177,7 +177,7 @@ class ApplicationTest {
     @Test
     fun receiveValidRecipe_servingsZeroOrNegative_responds400NamingTheField() = testValidation {
         val statuses = listOf(0, -3).map { servings ->
-            val body = """{"id":"a","title":"A","body":"","steps":["Pour."],"servings":$servings}"""
+            val body = """{"id":"a","title":"A","body":"","ingredients":[{"name":"milk"}],"steps":["Pour."],"servings":$servings}"""
             client.post("/validate") {
                 contentType(ContentType.Application.Json)
                 setBody(body)
@@ -191,7 +191,7 @@ class ApplicationTest {
 
     @Test
     fun receiveValidRecipe_servingsNotAWholeNumber_responds400() = testValidation {
-        val body = """{"id":"a","title":"A","body":"","steps":["Pour."],"servings":2.5}"""
+        val body = """{"id":"a","title":"A","body":"","ingredients":[{"name":"milk"}],"steps":["Pour."],"servings":2.5}"""
 
         val response = client.post("/validate") {
             contentType(ContentType.Application.Json)
@@ -203,7 +203,7 @@ class ApplicationTest {
 
     @Test
     fun receiveValidRecipe_invalidLanguage_responds400NamingTheField() = testValidation {
-        val body = """{"id":"a","title":"A","body":"","steps":["Pour."],"servings":2,"language":"english"}"""
+        val body = """{"id":"a","title":"A","body":"","ingredients":[{"name":"milk"}],"steps":["Pour."],"servings":2,"language":"english"}"""
 
         val response = client.post("/validate") {
             contentType(ContentType.Application.Json)
@@ -256,7 +256,7 @@ class ApplicationTest {
 
     @Test
     fun receiveValidRecipe_duplicateEquipment_passesEachItemOnce() = testValidation {
-        val body = """{"id":"a","title":"A","body":"","steps":["Bake."],"servings":8,"equipment":["Stand mixer","stand mixer ","springform pan"]}"""
+        val body = """{"id":"a","title":"A","body":"","ingredients":[{"name":"milk"}],"steps":["Bake."],"servings":8,"equipment":["Stand mixer","stand mixer ","springform pan"]}"""
 
         val response = client.post("/validate") {
             contentType(ContentType.Application.Json)
@@ -268,7 +268,7 @@ class ApplicationTest {
 
     @Test
     fun receiveValidRecipe_totalLessThanPrepPlusCook_responds400NamingTheTotal() = testValidation {
-        val body = """{"id":"a","title":"A","body":"","steps":["Bake."],"servings":4,"prepMinutes":15,"cookMinutes":45,"totalMinutes":30}"""
+        val body = """{"id":"a","title":"A","body":"","ingredients":[{"name":"milk"}],"steps":["Bake."],"servings":4,"prepMinutes":15,"cookMinutes":45,"totalMinutes":30}"""
 
         val response = client.post("/validate") {
             contentType(ContentType.Application.Json)
@@ -279,7 +279,7 @@ class ApplicationTest {
         assertEquals(listOf("totalMinutes"), Json.decodeFromString<ValidationErrors>(response.bodyAsText()).errors.map { it.field })
     }
 
-    /** The app plus a stand-in for the future write routes (RC-45), which call [receiveValidRecipe]. */
+    /** The app plus a stand-in route that only calls [receiveValidRecipe], as `POST /recipes` does. */
     private fun testValidation(block: suspend ApplicationTestBuilder.() -> Unit) = testApplication {
         application {
             module(FakeRecipeRepository())

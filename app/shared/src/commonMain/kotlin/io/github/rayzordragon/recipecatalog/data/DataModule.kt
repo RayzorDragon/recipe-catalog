@@ -15,7 +15,7 @@ import org.koin.dsl.module
  */
 fun dataModule(apiBaseUrl: String, settingsPath: String) = module {
     single { createHttpClient() }
-    single<RecipeRepository> { KtorRecipeRepository(get(), apiBaseUrl) }
+    single<RecipeRepository> { KtorRecipeRepository(get(), apiBaseUrl, get()) }
     single { createSettingsDataStore(settingsPath) }
     single<SettingsRepository> { DataStoreSettingsRepository(get()) }
 }
