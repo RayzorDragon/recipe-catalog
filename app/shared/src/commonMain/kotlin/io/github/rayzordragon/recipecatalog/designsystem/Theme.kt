@@ -37,9 +37,11 @@ fun RecipeCatalogTheme(
 }
 
 /**
- * Material 3's baseline schemes, which meet WCAG AA contrast for text on
- * their surfaces. Brand colors replace them here, and only here, once they
- * are chosen; screens don't change.
+ * Material 3's baseline schemes. Both meet WCAG AA (RC-59): 4.5:1 for text and
+ * 3:1 for icons and control outlines on every surface, which
+ * `ColorContrastTest` checks. Brand colors replace them here, and only here,
+ * once they are chosen (RC-109), and must pass that test; screens don't change.
+ * Color never carries meaning alone: errors and warnings also say it in text.
  */
 internal val LightColors: ColorScheme = lightColorScheme()
 internal val DarkColors: ColorScheme = darkColorScheme()
