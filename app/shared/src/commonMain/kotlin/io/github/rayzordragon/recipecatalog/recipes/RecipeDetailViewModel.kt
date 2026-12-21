@@ -44,6 +44,8 @@ sealed interface RecipeDetailUiState {
  * when created, at [RecipeScale.ONE]; the scale lasts as long as this
  * ViewModel, so it resets when the cook leaves the recipe. Loading by id, not taking the recipe from the list, lets the
  * screen come back after process death and open from a link later (ADR 5).
+ * When the repository reports a change, such as an edit of this recipe
+ * (RC-46), it loads the recipe again in place, keeping the scale.
  */
 class RecipeDetailViewModel(
     private val recipeId: String,
@@ -58,11 +60,30 @@ class RecipeDetailViewModel(
 
     init {
         load()
+        viewModelScope.launch { repository.changes.collect { refresh() } }
     }
 
     /** Shows the loaded recipe at [scale]. Does nothing until the recipe has loaded. */
     fun scaleTo(scale: RecipeScale) {
         _uiState.update { state -> if (state is RecipeDetailUiState.Success) state.copy(scale = scale) else state }
+    }
+
+    /** Loads the recipe again without a loading screen, keeping the scale. On failure it keeps what it shows. */
+    private suspend fun refresh() {
+        if (_uiState.value !is RecipeDetailUiState.Success) {
+            load()
+            return
+        }
+        try {
+            val recipe = repository.getRecipe(recipeId)
+            _uiState.update { state ->
+                if (state is RecipeDetailUiState.Success) state.copy(recipe = recipe, language = languageNames.label(recipe.language)) else state
+            }
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: DataException) {
+            // The next visit loads it again; there's nothing to tell the cook here.
+        }
     }
 
     /** Loads the recipe again, for example from a retry button. */

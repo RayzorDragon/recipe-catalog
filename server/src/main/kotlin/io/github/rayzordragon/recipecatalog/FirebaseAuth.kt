@@ -3,7 +3,9 @@ package io.github.rayzordragon.recipecatalog
 import com.auth0.jwk.JwkProvider
 import com.auth0.jwk.JwkProviderBuilder
 import com.auth0.jwt.JWT
+import com.auth0.jwt.JWTVerifier
 import com.auth0.jwt.algorithms.Algorithm
+import io.ktor.http.auth.HttpAuthHeader
 import io.ktor.http.HttpStatusCode
 import io.ktor.server.application.Application
 import io.ktor.server.application.ApplicationCall
@@ -12,11 +14,12 @@ import io.ktor.server.application.log
 import io.ktor.server.auth.Authentication
 import io.ktor.server.auth.authenticate
 import io.ktor.server.auth.jwt.jwt
+import io.ktor.server.auth.parseAuthorizationHeader
 import io.ktor.server.auth.principal
 import io.ktor.server.response.respond
 import io.ktor.server.routing.Route
 import java.net.URI
-import java.security.SecureRandom
+import java.security.interfaces.RSAPublicKey
 import java.util.concurrent.TimeUnit
 
 /** Name of the Ktor authentication provider for Firebase ID tokens. */
@@ -48,6 +51,23 @@ class FirebaseAuthConfig(
     /** The `iss` claim Firebase puts in this project's tokens. */
     val issuer: String? get() = projectId?.let { "https://securetoken.google.com/$it" }
 
+    /**
+     * The check for [token]: Google's key for its `kid`, RS256, issued by and
+     * for [projectId], unexpired with a minute of leeway. Null when there's no
+     * project or no such key, so the token can't pass. Both [installFirebaseAuth]
+     * and [optionalFirebaseUser] use it, so they accept the same tokens.
+     */
+    fun verifierFor(token: String): JWTVerifier? {
+        val projectId = projectId ?: return null
+        val keyId = runCatching { JWT.decode(token).keyId }.getOrNull() ?: return null
+        val key = runCatching { keys.get(keyId).publicKey as RSAPublicKey }.getOrNull() ?: return null
+        return JWT.require(Algorithm.RSA256(key, null))
+            .withIssuer(issuer)
+            .withAudience(projectId)
+            .acceptLeeway(60)
+            .build()
+    }
+
     companion object {
         /** Reads `FIREBASE_PROJECT_ID`; unset or blank means sign-in is off. */
         fun fromEnvironment(env: (String) -> String? = System::getenv) =
@@ -78,21 +98,26 @@ fun Application.installFirebaseAuth(config: FirebaseAuthConfig) {
     }
     install(Authentication) {
         jwt(FIREBASE) {
-            if (projectId == null) {
-                // No project to trust: a key nobody has, so no token verifies.
-                verifier(JWT.require(Algorithm.HMAC256(SecureRandom().generateSeed(32))).build())
-            } else {
-                verifier(config.keys, config.issuer!!) {
-                    withAudience(projectId)
-                    acceptLeeway(60)
-                }
-            }
+            verifier { header -> (header as? HttpAuthHeader.Single)?.blob?.let(config::verifierFor) }
             validate { credential ->
                 credential.subject?.takeIf { it.isNotBlank() }?.let(::FirebaseUser)
             }
             challenge { _, _ -> call.respond(HttpStatusCode.Unauthorized) }
         }
     }
+}
+
+/**
+ * The user a valid `Authorization: Bearer` token names, or null when there's
+ * no token or it doesn't pass [FirebaseAuthConfig.verifierFor]. For public
+ * reads that answer more to a signed-in user (`canEdit`, RC-46): a missing,
+ * expired or bad token never fails the read, unlike [requireSignIn].
+ */
+fun ApplicationCall.optionalFirebaseUser(config: FirebaseAuthConfig): FirebaseUser? {
+    val header = runCatching { request.parseAuthorizationHeader() }.getOrNull() as? HttpAuthHeader.Single
+    if (header == null || !header.authScheme.equals("Bearer", ignoreCase = true)) return null
+    val verified = runCatching { config.verifierFor(header.blob)?.verify(header.blob) }.getOrNull()
+    return verified?.subject?.takeIf { it.isNotBlank() }?.let(::FirebaseUser)
 }
 
 /**

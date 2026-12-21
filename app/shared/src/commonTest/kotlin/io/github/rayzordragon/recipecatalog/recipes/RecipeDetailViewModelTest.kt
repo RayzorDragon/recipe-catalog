@@ -1,5 +1,6 @@
 package io.github.rayzordragon.recipecatalog.recipes
 
+import kotlinx.coroutines.flow.MutableSharedFlow
 import io.github.rayzordragon.recipecatalog.Recipe
 import io.github.rayzordragon.recipecatalog.data.DataError
 import io.github.rayzordragon.recipecatalog.data.DataException
@@ -39,7 +40,9 @@ class RecipeDetailViewModelTest {
 
         override suspend fun createRecipe(recipe: Recipe): Recipe = error("The detail doesn't create recipes")
 
-        override val changes = emptyFlow<Unit>()
+        override suspend fun updateRecipe(recipe: Recipe): Recipe = error("The detail doesn't edit recipes")
+
+        override val changes = MutableSharedFlow<Unit>()
     }
 
     @BeforeTest
@@ -140,5 +143,20 @@ class RecipeDetailViewModelTest {
         advanceUntilIdle()
 
         assertEquals(RecipeScale.ONE, (reopened.uiState.value as RecipeDetailUiState.Success).scale)
+    }
+
+    @Test
+    fun changes_recipeEdited_reloadsItInPlaceKeepingTheScale() = runTest(dispatcher) {
+        val repository = FakeRepository { pancakes }
+        val viewModel = RecipeDetailViewModel("a", repository, FakeLanguageNames())
+        advanceUntilIdle()
+        viewModel.scaleTo(RecipeScale.DOUBLE)
+        repository.result = { pancakes.copy(title = "Fluffy Pancakes", version = 2) }
+
+        repository.changes.emit(Unit)
+        advanceUntilIdle()
+
+        val expected = RecipeDetailUiState.Success(pancakes.copy(title = "Fluffy Pancakes", version = 2), RecipeScale.DOUBLE, english)
+        assertEquals(expected, viewModel.uiState.value)
     }
 }

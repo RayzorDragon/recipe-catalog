@@ -1,5 +1,6 @@
 package io.github.rayzordragon.recipecatalog.recipes
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -18,7 +19,6 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
@@ -107,28 +107,28 @@ fun IngredientEditor(
     ) { index, draft, isDragging ->
         key(draft.key) {
             ReorderableItem {
-                Surface(color = if (isDragging) MaterialTheme.colorScheme.surfaceContainerHigh else MaterialTheme.colorScheme.surface) {
-                    Column {
-                        Row(verticalAlignment = Alignment.Top) {
-                            // Screen readers move rows with the actions on the name field instead.
-                            Box(
-                                Modifier.minimumInteractiveComponentSize().draggableHandle().clearAndSetSemantics {},
-                                contentAlignment = Alignment.Center,
-                            ) {
-                                Icon(painterResource(Res.drawable.ic_drag_handle), contentDescription = null)
-                            }
-                            IngredientFields(
-                                draft = draft,
-                                index = index,
-                                count = ingredients.size,
-                                serverErrors = serverErrors,
-                                showRequired = showRequired && index == 0,
-                                callbacks = callbacks,
-                                modifier = Modifier.weight(1f),
-                            )
+                // A background, not a Surface: a Surface clips, which cut off the top of the name's floating label at 200% text.
+                val background = if (isDragging) MaterialTheme.colorScheme.surfaceContainerHigh else MaterialTheme.colorScheme.surface
+                Column(Modifier.background(background)) {
+                    Row(verticalAlignment = Alignment.Top) {
+                        // Screen readers move rows with the actions on the name field instead.
+                        Box(
+                            Modifier.minimumInteractiveComponentSize().draggableHandle().clearAndSetSemantics {},
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            Icon(painterResource(Res.drawable.ic_drag_handle), contentDescription = null)
                         }
-                        if (index < ingredients.lastIndex) HorizontalDivider(Modifier.padding(top = MaterialTheme.spacing.small))
+                        IngredientFields(
+                            draft = draft,
+                            index = index,
+                            count = ingredients.size,
+                            serverErrors = serverErrors,
+                            showRequired = showRequired && index == 0,
+                            callbacks = callbacks,
+                            modifier = Modifier.weight(1f),
+                        )
                     }
+                    if (index < ingredients.lastIndex) HorizontalDivider(Modifier.padding(top = MaterialTheme.spacing.small))
                 }
             }
         }

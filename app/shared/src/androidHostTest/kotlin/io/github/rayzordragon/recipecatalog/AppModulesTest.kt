@@ -3,6 +3,7 @@ package io.github.rayzordragon.recipecatalog
 import io.github.rayzordragon.recipecatalog.platform.FakeAuthService
 import io.github.rayzordragon.recipecatalog.platform.FakeLanguageNames
 import io.github.rayzordragon.recipecatalog.recipes.RecipeDetailViewModel
+import io.github.rayzordragon.recipecatalog.recipes.RecipeFormViewModel
 import io.ktor.client.HttpClientConfig
 import io.ktor.client.engine.HttpClientEngine
 import org.koin.dsl.module
@@ -26,7 +27,10 @@ class AppModulesTest {
             // HttpClient is built by createHttpClient(), not from its constructor.
             extraTypes = listOf(HttpClientEngine::class, HttpClientConfig::class),
             // The recipe id comes from the destination, through parametersOf.
-            injections = injectedParameters(definition<RecipeDetailViewModel>(String::class)),
+            injections = injectedParameters(
+                definition<RecipeDetailViewModel>(String::class),
+                definition<RecipeFormViewModel>(String::class),
+            ),
         )
     }
 }

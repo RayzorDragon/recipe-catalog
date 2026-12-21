@@ -14,6 +14,7 @@ import io.github.rayzordragon.recipecatalog.account.accountNavKeys
 import io.github.rayzordragon.recipecatalog.recipes.NewRecipe
 import io.github.rayzordragon.recipecatalog.recipes.RecipeDetail
 import io.github.rayzordragon.recipecatalog.recipes.RecipeList
+import io.github.rayzordragon.recipecatalog.recipes.EditRecipe
 import io.github.rayzordragon.recipecatalog.recipes.recipesEntries
 import io.github.rayzordragon.recipecatalog.recipes.recipesNavKeys
 import io.github.rayzordragon.recipecatalog.settings.Settings
@@ -60,6 +61,7 @@ fun AppNavigation() {
                 onNewRecipe = { backStack.add(NewRecipe) },
                 // The saved recipe takes the form's place, so Back goes to the list.
                 onRecipeCreated = { id -> backStack[backStack.lastIndex] = RecipeDetail(id) },
+                onEditRecipe = { id -> backStack.add(EditRecipe(id)) },
                 onBack = back,
             )
             accountEntries(onBack = back)

@@ -4,6 +4,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.ui.Alignment
 import io.github.rayzordragon.recipecatalog.data.DataError
+import recipecatalog.app.shared.generated.resources.recipe_detail_edit
 import recipecatalog.app.shared.generated.resources.recipe_detail_error
 import recipecatalog.app.shared.generated.resources.recipe_detail_not_found
 import recipecatalog.app.shared.generated.resources.error_too_many_requests
@@ -45,6 +46,7 @@ import org.jetbrains.compose.resources.pluralStringResource
 import org.jetbrains.compose.resources.stringResource
 import recipecatalog.app.shared.generated.resources.Res
 import recipecatalog.app.shared.generated.resources.ic_arrow_back
+import recipecatalog.app.shared.generated.resources.ic_edit
 import recipecatalog.app.shared.generated.resources.list_bullet_item
 import recipecatalog.app.shared.generated.resources.navigate_back
 import recipecatalog.app.shared.generated.resources.recipe_equipment_heading
@@ -65,6 +67,7 @@ import recipecatalog.app.shared.generated.resources.recipe_language
  * that no longer exists offers no retry; other errors do. Back is always there.
  * [onOpenRecipe] opens another recipe: one an ingredient is made from, or one
  * that uses this recipe (RC-30). [onScale] picks the batch size (RC-26).
+ * [onEdit] opens the form; its button shows only when [Recipe.canEdit] (RC-46).
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -74,6 +77,7 @@ fun RecipeDetailScreen(
     onRetry: () -> Unit = {},
     onOpenRecipe: (recipeId: String) -> Unit = {},
     onScale: (RecipeScale) -> Unit = {},
+    onEdit: () -> Unit = {},
 ) {
     Scaffold(
         topBar = {
@@ -85,6 +89,13 @@ fun RecipeDetailScreen(
                             painterResource(Res.drawable.ic_arrow_back),
                             contentDescription = stringResource(Res.string.navigate_back),
                         )
+                    }
+                },
+                actions = {
+                    if (uiState is RecipeDetailUiState.Success && uiState.recipe.canEdit) {
+                        IconButton(onClick = onEdit) {
+                            Icon(painterResource(Res.drawable.ic_edit), contentDescription = stringResource(Res.string.recipe_detail_edit))
+                        }
                     }
                 },
             )

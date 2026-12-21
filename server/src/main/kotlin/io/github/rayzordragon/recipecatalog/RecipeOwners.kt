@@ -14,7 +14,7 @@ data class RecipeOwnership(val ownerId: String?) {
  * For routes inside [requireSignIn] that change recipe [id]: true if the
  * signed-in user owns it. Otherwise it has already answered, 404 if there's no
  * such recipe and 403 if someone else owns it or nobody does, and the route
- * should stop. The edit and delete routes (RC-46, RC-54) start with it.
+ * should stop. The edit route (RC-46) starts with it; the delete route (RC-54) will too.
  */
 suspend fun ApplicationCall.requireOwner(recipes: RecipeRepository, id: String): Boolean {
     val ownership = recipes.ownership(id)

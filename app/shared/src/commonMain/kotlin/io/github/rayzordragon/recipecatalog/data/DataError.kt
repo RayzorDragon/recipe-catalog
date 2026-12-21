@@ -1,6 +1,7 @@
 package io.github.rayzordragon.recipecatalog.data
 
 import io.github.rayzordragon.recipecatalog.FieldError
+import io.github.rayzordragon.recipecatalog.Recipe
 import io.ktor.client.plugins.ResponseException
 import io.ktor.http.HttpStatusCode
 import kotlinx.serialization.SerializationException
@@ -29,6 +30,13 @@ sealed interface DataError {
      * ([FieldError.field], such as `title` or `ingredients[0].name`).
      */
     data class Invalid(val errors: List<FieldError>) : DataError
+
+    /**
+     * The recipe was saved somewhere else after this edit started (409,
+     * RC-46). [current] is the recipe as it's stored now, to load instead or
+     * to save over.
+     */
+    data class Conflict(val current: Recipe) : DataError
 
     /** The server failed or answered with something the app can't read. */
     data object Server : DataError

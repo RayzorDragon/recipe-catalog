@@ -12,7 +12,7 @@ import io.ktor.server.response.respond
  * duplicate equipment dropped and tags normalized. Otherwise responds 400 with
  * [ValidationErrors] naming each invalid field, and returns null.
  *
- * `POST /recipes` (RC-45) calls this; the edit route (RC-46) will too.
+ * `POST /recipes` (RC-45) and `PUT /recipes/{id}` (RC-46) call this.
  */
 suspend fun ApplicationCall.receiveValidRecipe(): Recipe? {
     val recipe = receive<Recipe>()

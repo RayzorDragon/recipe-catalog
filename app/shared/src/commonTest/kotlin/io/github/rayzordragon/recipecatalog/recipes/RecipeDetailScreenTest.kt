@@ -1,5 +1,6 @@
 package io.github.rayzordragon.recipecatalog.recipes
 
+import recipecatalog.app.shared.generated.resources.recipe_detail_edit
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalUriHandler
@@ -541,5 +542,22 @@ class RecipeDetailScreenTest : ScreenTest() {
         override fun openUri(uri: String) {
             opened += uri
         }
+    }
+
+    @Test
+    fun content_ownRecipe_offersEditAndReportsTheTap() = runComposeUiTest {
+        var edits = 0
+        setContent { RecipeDetailScreen(RecipeDetailUiState.Success(recipe.copy(canEdit = true)), onBack = {}, onEdit = { edits++ }) }
+
+        onNodeWithContentDescription(getString(Res.string.recipe_detail_edit)).performClick()
+
+        assertEquals(1, edits)
+    }
+
+    @Test
+    fun content_someoneElsesRecipe_offersNoEdit() = runComposeUiTest {
+        setContent { RecipeDetailScreen(RecipeDetailUiState.Success(recipe), onBack = {}) }
+
+        onNodeWithContentDescription(getString(Res.string.recipe_detail_edit)).assertDoesNotExist()
     }
 }

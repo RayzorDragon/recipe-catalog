@@ -25,6 +25,7 @@ import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
+import kotlin.test.assertNull
 
 class KtorRecipeRepositoryTest {
 
@@ -340,6 +341,97 @@ class KtorRecipeRepositoryTest {
         val repository = KtorRecipeRepository(createHttpClient(server.engine), "http://test-server", FakeAuthService())
 
         val error = assertFailsWith<DataException> { repository.createRecipe(soup) }.error
+
+        assertEquals(DataError.Unauthorized, error)
+        assertEquals(emptyList(), server.requests)
+    }
+    @Test
+    fun getRecipe_signedIn_sendsTheIdToken() = runTest {
+        val server = Server { respond(createdSoup(), HttpStatusCode.OK, jsonHeaders) }
+        val repository = KtorRecipeRepository(createHttpClient(server.engine), "http://test-server", signedIn)
+
+        repository.getRecipe("new-id")
+
+        assertEquals("Bearer fake-id-token", server.requests.single().headers[HttpHeaders.Authorization])
+    }
+
+    @Test
+    fun getRecipe_signedOut_sendsNoToken() = runTest {
+        val server = Server { respond(createdSoup(), HttpStatusCode.OK, jsonHeaders) }
+        val repository = KtorRecipeRepository(createHttpClient(server.engine), "http://test-server", FakeAuthService())
+
+        repository.getRecipe("new-id")
+
+        assertNull(server.requests.single().headers[HttpHeaders.Authorization])
+    }
+
+    private val storedSoup = soup.copy(id = "a/b", version = 3)
+
+    @Test
+    fun updateRecipe_signedIn_putsTheRecipeWithTheIdToken() = runTest {
+        val server = Server { respond(createdSoup(), HttpStatusCode.OK, jsonHeaders) }
+        val repository = KtorRecipeRepository(createHttpClient(server.engine), "http://test-server", signedIn)
+
+        repository.updateRecipe(storedSoup)
+
+        val request = server.requests.single()
+        assertEquals(HttpMethod.Put, request.method)
+        assertEquals("http://test-server/recipes/a%2Fb", request.url.toString())
+        assertEquals("Bearer fake-id-token", request.headers[HttpHeaders.Authorization])
+        assertEquals(storedSoup, Json.decodeFromString<Recipe>((request.body as TextContent).text))
+    }
+
+    @Test
+    fun updateRecipe_serverReturns200_returnsTheStoredRecipeAndAnnouncesTheChange() = runTest {
+        val server = Server { respond(createdSoup(), HttpStatusCode.OK, jsonHeaders) }
+        val repository = KtorRecipeRepository(createHttpClient(server.engine), "http://test-server", signedIn)
+        val changes = async(start = CoroutineStart.UNDISPATCHED) { repository.changes.first() }
+
+        val saved = repository.updateRecipe(storedSoup)
+
+        assertEquals(soup.copy(id = "new-id"), saved)
+        assertEquals(Unit, changes.await())
+    }
+
+    @Test
+    fun updateRecipe_serverReturns409_failsWithConflictHoldingTheStoredRecipe() = runTest {
+        val stored = """{"id":"a/b","title":"Soup edited elsewhere","steps":["Simmer."],"servings":4,"version":4,"canEdit":true}"""
+        val server = Server { respond(stored, HttpStatusCode.Conflict, jsonHeaders) }
+        val repository = KtorRecipeRepository(createHttpClient(server.engine), "http://test-server", signedIn)
+
+        val error = assertFailsWith<DataException> { repository.updateRecipe(storedSoup) }.error
+
+        val expected = Recipe("a/b", "Soup edited elsewhere", steps = listOf("Simmer."), servings = 4, version = 4, canEdit = true)
+        assertEquals(DataError.Conflict(expected), error)
+    }
+
+    @Test
+    fun updateRecipe_serverReturns400_failsWithTheInvalidFields() = runTest {
+        val body = """{"errors":[{"field":"title","message":"Title is required."}]}"""
+        val server = Server { respond(body, HttpStatusCode.BadRequest, jsonHeaders) }
+        val repository = KtorRecipeRepository(createHttpClient(server.engine), "http://test-server", signedIn)
+
+        val error = assertFailsWith<DataException> { repository.updateRecipe(storedSoup) }.error
+
+        assertEquals(DataError.Invalid(listOf(FieldError("title", "Title is required."))), error)
+    }
+
+    @Test
+    fun updateRecipe_serverReturns403_failsWithUnauthorized() = runTest {
+        val server = Server { respond("", HttpStatusCode.Forbidden) }
+        val repository = KtorRecipeRepository(createHttpClient(server.engine), "http://test-server", signedIn)
+
+        val error = assertFailsWith<DataException> { repository.updateRecipe(storedSoup) }.error
+
+        assertEquals(DataError.Unauthorized, error)
+    }
+
+    @Test
+    fun updateRecipe_signedOut_failsWithUnauthorizedWithoutAsking() = runTest {
+        val server = Server { respond(createdSoup(), HttpStatusCode.OK, jsonHeaders) }
+        val repository = KtorRecipeRepository(createHttpClient(server.engine), "http://test-server", FakeAuthService())
+
+        val error = assertFailsWith<DataException> { repository.updateRecipe(storedSoup) }.error
 
         assertEquals(DataError.Unauthorized, error)
         assertEquals(emptyList(), server.requests)

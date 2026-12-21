@@ -22,6 +22,7 @@ enum class IngredientProblem {
  * @param unit an [io.github.rayzordragon.recipecatalog.IngredientUnit.code], or null for counted
  *   ingredients and ones with no amount.
  * @param recipeId a linked recipe (RC-30), kept as it was; the form can't change it yet (RC-121).
+ * @param loaded the stored amount, when the row was loaded from a recipe ([from], RC-46).
  */
 data class IngredientDraft(
     val key: Long,
@@ -30,6 +31,7 @@ data class IngredientDraft(
     val unit: String? = null,
     val note: String = "",
     val recipeId: String? = null,
+    val loaded: LoadedQuantity? = null,
 ) {
     /** Nothing typed: the row is left out when saving. */
     val isBlank: Boolean get() = name.isBlank() && quantity.isBlank() && unit == null && note.isBlank()
@@ -46,9 +48,29 @@ data class IngredientDraft(
     /** The ingredient to send. Call only when there's no [problem]. */
     fun toIngredient() = Ingredient(
         name = name.trim(),
-        quantity = parseQuantity(quantity),
+        // Untouched, the stored amount goes back as it was: 0.333 shows as ⅓ but mustn't be saved as 0.3333….
+        quantity = if (loaded != null && quantity == loaded.text) loaded.value else parseQuantity(quantity),
         unit = unit,
         note = note.trim().ifEmpty { null },
         recipeId = recipeId,
     )
+
+    companion object {
+        /** A row for a stored [ingredient], its amount written as the recipe shows it ("1 ¾"), for editing (RC-46). */
+        fun from(key: Long, ingredient: Ingredient): IngredientDraft {
+            val loaded = ingredient.quantity?.let { LoadedQuantity(it, displayQuantity(it, ingredient.unit).text()) }
+            return IngredientDraft(
+                key = key,
+                name = ingredient.name,
+                quantity = loaded?.text.orEmpty(),
+                unit = ingredient.unit,
+                note = ingredient.note.orEmpty(),
+                recipeId = ingredient.recipeId,
+                loaded = loaded,
+            )
+        }
+    }
 }
+
+/** A stored amount ([value]) and how the form showed it ([text]). */
+data class LoadedQuantity(val value: Double, val text: String)

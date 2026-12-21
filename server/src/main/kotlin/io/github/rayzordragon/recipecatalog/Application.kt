@@ -61,11 +61,20 @@ fun Application.module(
             }
             get("/recipes/{id}") {
                 // The route only matches with an id, so the parameter is always there.
-                val recipe = recipes.byId(call.parameters["id"]!!)
-                if (recipe == null) call.respond(HttpStatusCode.NotFound) else call.respond(recipe)
+                val id = call.parameters["id"]!!
+                val recipe = recipes.byId(id)
+                if (recipe == null) {
+                    call.respond(HttpStatusCode.NotFound)
+                    return@get
+                }
+                // Reads are public; a valid token only adds canEdit for the owner (RC-46).
+                val user = call.optionalFirebaseUser(auth)
+                val canEdit = user != null && recipes.ownership(id)?.isOwnedBy(user) == true
+                call.respond(recipe.copy(canEdit = canEdit))
             }
         }
         // Reads above need no sign-in. Writes (RC-45, RC-46, RC-54) go inside requireSignIn { }.
+        // Their answers carry canEdit = true: only the owner gets this far.
         requireSignIn {
             post("/recipes") {
                 // The server picks the id (RC-45): a new random UUID, whatever the app sent.
@@ -76,7 +85,25 @@ fun Application.module(
                     return@post
                 }
                 recipes.save(recipe, ownerId = call.firebaseUser.uid)
-                call.respond(HttpStatusCode.Created, checkNotNull(recipes.byId(recipe.id)))
+                call.respond(HttpStatusCode.Created, checkNotNull(recipes.byId(recipe.id)).copy(canEdit = true))
+            }
+            put("/recipes/{id}") {
+                // RC-46: the owner replaces the whole recipe, sending the version they started from.
+                val id = call.parameters["id"]!!
+                if (!call.requireOwner(recipes, id)) return@put
+                val recipe = call.receiveValidRecipe()?.copy(id = id) ?: return@put
+                val loop = findLinkLoop(recipe) { recipes.linksOf(it) }
+                if (loop != null) {
+                    call.respond(HttpStatusCode.BadRequest, ValidationErrors(listOf(loop)))
+                    return@put
+                }
+                when (recipes.update(recipe)) {
+                    UpdateResult.Saved -> call.respond(checkNotNull(recipes.byId(id)).copy(canEdit = true))
+                    // Saved since the app read it: send what's stored now, so the app can reload or overwrite.
+                    UpdateResult.Stale -> call.respond(HttpStatusCode.Conflict, checkNotNull(recipes.byId(id)).copy(canEdit = true))
+                    // Deleted between the owner check and the update.
+                    UpdateResult.Missing -> call.respond(HttpStatusCode.NotFound)
+                }
             }
         }
 

@@ -6,10 +6,12 @@ import io.github.rayzordragon.recipecatalog.platform.AuthService
 import io.ktor.client.HttpClient
 import io.ktor.client.call.body
 import io.ktor.client.plugins.ClientRequestException
+import io.ktor.client.request.HttpRequestBuilder
 import io.ktor.client.request.bearerAuth
 import io.ktor.client.request.get
 import io.ktor.client.request.parameter
 import io.ktor.client.request.post
+import io.ktor.client.request.put
 import io.ktor.client.request.setBody
 import io.ktor.http.ContentType
 import io.ktor.http.HttpStatusCode
@@ -31,7 +33,8 @@ interface RecipeRepository {
     suspend fun getRecipes(tag: String? = null): List<Recipe>
 
     /**
-     * Fetches the recipe with [id].
+     * Fetches the recipe with [id]. When signed in, it sends the sign-in token,
+     * so [Recipe.canEdit] says whether this user may edit it (RC-46).
      *
      * @throws DataException with [DataError.NotFound] if there's no such recipe,
      *   or another [DataError] if the server can't be reached or answers with an error.
@@ -49,7 +52,19 @@ interface RecipeRepository {
     suspend fun createRecipe(recipe: Recipe): Recipe
 
     /**
-     * Emits after this repository changed the recipes, such as [createRecipe],
+     * Saves [recipe] over the stored one with its id (RC-46). [Recipe.version]
+     * must be the version the edit started from. Returns the recipe as stored,
+     * one version on.
+     *
+     * @throws DataException with [DataError.Conflict] holding the stored recipe
+     *   when it was saved since that version, [DataError.Invalid] naming the
+     *   fields the server rejected, [DataError.Unauthorized] when signed out or
+     *   not the owner, or another [DataError] if the server can't be reached or fails.
+     */
+    suspend fun updateRecipe(recipe: Recipe): Recipe
+
+    /**
+     * Emits after this repository changed the recipes, such as [createRecipe] or [updateRecipe],
      * so screens showing them can load again.
      */
     val changes: Flow<Unit>
@@ -79,8 +94,11 @@ class KtorRecipeRepository(
     }
 
     override suspend fun getRecipe(id: String): Recipe = runCatchingData {
-        // Encoded by hand: appendPathSegments would split an id containing "/" into two segments.
-        client.get(baseUrl) { url { appendEncodedPathSegments("recipes", id.encodeURLParameter()) } }.body()
+        val token = authService.idToken()
+        client.get(baseUrl) {
+            recipeUrl(id)
+            if (token != null) bearerAuth(token)
+        }.body()
     }
 
     override suspend fun createRecipe(recipe: Recipe): Recipe = runCatchingData {
@@ -98,4 +116,28 @@ class KtorRecipeRepository(
         _changes.tryEmit(Unit)
         created
     }
+
+    override suspend fun updateRecipe(recipe: Recipe): Recipe = runCatchingData {
+        val token = authService.idToken() ?: throw DataException(DataError.Unauthorized)
+        val saved: Recipe = try {
+            client.put(baseUrl) {
+                recipeUrl(recipe.id)
+                bearerAuth(token)
+                contentType(ContentType.Application.Json)
+                setBody(recipe)
+            }.body()
+        } catch (e: ClientRequestException) {
+            when (e.response.status) {
+                HttpStatusCode.BadRequest -> throw DataException(DataError.Invalid(e.response.body<ValidationErrors>().errors), e)
+                HttpStatusCode.Conflict -> throw DataException(DataError.Conflict(e.response.body<Recipe>()), e)
+                else -> throw e
+            }
+        }
+        _changes.tryEmit(Unit)
+        saved
+    }
+
+    // Encoded by hand: appendPathSegments would split an id containing "/" into two segments.
+    private fun HttpRequestBuilder.recipeUrl(id: String) =
+        url { appendEncodedPathSegments("recipes", id.encodeURLParameter()) }
 }
