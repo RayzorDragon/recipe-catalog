@@ -24,6 +24,9 @@ import recipecatalog.app.shared.generated.resources.recipe_list_error
 import recipecatalog.app.shared.generated.resources.error_too_many_requests
 import recipecatalog.app.shared.generated.resources.recipe_list_title
 import recipecatalog.app.shared.generated.resources.retry
+import io.github.rayzordragon.recipecatalog.AtTextScale
+import io.github.rayzordragon.recipecatalog.LARGEST_SUPPORTED_TEXT_SCALE
+import io.github.rayzordragon.recipecatalog.assertNoTextCutOff
 import kotlin.test.Test
 import kotlin.test.assertEquals
 
@@ -171,5 +174,21 @@ class RecipeListScreenTest : ScreenTest() {
         onNodeWithText("breakfast").assertIsDisplayed()
         onNode(hasProgressBarRangeInfo(ProgressBarRangeInfo.Indeterminate)).assertIsDisplayed()
         onNodeWithText("Pancakes").assertDoesNotExist()
+    }
+
+    @Test
+    fun content_textAt200Percent_cutsNoTextOff() = runComposeUiTest {
+        val recipes = listOf(
+            Recipe("a", "Grandma's Slow-Roasted Tomato and Garlic Soup with Basil Oil"),
+            Recipe("b", "Buttermilk Pancakes"),
+        )
+
+        setContent {
+            AtTextScale(LARGEST_SUPPORTED_TEXT_SCALE) {
+                RecipeListScreen(RecipeListUiState.Success(recipes, tags = listOf("breakfast", "soup")), onRetry = {}, onRecipeClick = {})
+            }
+        }
+
+        assertNoTextCutOff()
     }
 }

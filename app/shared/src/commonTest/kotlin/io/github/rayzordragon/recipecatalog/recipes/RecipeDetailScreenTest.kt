@@ -45,6 +45,9 @@ import recipecatalog.app.shared.generated.resources.recipe_scale_double_spoken
 import recipecatalog.app.shared.generated.resources.recipe_scale_half_spoken
 import recipecatalog.app.shared.generated.resources.recipe_scale_one_spoken
 import recipecatalog.app.shared.generated.resources.recipe_scale_triple_spoken
+import io.github.rayzordragon.recipecatalog.AtTextScale
+import io.github.rayzordragon.recipecatalog.LARGEST_SUPPORTED_TEXT_SCALE
+import io.github.rayzordragon.recipecatalog.assertNoTextCutOff
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -231,6 +234,31 @@ class RecipeDetailScreenTest : ScreenTest() {
         val numberTops = (1..5).map { onNodeWithText("$it.", useUnmergedTree = true).getBoundsInRoot().top }
         assertEquals(stepTops.sorted(), stepTops, "steps should be shown in order")
         assertEquals(stepTops, numberTops, "each number should sit beside its step")
+    }
+
+    @Test
+    fun content_textAt200Percent_cutsNoTextOff() = runComposeUiTest {
+        val longRecipe = recipe.copy(
+            title = "Grandma's Slow-Roasted Tomato and Garlic Soup with Basil Oil",
+            servings = 6,
+            yieldLabel = "2 litres",
+            prepMinutes = 20,
+            cookMinutes = 95,
+            equipment = listOf("8-inch springform pan"),
+            ingredients = listOf(
+                Ingredient("all-purpose flour", quantity = 1.75, unit = "cup"),
+                Ingredient("baking soda", quantity = 0.5, unit = "tsp"),
+                Ingredient("garlic cloves", quantity = 3.0, note = "peeled and smashed"),
+            ),
+        )
+
+        setContent {
+            AtTextScale(LARGEST_SUPPORTED_TEXT_SCALE) {
+                RecipeDetailScreen(RecipeDetailUiState.Success(longRecipe), onBack = {})
+            }
+        }
+
+        assertNoTextCutOff()
     }
 
     @Test
