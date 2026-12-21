@@ -29,6 +29,8 @@ class MainActivity : ComponentActivity() {
 
     private fun showApp() {
         val authService = (application as RecipeCatalogApplication).authService
+        // Debug builds launched with the emulator flag only (RC-122); before the UI touches Firebase.
+        useAuthEmulatorIfAsked(intent, authService)
         // The settings file lives in the app's private files directory.
         val settingsPath = filesDir.resolve("settings.preferences_pb").absolutePath
         setContent {

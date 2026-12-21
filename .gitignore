@@ -31,3 +31,8 @@ deploy/nas/backups/
 # the GOOGLE_SERVICES_JSON and GOOGLE_SERVICE_INFO_PLIST secrets.
 app/androidApp/google-services.json
 app/iosApp/iosApp/GoogleService-Info.plist
+
+# Firebase CLI logs (deploy/dev/firebase, RC-122)
+firebase-debug.log
+firebase-debug.*.log
+ui-debug.log

@@ -44,9 +44,41 @@ class FirebaseAuthService(
     private val auth: FirebaseAuth by lazy { FirebaseAuth.getInstance() }
     private val credentials = CredentialManager.create(application)
     private var resumedActivity = WeakReference<Activity>(null)
+    private var usingEmulator = false
 
     init {
         application.registerActivityLifecycleCallbacks(ResumedActivityTracker())
+    }
+
+    /**
+     * Sends sign-ins to the local Auth Emulator at [host]:[port] instead of
+     * Firebase (RC-122). Only the debug build's `AuthEmulator.kt` calls it,
+     * when the app is started with the emulator flag. Firebase allows it only
+     * before its first use, so call it before the UI starts; later calls in
+     * the same process do nothing.
+     */
+    fun useEmulator(host: String, port: Int) {
+        if (usingEmulator) return
+        auth.useEmulator(host, port)
+        usingEmulator = true
+    }
+
+    override val testAccounts: List<TestAccount>
+        get() = if (usingEmulator) TEST_ACCOUNTS else emptyList()
+
+    override suspend fun signInWithTestAccount(account: TestAccount): SignInResult {
+        if (!usingEmulator) return SignInResult.Failed
+        return try {
+            val user = checkNotNull(auth.signInWithEmailAndPassword(account.email, account.password).await().user)
+            SignInResult.SignedIn(user.toAuthUser())
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: FirebaseNetworkException) {
+            // Usually the emulator isn't running.
+            SignInResult.NoConnection
+        } catch (e: Exception) {
+            SignInResult.Failed
+        }
     }
 
     override fun currentUser(): AuthUser? = auth.currentUser?.toAuthUser()

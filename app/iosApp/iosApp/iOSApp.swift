@@ -11,6 +11,9 @@ struct iOSApp: App {
         // Reads GoogleService-Info.plist (git-ignored; see docs/sign-in-setup.md).
         FirebaseApp.configure()
         authService = FirebaseAuthService()
+        #if DEBUG
+        authService.useAuthEmulatorIfAsked()
+        #endif
     }
 
     var body: some Scene {

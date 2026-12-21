@@ -15,6 +15,8 @@ on:
       - .github/workflows/e2e.yml
       - .github/scripts/**
       - .github/firebase/**
+      - deploy/dev/auth-emulator.sh
+      - deploy/dev/firebase/**
 
 concurrency:
   group: e2e-${{ github.ref }}
@@ -28,6 +30,12 @@ env:
   MAESTRO_CLI_ANALYSIS_NOTIFICATION_DISABLED: true
   DATABASE_URL: jdbc:postgresql://localhost:5432/recipe_catalog
   DATABASE_USER: recipe_catalog
+  # Test accounts come from the Firebase Auth Emulator (RC-122), which both the
+  # emulator script and the server read from here. demo-* projects are
+  # emulator-only, so nothing real is involved, whatever Firebase config the
+  # apps were built with: the apps ask the emulator, which names this project.
+  FIREBASE_PROJECT_ID: demo-recipe-catalog
+  FIREBASE_AUTH_EMULATOR_HOST: 127.0.0.1:9099
 
 jobs:
   android:
@@ -70,6 +78,15 @@ jobs:
       - name: Build the server and the debug app
         run: ./gradlew :server:buildFatJar :app:androidApp:assembleDebug
 
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: deploy/dev/firebase/package-lock.json
+
+      - name: Start the Auth Emulator
+        run: .github/scripts/start-auth-emulator.sh
+
       - name: Start the server
         run: .github/scripts/start-server.sh
 
@@ -110,6 +127,7 @@ jobs:
           path: |
             maestro-output/
             server.log
+            auth-emulator.log
           retention-days: 14
 
   ios:
@@ -144,6 +162,15 @@ jobs:
           until "$pg/pg_isready" -q; do sleep 1; done
           "$pg/createuser" recipe_catalog
           "$pg/createdb" -O recipe_catalog recipe_catalog
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: deploy/dev/firebase/package-lock.json
+
+      - name: Start the Auth Emulator
+        run: .github/scripts/start-auth-emulator.sh
 
       - name: Build and start the server
         run: |
@@ -206,4 +233,5 @@ jobs:
           path: |
             maestro-output/
             server.log
+            auth-emulator.log
           retention-days: 14

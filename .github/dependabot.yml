@@ -36,3 +36,17 @@ updates:
       actions:
         patterns:
           - "*"
+
+  # The Firebase CLI that runs the Auth Emulator (RC-122).
+  - package-ecosystem: npm
+    directory: /deploy/dev/firebase
+    schedule:
+      interval: weekly
+      day: monday
+    commit-message:
+      prefix: deps
+    ignore:
+      # firebase-tools 16 needs Node 22; the development Mac still runs Node 20.
+      # Remove this once it has Node 22 or later.
+      - dependency-name: firebase-tools
+        update-types: ["version-update:semver-major"]

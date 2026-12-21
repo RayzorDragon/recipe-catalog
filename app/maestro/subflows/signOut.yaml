@@ -1,0 +1,16 @@
+# Signs out from the recipe list and comes back to it, so later flows (and
+# the next run on iOS, where Firebase keeps the session in the Keychain)
+# start signed out.
+appId: io.github.rayzordragon.recipecatalog
+---
+- tapOn:
+    text: "Account"
+    label: "Open the Account screen"
+- tapOn: "Sign out"
+- extendedWaitUntil:
+    visible: "Sign in to add and manage your own recipes."
+    timeout: 15000
+    label: "Account shows signed out"
+- tapOn:
+    text: "Back"
+    label: "Go back to the list"

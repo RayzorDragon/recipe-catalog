@@ -17,6 +17,7 @@ class FirebaseAuthTest {
 
     private val keys = FakeFirebaseKeys()
     private val signInOn = FirebaseAuthConfig(FakeFirebaseKeys.PROJECT_ID, keys)
+    private val emulatorOn = FirebaseAuthConfig(FakeFirebaseKeys.PROJECT_ID, keys, acceptEmulatorTokens = true)
 
     /** The app with stand-in guarded routes, since the real writes arrive with RC-45, RC-46 and RC-54. */
     private fun testApp(
@@ -180,6 +181,53 @@ class FirebaseAuthTest {
 
             assertEquals(HttpStatusCode.OK, response.status)
         }
+
+    @Test
+    fun guardedPost_emulatorTokenWithEmulatorOff_returnsUnauthorized() = testApp {
+        val response = post(token = keys.emulatorToken())
+
+        assertEquals(HttpStatusCode.Unauthorized, response.status)
+    }
+
+    @Test
+    fun guardedPost_emulatorTokenWithEmulatorOn_letsThroughWithUid() = testApp(auth = emulatorOn) {
+        val response = post(token = keys.emulatorToken(uid = "test-cook-2"))
+
+        assertEquals(HttpStatusCode.OK, response.status)
+        assertEquals("saved by test-cook-2", response.bodyAsText())
+    }
+
+    @Test
+    fun guardedPost_emulatorTokenFromAnotherProject_returnsUnauthorized() = testApp(auth = emulatorOn) {
+        val response = post(token = keys.emulatorToken(projectId = "someone-elses-project"))
+
+        assertEquals(HttpStatusCode.Unauthorized, response.status)
+    }
+
+    @Test
+    fun guardedPost_signedTokenWithEmulatorOn_stillLetsThrough() = testApp(auth = emulatorOn) {
+        val response = post(token = keys.token(uid = "user-7"))
+
+        assertEquals("saved by user-7", response.bodyAsText())
+    }
+
+    @Test
+    fun fromEnvironment_emulatorHostSet_acceptsEmulatorTokens() {
+        val env = mapOf("FIREBASE_PROJECT_ID" to "my-project", "FIREBASE_AUTH_EMULATOR_HOST" to "127.0.0.1:9099")
+
+        val config = FirebaseAuthConfig.fromEnvironment(env::get)
+
+        assertTrue(config.acceptEmulatorTokens)
+    }
+
+    @Test
+    fun fromEnvironment_emulatorHostUnset_rejectsEmulatorTokens() {
+        val env = mapOf("FIREBASE_PROJECT_ID" to "my-project")
+
+        val config = FirebaseAuthConfig.fromEnvironment(env::get)
+
+        assertFalse(config.acceptEmulatorTokens)
+    }
 
     @Test
     fun fromEnvironment_projectIdSet_usesItForIssuer() {
