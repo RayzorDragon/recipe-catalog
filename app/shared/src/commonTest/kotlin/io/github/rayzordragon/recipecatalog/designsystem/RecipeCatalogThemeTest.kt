@@ -3,6 +3,7 @@ package io.github.rayzordragon.recipecatalog.designsystem
 import androidx.compose.material3.ColorScheme
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Shapes
+import androidx.compose.material3.Typography
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.runComposeUiTest
 import io.github.rayzordragon.recipecatalog.ScreenTest
@@ -33,17 +34,20 @@ class RecipeCatalogThemeTest : ScreenTest() {
     }
 
     @Test
-    fun recipeCatalogTheme_anyMode_providesSharedShapesAndSpacing() = runComposeUiTest {
+    fun recipeCatalogTheme_anyMode_providesSharedTypographyShapesAndSpacing() = runComposeUiTest {
+        var typography: Typography? = null
         var shapes: Shapes? = null
         var spacing: Spacing? = null
 
         setContent {
-            RecipeCatalogTheme(darkTheme = false) {
+            RecipeCatalogTheme(darkTheme = true) {
+                typography = MaterialTheme.typography
                 shapes = MaterialTheme.shapes
                 spacing = MaterialTheme.spacing
             }
         }
 
+        assertEquals(AppTypography, typography)
         assertEquals(AppShapes, shapes)
         assertEquals(Spacing(), spacing)
     }

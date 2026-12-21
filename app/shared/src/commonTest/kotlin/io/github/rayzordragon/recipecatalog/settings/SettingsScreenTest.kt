@@ -18,6 +18,9 @@ import recipecatalog.app.shared.generated.resources.settings_theme_dark
 import recipecatalog.app.shared.generated.resources.settings_theme_light
 import recipecatalog.app.shared.generated.resources.settings_theme_system
 import recipecatalog.app.shared.generated.resources.settings_title
+import io.github.rayzordragon.recipecatalog.AtTextScale
+import io.github.rayzordragon.recipecatalog.LARGEST_SUPPORTED_TEXT_SCALE
+import io.github.rayzordragon.recipecatalog.assertNoTextCutOff
 import kotlin.test.Test
 import kotlin.test.assertEquals
 
@@ -71,5 +74,16 @@ class SettingsScreenTest : ScreenTest() {
         onNodeWithContentDescription(getString(Res.string.navigate_back)).performClick()
 
         assertEquals(1, backs)
+    }
+
+    @Test
+    fun content_textAt200Percent_cutsNoTextOff() = runComposeUiTest {
+        setContent {
+            AtTextScale(LARGEST_SUPPORTED_TEXT_SCALE) {
+                SettingsScreen(SettingsUiState(ThemeMode.SYSTEM), onBack = {})
+            }
+        }
+
+        assertNoTextCutOff()
     }
 }
