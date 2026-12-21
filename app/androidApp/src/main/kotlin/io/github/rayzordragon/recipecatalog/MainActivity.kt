@@ -7,6 +7,7 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
+import io.github.rayzordragon.recipecatalog.platform.AndroidLanguageNames
 
 class MainActivity : ComponentActivity() {
 
@@ -31,7 +32,12 @@ class MainActivity : ComponentActivity() {
         // The settings file lives in the app's private files directory.
         val settingsPath = filesDir.resolve("settings.preferences_pb").absolutePath
         setContent {
-            App(apiBaseUrl = BuildConfig.API_BASE_URL, authService = authService, settingsPath = settingsPath)
+            App(
+                apiBaseUrl = BuildConfig.API_BASE_URL,
+                authService = authService,
+                settingsPath = settingsPath,
+                languageNames = AndroidLanguageNames(),
+            )
         }
     }
 

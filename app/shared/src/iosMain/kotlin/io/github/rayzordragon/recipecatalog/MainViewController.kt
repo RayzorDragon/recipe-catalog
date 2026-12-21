@@ -2,6 +2,7 @@ package io.github.rayzordragon.recipecatalog
 
 import androidx.compose.ui.window.ComposeUIViewController
 import io.github.rayzordragon.recipecatalog.platform.AuthService
+import io.github.rayzordragon.recipecatalog.platform.IosLanguageNames
 import kotlinx.cinterop.ExperimentalForeignApi
 import platform.Foundation.NSApplicationSupportDirectory
 import platform.Foundation.NSBundle
@@ -17,7 +18,12 @@ import platform.Foundation.NSUserDomainMask
  */
 fun MainViewController(authService: AuthService) =
     ComposeUIViewController {
-        App(apiBaseUrl = infoPlistApiBaseUrl(), authService = authService, settingsPath = settingsPath())
+        App(
+            apiBaseUrl = infoPlistApiBaseUrl(),
+            authService = authService,
+            settingsPath = settingsPath(),
+            languageNames = IosLanguageNames(),
+        )
     }
 
 private fun infoPlistApiBaseUrl(): String =

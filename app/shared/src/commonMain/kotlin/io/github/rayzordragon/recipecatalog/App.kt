@@ -12,6 +12,7 @@ import io.github.rayzordragon.recipecatalog.designsystem.RecipeCatalogTheme
 import io.github.rayzordragon.recipecatalog.designsystem.SystemBarsAppearance
 import io.github.rayzordragon.recipecatalog.navigation.AppNavigation
 import io.github.rayzordragon.recipecatalog.platform.AuthService
+import io.github.rayzordragon.recipecatalog.platform.LanguageNames
 import io.github.rayzordragon.recipecatalog.platform.platformModule
 import io.github.rayzordragon.recipecatalog.recipes.recipesModule
 import io.github.rayzordragon.recipecatalog.settings.settingsModule
@@ -23,8 +24,13 @@ import org.koin.core.module.Module
  * Every Koin module of the app (ADR 4). `AppModulesTest` verifies the whole
  * graph, so a missing binding fails the tests instead of the app.
  */
-fun appModules(apiBaseUrl: String, authService: AuthService, settingsPath: String): List<Module> =
-    listOf(dataModule(apiBaseUrl, settingsPath), platformModule(authService), recipesModule, accountModule, settingsModule)
+fun appModules(
+    apiBaseUrl: String,
+    authService: AuthService,
+    settingsPath: String,
+    languageNames: LanguageNames,
+): List<Module> =
+    listOf(dataModule(apiBaseUrl, settingsPath), platformModule(authService, languageNames), recipesModule, accountModule, settingsModule)
 
 /**
  * Root of the shared UI, used by both the Android and iOS apps. Starts Koin
@@ -35,10 +41,11 @@ fun appModules(apiBaseUrl: String, authService: AuthService, settingsPath: Strin
  * starts once and keeps the first values it was given.
  * @param settingsPath where the app keeps its settings file (RC-57): an
  * absolute path in the app's private storage, ending in `.preferences_pb`.
+ * @param languageNames the platform's names for languages (RC-108).
  */
 @Composable
-fun App(apiBaseUrl: String, authService: AuthService, settingsPath: String) {
-    KoinApplication(application = { modules(appModules(apiBaseUrl, authService, settingsPath)) }) {
+fun App(apiBaseUrl: String, authService: AuthService, settingsPath: String, languageNames: LanguageNames) {
+    KoinApplication(application = { modules(appModules(apiBaseUrl, authService, settingsPath, languageNames)) }) {
         // The app root may read a repository directly: it knows every package (ADR 3).
         val themeMode by koinInject<SettingsRepository>().themeMode.collectAsStateWithLifecycle(ThemeMode.SYSTEM)
         val darkTheme = isDarkTheme(themeMode, systemDark = isSystemInDarkTheme())
