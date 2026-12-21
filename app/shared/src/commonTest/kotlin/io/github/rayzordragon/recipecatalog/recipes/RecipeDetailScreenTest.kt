@@ -26,6 +26,7 @@ import io.github.rayzordragon.recipecatalog.RecipeReference
 import io.github.rayzordragon.recipecatalog.RecipeSource
 import io.github.rayzordragon.recipecatalog.ScreenTest
 import io.github.rayzordragon.recipecatalog.data.DataError
+import io.github.rayzordragon.recipecatalog.platform.LanguageLabel
 import org.jetbrains.compose.resources.getString
 import recipecatalog.app.shared.generated.resources.Res
 import recipecatalog.app.shared.generated.resources.error_too_many_requests
@@ -237,6 +238,23 @@ class RecipeDetailScreenTest : ScreenTest() {
     }
 
     @Test
+    fun content_spanishRecipe_showsItsLanguageByNameAndReadsItWithoutTheSlash() = runComposeUiTest {
+        val spanish = LanguageLabel("es", "Español", "Spanish")
+
+        setContent { RecipeDetailScreen(RecipeDetailUiState.Success(recipe, language = spanish), onBack = {}) }
+
+        onNodeWithText("Language: Español / Spanish").assertIsDisplayed()
+        onNodeWithContentDescription("Language: Español, Spanish").assertIsDisplayed()
+    }
+
+    @Test
+    fun content_languageThePhoneCantName_showsNoLanguageLine() = runComposeUiTest {
+        setContent { RecipeDetailScreen(RecipeDetailUiState.Success(recipe, language = null), onBack = {}) }
+
+        onNodeWithText("Language:", substring = true).assertDoesNotExist()
+    }
+
+    @Test
     fun content_textAt200Percent_cutsNoTextOff() = runComposeUiTest {
         val longRecipe = recipe.copy(
             title = "Grandma's Slow-Roasted Tomato and Garlic Soup with Basil Oil",
@@ -245,6 +263,7 @@ class RecipeDetailScreenTest : ScreenTest() {
             prepMinutes = 20,
             cookMinutes = 95,
             equipment = listOf("8-inch springform pan"),
+            language = "pt-BR",
             ingredients = listOf(
                 Ingredient("all-purpose flour", quantity = 1.75, unit = "cup"),
                 Ingredient("baking soda", quantity = 0.5, unit = "tsp"),
@@ -254,7 +273,10 @@ class RecipeDetailScreenTest : ScreenTest() {
 
         setContent {
             AtTextScale(LARGEST_SUPPORTED_TEXT_SCALE) {
-                RecipeDetailScreen(RecipeDetailUiState.Success(longRecipe), onBack = {})
+                RecipeDetailScreen(
+                    RecipeDetailUiState.Success(longRecipe, language = LanguageLabel("pt-BR", "Português (Brasil)", "Portuguese (Brazil)")),
+                    onBack = {},
+                )
             }
         }
 

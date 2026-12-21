@@ -36,7 +36,9 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import io.github.rayzordragon.recipecatalog.Recipe
 import io.github.rayzordragon.recipecatalog.RecipeSource
+import io.github.rayzordragon.recipecatalog.designsystem.languageText
 import io.github.rayzordragon.recipecatalog.designsystem.spacing
+import io.github.rayzordragon.recipecatalog.platform.LanguageLabel
 import io.github.rayzordragon.recipecatalog.totalTimeMinutes
 import org.jetbrains.compose.resources.painterResource
 import org.jetbrains.compose.resources.pluralStringResource
@@ -56,6 +58,7 @@ import recipecatalog.app.shared.generated.resources.source_name_by_author
 import recipecatalog.app.shared.generated.resources.recipe_steps_heading
 import recipecatalog.app.shared.generated.resources.recipe_used_in_heading
 import recipecatalog.app.shared.generated.resources.step_number
+import recipecatalog.app.shared.generated.resources.recipe_language
 
 /**
  * One recipe, or a loading indicator, or why it couldn't be loaded. A recipe
@@ -95,14 +98,15 @@ fun RecipeDetailScreen(
                     DataError.TooManyRequests -> LoadError(Res.string.error_too_many_requests, onRetry, Modifier.align(Alignment.Center))
                     else -> LoadError(Res.string.recipe_detail_error, onRetry, Modifier.align(Alignment.Center))
                 }
-                is RecipeDetailUiState.Success -> RecipeContent(uiState.recipe, uiState.scale, onScale, onOpenRecipe)
+                is RecipeDetailUiState.Success -> RecipeContent(uiState.recipe, uiState.language, uiState.scale, onScale, onOpenRecipe)
             }
         }
     }
 }
 
 /**
- * The recipe's content: how many it serves and how long it takes, the special
+ * The recipe's content: how many it serves, how long it takes and the
+ * [language] it's written in (by name, RC-108), the special
  * equipment it needs, its ingredient list and numbered steps, its text, and its
  * notes and source, and the recipes that use it. Sections the recipe has no
  * content for are left out, not shown empty. Servings, yield and ingredient
@@ -112,6 +116,7 @@ fun RecipeDetailScreen(
 @Composable
 private fun RecipeContent(
     recipe: Recipe,
+    language: LanguageLabel?,
     scale: RecipeScale,
     onScale: (RecipeScale) -> Unit,
     onOpenRecipe: (recipeId: String) -> Unit,
@@ -141,6 +146,16 @@ private fun RecipeContent(
         }
         if (recipe.totalTimeMinutes() != null) {
             RecipeTimesRow(recipe)
+            Spacer(Modifier.height(MaterialTheme.spacing.medium))
+        }
+        if (language != null) {
+            val spoken = stringResource(Res.string.recipe_language, languageText(language, spoken = true))
+            Text(
+                stringResource(Res.string.recipe_language, languageText(language, spoken = false)),
+                modifier = Modifier.semantics { contentDescription = spoken },
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
             Spacer(Modifier.height(MaterialTheme.spacing.medium))
         }
         val equipment = recipe.equipment.filter { it.isNotBlank() }

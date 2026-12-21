@@ -6,6 +6,9 @@ import io.github.rayzordragon.recipecatalog.Recipe
 import io.github.rayzordragon.recipecatalog.data.DataError
 import io.github.rayzordragon.recipecatalog.data.DataException
 import io.github.rayzordragon.recipecatalog.data.RecipeRepository
+import io.github.rayzordragon.recipecatalog.platform.LanguageLabel
+import io.github.rayzordragon.recipecatalog.platform.LanguageNames
+import io.github.rayzordragon.recipecatalog.platform.label
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -20,9 +23,14 @@ sealed interface RecipeDetailUiState {
 
     /**
      * [recipe] as stored, shown at [scale] (RC-26). The screen scales what it
-     * shows; [recipe] itself never changes.
+     * shows; [recipe] itself never changes. [language] is the recipe's
+     * language by name (RC-108), or null when the phone knows no name for it.
      */
-    data class Success(val recipe: Recipe, val scale: RecipeScale = RecipeScale.ONE) : RecipeDetailUiState
+    data class Success(
+        val recipe: Recipe,
+        val scale: RecipeScale = RecipeScale.ONE,
+        val language: LanguageLabel? = null,
+    ) : RecipeDetailUiState
 
     /**
      * Loading failed because of [error], for example [DataError.NotFound] when
@@ -40,6 +48,7 @@ sealed interface RecipeDetailUiState {
 class RecipeDetailViewModel(
     private val recipeId: String,
     private val repository: RecipeRepository,
+    private val languageNames: LanguageNames,
 ) : ViewModel() {
 
     private val _uiState = MutableStateFlow<RecipeDetailUiState>(RecipeDetailUiState.Loading)
@@ -62,7 +71,8 @@ class RecipeDetailViewModel(
         _uiState.value = RecipeDetailUiState.Loading
         loadJob = viewModelScope.launch {
             _uiState.value = try {
-                RecipeDetailUiState.Success(repository.getRecipe(recipeId))
+                val recipe = repository.getRecipe(recipeId)
+                RecipeDetailUiState.Success(recipe, language = languageNames.label(recipe.language))
             } catch (e: CancellationException) {
                 throw e
             } catch (e: DataException) {

@@ -4,6 +4,8 @@ import io.github.rayzordragon.recipecatalog.Recipe
 import io.github.rayzordragon.recipecatalog.data.DataError
 import io.github.rayzordragon.recipecatalog.data.DataException
 import io.github.rayzordragon.recipecatalog.data.RecipeRepository
+import io.github.rayzordragon.recipecatalog.platform.FakeLanguageNames
+import io.github.rayzordragon.recipecatalog.platform.LanguageLabel
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.StandardTestDispatcher
@@ -21,6 +23,7 @@ class RecipeDetailViewModelTest {
 
     private val dispatcher = StandardTestDispatcher()
     private val pancakes = Recipe("a", "Pancakes", "Mix and fry.")
+    private val english = LanguageLabel("en", "English")
 
     /** Returns whatever [result] produces for the requested id, and remembers the ids asked for. */
     private class FakeRepository(var result: (id: String) -> Recipe) : RecipeRepository {
@@ -48,19 +51,29 @@ class RecipeDetailViewModelTest {
     fun init_recipeExists_showsLoadingThenRecipe() = runTest(dispatcher) {
         val repository = FakeRepository { pancakes }
 
-        val viewModel = RecipeDetailViewModel("a", repository)
+        val viewModel = RecipeDetailViewModel("a", repository, FakeLanguageNames())
 
         assertEquals(RecipeDetailUiState.Loading, viewModel.uiState.value)
         advanceUntilIdle()
-        assertEquals(RecipeDetailUiState.Success(pancakes), viewModel.uiState.value)
+        assertEquals(RecipeDetailUiState.Success(pancakes, language = english), viewModel.uiState.value)
         assertEquals(listOf("a"), repository.requestedIds)
+    }
+
+    @Test
+    fun init_spanishRecipe_namesItsLanguageInSpanishAndInTheAppLanguage() = runTest(dispatcher) {
+        val sopa = Recipe("s", "Sopa de tortilla", language = "es")
+
+        val viewModel = RecipeDetailViewModel("s", FakeRepository { sopa }, FakeLanguageNames(appLanguage = "en-US"))
+
+        advanceUntilIdle()
+        assertEquals(LanguageLabel("es", "Español", "Spanish"), (viewModel.uiState.value as RecipeDetailUiState.Success).language)
     }
 
     @Test
     fun init_recipeNotFound_showsNotFoundError() = runTest(dispatcher) {
         val repository = FakeRepository { throw DataException(DataError.NotFound) }
 
-        val viewModel = RecipeDetailViewModel("gone", repository)
+        val viewModel = RecipeDetailViewModel("gone", repository, FakeLanguageNames())
         advanceUntilIdle()
 
         assertEquals(RecipeDetailUiState.Error(DataError.NotFound), viewModel.uiState.value)
@@ -70,7 +83,7 @@ class RecipeDetailViewModelTest {
     fun init_tooManyRequests_showsThatErrorWithoutRetrying() = runTest(dispatcher) {
         val repository = FakeRepository { throw DataException(DataError.TooManyRequests) }
 
-        val viewModel = RecipeDetailViewModel("a", repository)
+        val viewModel = RecipeDetailViewModel("a", repository, FakeLanguageNames())
         advanceUntilIdle()
 
         assertEquals(RecipeDetailUiState.Error(DataError.TooManyRequests), viewModel.uiState.value)
@@ -80,45 +93,45 @@ class RecipeDetailViewModelTest {
     @Test
     fun load_afterError_showsRecipe() = runTest(dispatcher) {
         val repository = FakeRepository { throw DataException(DataError.Network) }
-        val viewModel = RecipeDetailViewModel("a", repository)
+        val viewModel = RecipeDetailViewModel("a", repository, FakeLanguageNames())
         advanceUntilIdle()
         repository.result = { pancakes }
 
         viewModel.load()
         advanceUntilIdle()
 
-        assertEquals(RecipeDetailUiState.Success(pancakes), viewModel.uiState.value)
+        assertEquals(RecipeDetailUiState.Success(pancakes, language = english), viewModel.uiState.value)
     }
 
     @Test
     fun scaleTo_loadedRecipe_showsTheSameRecipeAtThatScale() = runTest(dispatcher) {
-        val viewModel = RecipeDetailViewModel("a", FakeRepository { pancakes })
+        val viewModel = RecipeDetailViewModel("a", FakeRepository { pancakes }, FakeLanguageNames())
         advanceUntilIdle()
 
         viewModel.scaleTo(RecipeScale.DOUBLE)
 
-        assertEquals(RecipeDetailUiState.Success(pancakes, RecipeScale.DOUBLE), viewModel.uiState.value)
+        assertEquals(RecipeDetailUiState.Success(pancakes, RecipeScale.DOUBLE, english), viewModel.uiState.value)
     }
 
     @Test
     fun scaleTo_beforeTheRecipeLoads_changesNothing() = runTest(dispatcher) {
-        val viewModel = RecipeDetailViewModel("a", FakeRepository { pancakes })
+        val viewModel = RecipeDetailViewModel("a", FakeRepository { pancakes }, FakeLanguageNames())
 
         viewModel.scaleTo(RecipeScale.DOUBLE)
 
         assertEquals(RecipeDetailUiState.Loading, viewModel.uiState.value)
         advanceUntilIdle()
-        assertEquals(RecipeDetailUiState.Success(pancakes, RecipeScale.ONE), viewModel.uiState.value)
+        assertEquals(RecipeDetailUiState.Success(pancakes, RecipeScale.ONE, english), viewModel.uiState.value)
     }
 
     @Test
     fun init_newViewModelForARecipe_startsAtTheRecipeAsWritten() = runTest(dispatcher) {
         val repository = FakeRepository { pancakes }
-        val first = RecipeDetailViewModel("a", repository)
+        val first = RecipeDetailViewModel("a", repository, FakeLanguageNames())
         advanceUntilIdle()
         first.scaleTo(RecipeScale.TRIPLE)
 
-        val reopened = RecipeDetailViewModel("a", repository)
+        val reopened = RecipeDetailViewModel("a", repository, FakeLanguageNames())
         advanceUntilIdle()
 
         assertEquals(RecipeScale.ONE, (reopened.uiState.value as RecipeDetailUiState.Success).scale)
