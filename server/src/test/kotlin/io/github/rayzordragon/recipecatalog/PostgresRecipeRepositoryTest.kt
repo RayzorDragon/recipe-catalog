@@ -208,7 +208,56 @@ class PostgresRecipeRepositoryTest {
 
         recipes.save(edited)
 
-        assertEquals(listOf(edited) + sampleRecipes.drop(1), recipes.all())
+        assertEquals(listOf(edited.copy(version = 2)) + sampleRecipes.drop(1), recipes.all())
+    }
+
+    @Test
+    fun save_newRecipe_isVersionOne() = withRepository { recipes ->
+        val recipe = Recipe("a", "A", "", version = 7, canEdit = true)
+
+        recipes.save(recipe)
+
+        assertEquals(recipe.copy(version = 1, canEdit = false), recipes.byId("a"))
+    }
+
+    @Test
+    fun update_storedVersion_savesItAsTheNextVersion() = withRepository { recipes ->
+        recipes.save(Recipe("a", "A", "", steps = listOf("Old.")))
+        val edited = Recipe("a", "A, better", "", steps = listOf("New."), version = 1)
+
+        val result = recipes.update(edited)
+
+        assertEquals(UpdateResult.Saved, result)
+        assertEquals(edited.copy(version = 2), recipes.byId("a"))
+    }
+
+    @Test
+    fun update_olderVersion_returnsStaleAndSavesNothing() = withRepository { recipes ->
+        recipes.save(Recipe("a", "A", "", steps = listOf("Old.")))
+        recipes.update(Recipe("a", "Edited on a phone", "", version = 1))
+
+        val result = recipes.update(Recipe("a", "Edited on a tablet", "", version = 1))
+
+        assertEquals(UpdateResult.Stale, result)
+        assertEquals("Edited on a phone", recipes.byId("a")?.title)
+        assertEquals(2, recipes.byId("a")?.version)
+    }
+
+    @Test
+    fun update_unknownId_returnsMissingAndAddsNothing() = withRepository { recipes ->
+        val result = recipes.update(Recipe("no-such-recipe", "A", ""))
+
+        assertEquals(UpdateResult.Missing, result)
+        assertNull(recipes.byId("no-such-recipe"))
+    }
+
+    @Test
+    fun update_ownedRecipe_keepsTheOwner() = withRepository { recipes ->
+        recipes.save(Recipe("a", "A", ""), ownerId = "ada")
+
+        recipes.update(Recipe("a", "A, edited", "", version = 1))
+
+        assertEquals(RecipeOwnership(ownerId = "ada"), recipes.ownership("a"))
     }
 
     @Test
@@ -238,7 +287,7 @@ class PostgresRecipeRepositoryTest {
 
         recipes.save(edited)
 
-        assertEquals(edited, recipes.byId("a"))
+        assertEquals(edited.copy(version = 2), recipes.byId("a"))
     }
 
     @Test
@@ -327,7 +376,7 @@ class PostgresRecipeRepositoryTest {
 
         recipes.save(edited)
 
-        assertEquals(edited, recipes.byId("a"))
+        assertEquals(edited.copy(version = 2), recipes.byId("a"))
     }
 
     @Test
@@ -404,7 +453,7 @@ class PostgresRecipeRepositoryTest {
 
         recipes.save(edited)
 
-        assertEquals(edited, recipes.byId("a"))
+        assertEquals(edited.copy(version = 2), recipes.byId("a"))
     }
 
     @Test

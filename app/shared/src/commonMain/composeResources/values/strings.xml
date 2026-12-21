@@ -65,6 +65,12 @@
     <!-- New recipe form (RC-45). Ingredients and steps are simple rows of text until RC-47 and RC-48. -->
     <string name="new_recipe_open">New recipe</string>
     <string name="new_recipe_title">New recipe</string>
+    <string name="edit_recipe_title">Edit recipe</string>
+    <string name="edit_recipe_conflict_title">Changed on another device</string>
+    <string name="edit_recipe_conflict_text">This recipe was saved somewhere else after you started editing. Save your changes over that version, or load it and drop your changes?</string>
+    <string name="edit_recipe_conflict_keep_mine">Save mine</string>
+    <string name="edit_recipe_conflict_load_saved">Load saved version</string>
+    <string name="recipe_detail_edit">Edit recipe</string>
     <string name="new_recipe_save">Save</string>
     <string name="new_recipe_saving">Saving</string>
     <string name="new_recipe_field_title">Title</string>

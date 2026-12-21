@@ -13,7 +13,14 @@ class FakeRecipeRepository(initial: List<Recipe> = emptyList()) : RecipeReposito
 
     override suspend fun save(recipe: Recipe, ownerId: String?) {
         if (recipe.id !in recipes) owners[recipe.id] = ownerId
-        recipes[recipe.id] = recipe
+        recipes[recipe.id] = recipe.copy(version = (recipes[recipe.id]?.version ?: 0) + 1, canEdit = false)
+    }
+
+    override suspend fun update(recipe: Recipe): UpdateResult {
+        val stored = recipes[recipe.id] ?: return UpdateResult.Missing
+        if (stored.version != recipe.version) return UpdateResult.Stale
+        recipes[recipe.id] = recipe.copy(version = recipe.version + 1, canEdit = false)
+        return UpdateResult.Saved
     }
 
     override suspend fun ownership(id: String) =

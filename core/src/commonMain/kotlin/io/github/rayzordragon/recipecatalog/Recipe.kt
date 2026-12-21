@@ -73,6 +73,18 @@ data class Recipe(
      * reading and ignores it when saving: it follows from the other recipes.
      */
     val usedIn: List<RecipeReference> = emptyList(),
+    /**
+     * Which save of the recipe this is: 1 when added, one more on each edit
+     * (RC-46). The server sets it. An edit sends the version it started from,
+     * and the server refuses it (409) if the recipe has been saved since.
+     */
+    val version: Int = 1,
+    /**
+     * True when the user who asked may edit the recipe: they sent a sign-in
+     * token and own it (RC-46). The server fills this in for `GET /recipes/{id}`
+     * and the answers to writes, and ignores it when saving.
+     */
+    val canEdit: Boolean = false,
 ) {
     companion object {
         /** The language of recipes written before [language] existed. */

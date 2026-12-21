@@ -2,6 +2,7 @@ package io.github.rayzordragon.recipecatalog
 
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.layout.findRootCoordinates
 import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.SemanticsActions
@@ -34,11 +35,11 @@ fun AtTextScale(fontScale: Float, content: @Composable () -> Unit) {
  * Fails if any text on screen is cut off: wrapped past its line limit,
  * ellipsized, or clipped by a container too small for it (such as a top bar
  * with a fixed height). Text a scrolling list has moved partly off screen is
- * left out, since scrolling shows it.
+ * left out, since scrolling shows it. Text in a dialog is measured against
+ * the dialog's window.
  */
 @OptIn(ExperimentalTestApi::class)
 fun ComposeUiTest.assertNoTextCutOff() {
-    val screen = onRoot(useUnmergedTree = true).fetchSemanticsNode().size
     val texts = onAllNodes(SemanticsMatcher.keyIsDefined(SemanticsProperties.Text), useUnmergedTree = true)
         .fetchSemanticsNodes()
     if (texts.isEmpty()) fail("Found no text on screen to check")
@@ -48,6 +49,7 @@ fun ComposeUiTest.assertNoTextCutOff() {
         val layout = node.textLayout()
         val position = node.layoutInfo.coordinates.positionInRoot()
         val size = node.layoutInfo.coordinates.size
+        val screen = node.layoutInfo.coordinates.findRootCoordinates().size
         val wholeOnScreen = position.x >= 0f && position.y >= 0f &&
             position.x + size.width <= screen.width && position.y + size.height <= screen.height
         when {

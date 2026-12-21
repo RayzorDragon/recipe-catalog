@@ -2,6 +2,8 @@ package io.github.rayzordragon.recipecatalog.recipes
 
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -10,6 +12,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
@@ -21,6 +24,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalFocusManager
@@ -39,6 +43,11 @@ import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.painterResource
 import org.jetbrains.compose.resources.stringResource
 import recipecatalog.app.shared.generated.resources.Res
+import recipecatalog.app.shared.generated.resources.edit_recipe_conflict_keep_mine
+import recipecatalog.app.shared.generated.resources.edit_recipe_conflict_load_saved
+import recipecatalog.app.shared.generated.resources.edit_recipe_conflict_text
+import recipecatalog.app.shared.generated.resources.edit_recipe_conflict_title
+import recipecatalog.app.shared.generated.resources.edit_recipe_title
 import recipecatalog.app.shared.generated.resources.error_too_many_requests
 import recipecatalog.app.shared.generated.resources.ic_add
 import recipecatalog.app.shared.generated.resources.ic_arrow_back
@@ -57,19 +66,24 @@ import recipecatalog.app.shared.generated.resources.new_recipe_servings_not_a_nu
 import recipecatalog.app.shared.generated.resources.new_recipe_step_label
 import recipecatalog.app.shared.generated.resources.new_recipe_step_required
 import recipecatalog.app.shared.generated.resources.new_recipe_title
+import recipecatalog.app.shared.generated.resources.recipe_detail_error
+import recipecatalog.app.shared.generated.resources.recipe_detail_not_found
 import recipecatalog.app.shared.generated.resources.recipe_ingredients_heading
 import recipecatalog.app.shared.generated.resources.recipe_steps_heading
 
 /**
- * The new recipe form (RC-45): title, servings, language by name, ingredient
- * rows with amounts and units ([IngredientEditor], RC-47), and step rows. Save stays off until everything required is
- * filled in; each field says what it still needs. Server errors show next to
- * their field.
+ * The recipe form, for a new recipe (RC-45) or an edit (RC-46): title,
+ * servings, language by name, ingredient rows with amounts and units
+ * ([IngredientEditor], RC-47), and step rows. Save stays off until everything
+ * required is filled in; each field says what it still needs. Server errors
+ * show next to their field. An edit first loads the recipe, with a retry if
+ * that fails, and asks what to do if the recipe was saved elsewhere meanwhile
+ * ([ConflictDialog]).
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun NewRecipeScreen(
-    uiState: NewRecipeUiState,
+fun RecipeFormScreen(
+    uiState: RecipeFormUiState,
     onBack: () -> Unit,
     onTitleChange: (String) -> Unit = {},
     onServingsChange: (String) -> Unit = {},
@@ -79,11 +93,16 @@ fun NewRecipeScreen(
     onStepChange: (row: Int, text: String) -> Unit = { _, _ -> },
     onAddStep: () -> Unit = {},
     onSave: () -> Unit = {},
+    onRetryLoad: () -> Unit = {},
+    onKeepMyChanges: () -> Unit = {},
+    onLoadSavedVersion: () -> Unit = {},
+    onDismissConflict: () -> Unit = {},
 ) {
+    if (uiState.conflict != null) ConflictDialog(onKeepMyChanges, onLoadSavedVersion, onDismissConflict)
     Scaffold(
         topBar = {
             TopAppBar(
-                title = { Text(stringResource(Res.string.new_recipe_title)) },
+                title = { Text(stringResource(if (uiState.editing) Res.string.edit_recipe_title else Res.string.new_recipe_title)) },
                 navigationIcon = {
                     IconButton(onClick = onBack) {
                         Icon(painterResource(Res.drawable.ic_arrow_back), contentDescription = stringResource(Res.string.navigate_back))
@@ -105,78 +124,131 @@ fun NewRecipeScreen(
             )
         },
     ) { padding ->
-        val focusManager = LocalFocusManager.current
-        Column(
-            Modifier
-                .fillMaxSize()
-                .padding(padding)
-                // Tapping outside a field closes the keyboard: iOS's number pad has no Return key.
-                .pointerInput(Unit) { detectTapGestures { focusManager.clearFocus() } }
-                .imePadding()
-                .verticalScroll(rememberScrollState())
-                .padding(MaterialTheme.spacing.medium),
-            verticalArrangement = Arrangement.spacedBy(MaterialTheme.spacing.small),
-        ) {
-            FormErrors(uiState)
-            val missing = uiState.missing
-            FormTextField(
-                value = uiState.title,
-                onValueChange = onTitleChange,
-                label = Res.string.new_recipe_field_title,
-                serverError = uiState.serverErrors[FormField.Title],
-                hint = Res.string.new_recipe_required.takeIf { MissingField.Title in missing },
-                capitalization = KeyboardCapitalization.Words,
-            )
-            FormTextField(
-                value = uiState.servings,
-                onValueChange = onServingsChange,
-                label = Res.string.new_recipe_field_servings,
-                serverError = uiState.serverErrors[FormField.Servings],
-                hint = when {
-                    MissingField.Servings in missing -> Res.string.new_recipe_required
-                    MissingField.ServingsNotANumber in missing -> Res.string.new_recipe_servings_not_a_number
-                    else -> null
-                },
-                keyboardType = KeyboardType.Number,
-            )
-            LanguageField(
-                selected = uiState.language,
-                languages = uiState.languages,
-                onSelect = onLanguageChange,
-            )
-            uiState.serverErrors[FormField.Language]?.let { ErrorText(it) }
-
-            SectionHeading(Res.string.recipe_ingredients_heading)
-            uiState.serverErrors[FormField.Ingredients]?.let { ErrorText(it) }
-            IngredientEditor(
-                ingredients = uiState.ingredients,
-                serverErrors = uiState.serverErrors,
-                showRequired = MissingField.Ingredient in missing,
-                callbacks = ingredientCallbacks,
-            )
-            AddRowButton(Res.string.new_recipe_add_ingredient, onAddIngredient)
-
-            SectionHeading(Res.string.recipe_steps_heading)
-            uiState.serverErrors[FormField.Steps]?.let { ErrorText(it) }
-            uiState.steps.forEachIndexed { row, text ->
-                FormTextField(
-                    value = text,
-                    onValueChange = { onStepChange(row, it) },
-                    label = Res.string.new_recipe_step_label,
-                    labelNumber = row + 1,
-                    serverError = uiState.serverErrors[FormField.StepRow(row)],
-                    hint = Res.string.new_recipe_step_required.takeIf { row == 0 && MissingField.Step in missing },
-                    singleLine = false,
-                )
+        val loadError = uiState.loadError
+        when {
+            uiState.loading -> Box(Modifier.fillMaxSize().padding(padding)) {
+                CircularProgressIndicator(Modifier.align(Alignment.Center))
             }
-            AddRowButton(Res.string.new_recipe_add_step, onAddStep)
+            loadError != null -> Box(Modifier.fillMaxSize().padding(padding)) {
+                when (loadError) {
+                    DataError.NotFound -> LoadError(Res.string.recipe_detail_not_found, onRetry = null, Modifier.align(Alignment.Center))
+                    DataError.TooManyRequests -> LoadError(Res.string.error_too_many_requests, onRetryLoad, Modifier.align(Alignment.Center))
+                    else -> LoadError(Res.string.recipe_detail_error, onRetryLoad, Modifier.align(Alignment.Center))
+                }
+            }
+            else -> FormContent(
+                uiState, padding, onTitleChange, onServingsChange, onLanguageChange,
+                ingredientCallbacks, onAddIngredient, onStepChange, onAddStep,
+            )
         }
     }
 }
 
+/** The form's fields, filled in from [uiState]. */
+@Composable
+private fun FormContent(
+    uiState: RecipeFormUiState,
+    padding: PaddingValues,
+    onTitleChange: (String) -> Unit,
+    onServingsChange: (String) -> Unit,
+    onLanguageChange: (tag: String) -> Unit,
+    ingredientCallbacks: IngredientEditorCallbacks,
+    onAddIngredient: () -> Unit,
+    onStepChange: (row: Int, text: String) -> Unit,
+    onAddStep: () -> Unit,
+) {
+    val focusManager = LocalFocusManager.current
+    Column(
+        Modifier
+            .fillMaxSize()
+            .padding(padding)
+            // Tapping outside a field closes the keyboard: iOS's number pad has no Return key.
+            .pointerInput(Unit) { detectTapGestures { focusManager.clearFocus() } }
+            .imePadding()
+            .verticalScroll(rememberScrollState())
+            .padding(MaterialTheme.spacing.medium),
+        verticalArrangement = Arrangement.spacedBy(MaterialTheme.spacing.small),
+    ) {
+        FormErrors(uiState)
+        val missing = uiState.missing
+        FormTextField(
+            value = uiState.title,
+            onValueChange = onTitleChange,
+            label = Res.string.new_recipe_field_title,
+            serverError = uiState.serverErrors[FormField.Title],
+            hint = Res.string.new_recipe_required.takeIf { MissingField.Title in missing },
+            capitalization = KeyboardCapitalization.Words,
+        )
+        FormTextField(
+            value = uiState.servings,
+            onValueChange = onServingsChange,
+            label = Res.string.new_recipe_field_servings,
+            serverError = uiState.serverErrors[FormField.Servings],
+            hint = when {
+                MissingField.Servings in missing -> Res.string.new_recipe_required
+                MissingField.ServingsNotANumber in missing -> Res.string.new_recipe_servings_not_a_number
+                else -> null
+            },
+            keyboardType = KeyboardType.Number,
+        )
+        LanguageField(
+            selected = uiState.language,
+            languages = uiState.languages,
+            onSelect = onLanguageChange,
+        )
+        uiState.serverErrors[FormField.Language]?.let { ErrorText(it) }
+
+        SectionHeading(Res.string.recipe_ingredients_heading)
+        uiState.serverErrors[FormField.Ingredients]?.let { ErrorText(it) }
+        IngredientEditor(
+            ingredients = uiState.ingredients,
+            serverErrors = uiState.serverErrors,
+            showRequired = MissingField.Ingredient in missing,
+            callbacks = ingredientCallbacks,
+        )
+        AddRowButton(Res.string.new_recipe_add_ingredient, onAddIngredient)
+
+        SectionHeading(Res.string.recipe_steps_heading)
+        uiState.serverErrors[FormField.Steps]?.let { ErrorText(it) }
+        uiState.steps.forEachIndexed { row, text ->
+            FormTextField(
+                value = text,
+                onValueChange = { onStepChange(row, it) },
+                label = Res.string.new_recipe_step_label,
+                labelNumber = row + 1,
+                serverError = uiState.serverErrors[FormField.StepRow(row)],
+                hint = Res.string.new_recipe_step_required.takeIf { row == 0 && MissingField.Step in missing },
+                singleLine = false,
+            )
+        }
+        AddRowButton(Res.string.new_recipe_add_step, onAddStep)
+    }
+}
+
+/**
+ * Asks what to do when the recipe was saved somewhere else after this edit
+ * started (RC-46 AC3): keep these changes and save them over it, or load the
+ * saved version instead. Either way it's the user's choice; nothing is lost
+ * without asking.
+ */
+@Composable
+private fun ConflictDialog(onKeepMine: () -> Unit, onLoadSaved: () -> Unit, onDismiss: () -> Unit) {
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(stringResource(Res.string.edit_recipe_conflict_title)) },
+        text = { Text(stringResource(Res.string.edit_recipe_conflict_text)) },
+        confirmButton = {
+            TextButton(onClick = onKeepMine) { Text(stringResource(Res.string.edit_recipe_conflict_keep_mine)) }
+        },
+        dismissButton = {
+            TextButton(onClick = onLoadSaved) { Text(stringResource(Res.string.edit_recipe_conflict_load_saved)) }
+        },
+    )
+}
+
 /** Why saving failed when it wasn't one field: offline, signed out, or fields the form doesn't show. */
 @Composable
-private fun FormErrors(uiState: NewRecipeUiState) {
+private fun FormErrors(uiState: RecipeFormUiState) {
     val message = when (uiState.error) {
         null -> null
         DataError.Network -> Res.string.new_recipe_error_network

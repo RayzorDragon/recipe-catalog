@@ -1,5 +1,14 @@
 package io.github.rayzordragon.recipecatalog.recipes
 
+import io.github.rayzordragon.recipecatalog.Recipe
+import recipecatalog.app.shared.generated.resources.new_recipe_title
+import recipecatalog.app.shared.generated.resources.retry
+import recipecatalog.app.shared.generated.resources.recipe_detail_error
+import recipecatalog.app.shared.generated.resources.edit_recipe_conflict_load_saved
+import recipecatalog.app.shared.generated.resources.edit_recipe_conflict_keep_mine
+import recipecatalog.app.shared.generated.resources.edit_recipe_conflict_text
+import recipecatalog.app.shared.generated.resources.edit_recipe_conflict_title
+import recipecatalog.app.shared.generated.resources.edit_recipe_title
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -60,10 +69,10 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 
 @OptIn(ExperimentalTestApi::class)
-class NewRecipeScreenTest : ScreenTest() {
+class RecipeFormScreenTest : ScreenTest() {
 
     private val names = FakeLanguageNames(appLanguage = "en-US")
-    private val empty = NewRecipeUiState(language = names.label("en"), languages = names.recipeLanguages())
+    private val empty = RecipeFormUiState(language = names.label("en"), languages = names.recipeLanguages())
     private val filled = empty.copy(
         title = "Tomato Soup",
         servings = "4",
@@ -76,7 +85,7 @@ class NewRecipeScreenTest : ScreenTest() {
 
     @Test
     fun content_emptyForm_labelsEveryFieldAndSaysWhatsMissing() = runComposeUiTest {
-        setContent { NewRecipeScreen(empty, onBack = {}) }
+        setContent { RecipeFormScreen(empty, onBack = {}) }
 
         onNodeWithText(getString(Res.string.new_recipe_field_title)).assertIsDisplayed()
         onNodeWithText(getString(Res.string.new_recipe_field_servings)).assertIsDisplayed()
@@ -90,14 +99,14 @@ class NewRecipeScreenTest : ScreenTest() {
 
     @Test
     fun content_somethingMissing_saveIsOff() = runComposeUiTest {
-        setContent { NewRecipeScreen(filled.copy(steps = listOf(" ")), onBack = {}) }
+        setContent { RecipeFormScreen(filled.copy(steps = listOf(" ")), onBack = {}) }
 
         onNodeWithText(getString(Res.string.new_recipe_save)).assertIsNotEnabled()
     }
 
     @Test
     fun content_servingsNotANumber_saysSo() = runComposeUiTest {
-        setContent { NewRecipeScreen(filled.copy(servings = "two"), onBack = {}) }
+        setContent { RecipeFormScreen(filled.copy(servings = "two"), onBack = {}) }
 
         onNodeWithText(getString(Res.string.new_recipe_servings_not_a_number)).assertIsDisplayed()
     }
@@ -105,7 +114,7 @@ class NewRecipeScreenTest : ScreenTest() {
     @Test
     fun content_filledIn_saveIsOnAndReportsTheTap() = runComposeUiTest {
         var saves = 0
-        setContent { NewRecipeScreen(filled, onBack = {}, onSave = { saves++ }) }
+        setContent { RecipeFormScreen(filled, onBack = {}, onSave = { saves++ }) }
 
         onNodeWithText(getString(Res.string.new_recipe_save)).assertIsEnabled().performClick()
 
@@ -114,7 +123,7 @@ class NewRecipeScreenTest : ScreenTest() {
 
     @Test
     fun content_saving_showsProgressInsteadOfSave() = runComposeUiTest {
-        setContent { NewRecipeScreen(filled.copy(saving = true), onBack = {}) }
+        setContent { RecipeFormScreen(filled.copy(saving = true), onBack = {}) }
 
         onNodeWithContentDescription(getString(Res.string.new_recipe_saving)).assertIsDisplayed()
         onNodeWithText(getString(Res.string.new_recipe_save)).assertDoesNotExist()
@@ -131,7 +140,7 @@ class NewRecipeScreenTest : ScreenTest() {
             fun change(key: Long, change: IngredientDraft.() -> IngredientDraft) {
                 state = state.copy(ingredients = state.ingredients.map { if (it.key == key) it.change() else it })
             }
-            NewRecipeScreen(
+            RecipeFormScreen(
                 state,
                 onBack = {},
                 onTitleChange = { typed += "title:$it"; state = state.copy(title = it) },
@@ -156,7 +165,7 @@ class NewRecipeScreenTest : ScreenTest() {
     @Test
     fun content_addButtons_reportTheTaps() = runComposeUiTest {
         val taps = mutableListOf<String>()
-        setContent { NewRecipeScreen(filled, onBack = {}, onAddIngredient = { taps += "ingredient" }, onAddStep = { taps += "step" }) }
+        setContent { RecipeFormScreen(filled, onBack = {}, onAddIngredient = { taps += "ingredient" }, onAddStep = { taps += "step" }) }
 
         onNodeWithText(getString(Res.string.new_recipe_add_ingredient)).performScrollTo().performClick()
         onNodeWithText(getString(Res.string.new_recipe_add_step)).performScrollTo().performClick()
@@ -167,7 +176,7 @@ class NewRecipeScreenTest : ScreenTest() {
     @Test
     fun content_languagePicked_reportsItsCode() = runComposeUiTest {
         val picked = mutableListOf<String>()
-        setContent { NewRecipeScreen(filled, onBack = {}, onLanguageChange = { picked += it }) }
+        setContent { RecipeFormScreen(filled, onBack = {}, onLanguageChange = { picked += it }) }
         onNodeWithText("English").performClick()
 
         onNodeWithText("Français").performClick()
@@ -186,7 +195,7 @@ class NewRecipeScreenTest : ScreenTest() {
             otherErrors = listOf("Yield can't be empty."),
         )
 
-        setContent { NewRecipeScreen(state, onBack = {}) }
+        setContent { RecipeFormScreen(state, onBack = {}) }
 
         onNodeWithText("Yield can't be empty.").assertIsDisplayed()
         onNodeWithText("Servings must be at most 100.").assertIsDisplayed()
@@ -197,7 +206,7 @@ class NewRecipeScreenTest : ScreenTest() {
 
     @Test
     fun content_unitPickerOpened_offersNoUnitAndEveryUnit() = runComposeUiTest {
-        setContent { NewRecipeScreen(filled, onBack = {}) }
+        setContent { RecipeFormScreen(filled, onBack = {}) }
 
         onNodeWithContentDescription(getString(Res.string.new_recipe_ingredient_unit_spoken, "2")).performScrollTo().performClick()
 
@@ -211,7 +220,7 @@ class NewRecipeScreenTest : ScreenTest() {
     @Test
     fun content_unitPicked_reportsItsCode() = runComposeUiTest {
         val picked = mutableListOf<Pair<Long, String?>>()
-        setContent { NewRecipeScreen(filled, onBack = {}, ingredientCallbacks = IngredientEditorCallbacks(onUnitChange = { key, unit -> picked += key to unit })) }
+        setContent { RecipeFormScreen(filled, onBack = {}, ingredientCallbacks = IngredientEditorCallbacks(onUnitChange = { key, unit -> picked += key to unit })) }
         onNodeWithContentDescription(getString(Res.string.new_recipe_ingredient_unit_spoken, "2")).performScrollTo().performClick()
 
         onNode(hasText(getPluralString(Res.plurals.unit_tbsp_spoken, 2)) and hasAnyAncestor(isPopup())).performClick()
@@ -221,7 +230,7 @@ class NewRecipeScreenTest : ScreenTest() {
 
     @Test
     fun content_ingredientWithAUnit_showsItsFullName() = runComposeUiTest {
-        setContent { NewRecipeScreen(filled, onBack = {}) }
+        setContent { RecipeFormScreen(filled, onBack = {}) }
 
         onNodeWithText(getPluralString(Res.plurals.unit_cup_spoken, 2)).performScrollTo().assertIsDisplayed()
         onNodeWithText(getString(Res.string.new_recipe_unit_none)).performScrollTo().assertIsDisplayed()
@@ -231,7 +240,7 @@ class NewRecipeScreenTest : ScreenTest() {
     fun content_amountThatIsntOne_saysHowToWriteIt() = runComposeUiTest {
         val state = filled.copy(ingredients = listOf(IngredientDraft(key = 0, name = "flour", quantity = "lots")))
 
-        setContent { NewRecipeScreen(state, onBack = {}) }
+        setContent { RecipeFormScreen(state, onBack = {}) }
 
         onNodeWithText(getString(Res.string.new_recipe_amount_invalid)).performScrollTo().assertIsDisplayed()
         onNodeWithText(getString(Res.string.new_recipe_save)).assertIsNotEnabled()
@@ -240,7 +249,7 @@ class NewRecipeScreenTest : ScreenTest() {
     @Test
     fun content_removeTapped_reportsTheRow() = runComposeUiTest {
         val removed = mutableListOf<Long>()
-        setContent { NewRecipeScreen(filled, onBack = {}, ingredientCallbacks = IngredientEditorCallbacks(onRemove = { removed += it })) }
+        setContent { RecipeFormScreen(filled, onBack = {}, ingredientCallbacks = IngredientEditorCallbacks(onRemove = { removed += it })) }
 
         onNodeWithContentDescription(getString(Res.string.new_recipe_ingredient_remove, "2")).performScrollTo().performClick()
 
@@ -250,7 +259,7 @@ class NewRecipeScreenTest : ScreenTest() {
     @Test
     fun content_screenReaderMoveActions_reportTheMove() = runComposeUiTest {
         val moves = mutableListOf<Pair<Int, Int>>()
-        setContent { NewRecipeScreen(filled, onBack = {}, ingredientCallbacks = IngredientEditorCallbacks(onMove = { from, to -> moves += from to to })) }
+        setContent { RecipeFormScreen(filled, onBack = {}, ingredientCallbacks = IngredientEditorCallbacks(onMove = { from, to -> moves += from to to })) }
         val moveUp = getString(Res.string.new_recipe_ingredient_move_up)
         val moveDown = getString(Res.string.new_recipe_ingredient_move_down)
         val first = onNode(hasSetTextAction() and hasText(getString(Res.string.new_recipe_ingredient_label, "1")))
@@ -266,14 +275,14 @@ class NewRecipeScreenTest : ScreenTest() {
 
     @Test
     fun content_offline_saysSo() = runComposeUiTest {
-        setContent { NewRecipeScreen(filled.copy(error = DataError.Network), onBack = {}) }
+        setContent { RecipeFormScreen(filled.copy(error = DataError.Network), onBack = {}) }
 
         onNodeWithText(getString(Res.string.new_recipe_error_network)).assertIsDisplayed()
     }
 
     @Test
     fun content_signedOut_asksToSignIn() = runComposeUiTest {
-        setContent { NewRecipeScreen(filled.copy(error = DataError.Unauthorized), onBack = {}) }
+        setContent { RecipeFormScreen(filled.copy(error = DataError.Unauthorized), onBack = {}) }
 
         onNodeWithText(getString(Res.string.new_recipe_error_signed_out)).assertIsDisplayed()
     }
@@ -282,7 +291,7 @@ class NewRecipeScreenTest : ScreenTest() {
     fun content_textAt200Percent_cutsNoTextOff() = runComposeUiTest {
         setContent {
             AtTextScale(LARGEST_SUPPORTED_TEXT_SCALE) {
-                NewRecipeScreen(
+                RecipeFormScreen(
                     filled.copy(
                         title = "Slow-roasted tomato and red pepper soup",
                         servings = "",
@@ -298,6 +307,66 @@ class NewRecipeScreenTest : ScreenTest() {
             }
         }
 
+        assertNoTextCutOff()
+    }
+
+    @Test
+    fun content_editing_saysEditRecipe() = runComposeUiTest {
+        setContent { RecipeFormScreen(filled.copy(editing = true), onBack = {}) }
+
+        onNodeWithText(getString(Res.string.edit_recipe_title)).assertIsDisplayed()
+        onNodeWithText(getString(Res.string.new_recipe_title)).assertDoesNotExist()
+    }
+
+    @Test
+    fun content_editLoadFailed_explainsAndRetries() = runComposeUiTest {
+        var retries = 0
+        setContent { RecipeFormScreen(empty.copy(editing = true, loadError = DataError.Network), onBack = {}, onRetryLoad = { retries++ }) }
+
+        onNodeWithText(getString(Res.string.recipe_detail_error)).assertIsDisplayed()
+        onNodeWithText(getString(Res.string.retry)).performClick()
+
+        assertEquals(1, retries)
+    }
+
+    @Test
+    fun content_conflictKeepMine_reportsIt() = runComposeUiTest {
+        var kept = 0
+        setContent { RecipeFormScreen(filled.copy(editing = true, conflict = Recipe("soup", "Soup")), onBack = {}, onKeepMyChanges = { kept++ }) }
+
+        onNodeWithText(getString(Res.string.edit_recipe_conflict_title)).assertIsDisplayed()
+        onNodeWithText(getString(Res.string.edit_recipe_conflict_keep_mine)).performClick()
+
+        assertEquals(1, kept)
+    }
+
+    @Test
+    fun content_conflictLoadSaved_reportsIt() = runComposeUiTest {
+        var loads = 0
+        setContent { RecipeFormScreen(filled.copy(editing = true, conflict = Recipe("soup", "Soup")), onBack = {}, onLoadSavedVersion = { loads++ }) }
+
+        onNodeWithText(getString(Res.string.edit_recipe_conflict_load_saved)).performClick()
+
+        assertEquals(1, loads)
+    }
+
+    @Test
+    fun content_conflictAt200Percent_cutsNoTextOff() = runComposeUiTest {
+        setContent {
+            AtTextScale(LARGEST_SUPPORTED_TEXT_SCALE) {
+                RecipeFormScreen(filled.copy(editing = true, conflict = Recipe("soup", "Soup")), onBack = {})
+            }
+        }
+
+        onNodeWithText(getString(Res.string.edit_recipe_conflict_text)).assertIsDisplayed()
+        assertNoTextCutOff()
+    }
+
+    @Test
+    fun content_firstRowNamedAt200Percent_cutsNoTextOff() = runComposeUiTest {
+        setContent { AtTextScale(LARGEST_SUPPORTED_TEXT_SCALE) { RecipeFormScreen(filled, onBack = {}) } }
+
+        onNodeWithText(getString(Res.string.new_recipe_ingredient_label, "1")).assertIsDisplayed()
         assertNoTextCutOff()
     }
 }

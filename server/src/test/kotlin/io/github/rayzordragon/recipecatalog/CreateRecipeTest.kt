@@ -44,8 +44,8 @@ class CreateRecipeTest {
 
         assertEquals(HttpStatusCode.Created, response.status)
         val created: Recipe = response.body()
-        assertEquals(soup.copy(id = created.id), created)
-        assertEquals(created, runBlocking { recipes.byId(created.id) })
+        assertEquals(soup.copy(id = created.id, canEdit = true), created)
+        assertEquals(created.copy(canEdit = false), runBlocking { recipes.byId(created.id) })
     }
 
     @Test

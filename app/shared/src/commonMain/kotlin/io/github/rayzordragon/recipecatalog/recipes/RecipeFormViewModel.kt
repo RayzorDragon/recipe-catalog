@@ -23,7 +23,7 @@ import kotlin.coroutines.cancellation.CancellationException
 enum class MissingField { Title, Servings, ServingsNotANumber, Ingredient, Step }
 
 /**
- * What the new recipe form shows (RC-45). Each ingredient row has a name,
+ * What the recipe form shows, for a new recipe (RC-45) or an edit (RC-46). Each ingredient row has a name,
  * amount, unit and note (RC-47); steps are rows of text. Blank rows are left
  * out when saving. Errors the server
  * returned sit next to their field until that field is changed; anything the
@@ -34,10 +34,17 @@ enum class MissingField { Title, Servings, ServingsNotANumber, Ingredient, Step 
  * @param serverErrors the server's message for each field it rejected, keyed by [FormField].
  * @param otherErrors server messages for fields the form doesn't show.
  * @param error why saving failed, when it wasn't the fields (offline, signed out).
- * @param createdRecipeId set once the recipe is saved: the screen opens it,
- *   then calls [NewRecipeViewModel.createdRecipeOpened].
+ * @param editing true when changing a stored recipe, false for a new one.
+ * @param loading true while an edit loads the recipe to fill the form with.
+ * @param loadError why that failed; the screen offers a retry.
+ * @param conflict set when the recipe was saved somewhere else since the edit
+ *   started: the stored recipe. The screen asks whether to keep these changes
+ *   ([RecipeFormViewModel.keepMyChanges]) or load that one
+ *   ([RecipeFormViewModel.loadSavedVersion]).
+ * @param savedRecipeId set once the recipe is saved: the screen opens it (new)
+ *   or goes back to it (edit), then calls [RecipeFormViewModel.savedRecipeOpened].
  */
-data class NewRecipeUiState(
+data class RecipeFormUiState(
     val title: String = "",
     val servings: String = "",
     val languageTag: String = Recipe.DEFAULT_LANGUAGE,
@@ -49,7 +56,11 @@ data class NewRecipeUiState(
     val otherErrors: List<String> = emptyList(),
     val saving: Boolean = false,
     val error: DataError? = null,
-    val createdRecipeId: String? = null,
+    val editing: Boolean = false,
+    val loading: Boolean = false,
+    val loadError: DataError? = null,
+    val conflict: Recipe? = null,
+    val savedRecipeId: String? = null,
 ) {
     /** What still needs filling in before Save is allowed. */
     val missing: Set<MissingField>
@@ -64,7 +75,8 @@ data class NewRecipeUiState(
             if (steps.all { it.isBlank() }) add(MissingField.Step)
         }
 
-    val canSave: Boolean get() = missing.isEmpty() && ingredients.all { it.problem == null } && !saving
+    val canSave: Boolean
+        get() = missing.isEmpty() && ingredients.all { it.problem == null } && !saving && !loading && loadError == null
 }
 
 /** The fields of an ingredient row. */
@@ -86,28 +98,81 @@ sealed interface FormField {
 }
 
 /**
- * Runs the new recipe form (RC-45). The language starts as the app's language
- * when it's offered (RC-108). [save] sends the recipe; on success
- * [NewRecipeUiState.createdRecipeId] says which recipe to open.
+ * Runs the recipe form. With no [recipeId] it adds a new recipe (RC-45); the
+ * language starts as the app's language when it's offered (RC-108). With one
+ * it edits that recipe (RC-46): it loads it, fills the form, and saves over it,
+ * keeping what the form doesn't show (notes, source, tags…) as stored. [save]
+ * sends the recipe; on success [RecipeFormUiState.savedRecipeId] says which
+ * recipe was saved.
  */
-class NewRecipeViewModel(
+class RecipeFormViewModel(
+    private val recipeId: String?,
     private val repository: RecipeRepository,
     private val languageNames: LanguageNames,
 ) : ViewModel() {
 
     private val _uiState = MutableStateFlow(
         languageNames.newRecipeLanguage().let { tag ->
-            NewRecipeUiState(
+            RecipeFormUiState(
                 languageTag = tag,
                 language = languageNames.label(tag),
                 languages = languageNames.recipeLanguages(),
+                editing = recipeId != null,
             )
         },
     )
-    val uiState: StateFlow<NewRecipeUiState> = _uiState.asStateFlow()
+    val uiState: StateFlow<RecipeFormUiState> = _uiState.asStateFlow()
 
     /** The [IngredientDraft.key] for the next new row; row 0 has key 0. */
     private var nextKey = 1L
+
+    /**
+     * When editing, the stored recipe the form started from: its version goes
+     * with the save, and the fields the form doesn't show are saved as they are.
+     */
+    private var stored: Recipe? = null
+
+    init {
+        if (recipeId != null) load()
+    }
+
+    /** Loads the recipe to edit and fills the form with it; also the retry after a failed load. */
+    fun load() {
+        val id = recipeId ?: return
+        _uiState.update { it.copy(loading = true, loadError = null) }
+        viewModelScope.launch {
+            try {
+                fill(repository.getRecipe(id))
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: DataException) {
+                _uiState.update { it.copy(loading = false, loadError = e.error) }
+            }
+        }
+    }
+
+    /** Puts [recipe] in the form, replacing whatever was typed. */
+    private fun fill(recipe: Recipe) {
+        stored = recipe
+        val ingredients = recipe.ingredients.mapIndexed { index, ingredient -> IngredientDraft.from(index.toLong(), ingredient) }
+        nextKey = ingredients.size.toLong().coerceAtLeast(1)
+        _uiState.update {
+            it.copy(
+                title = recipe.title,
+                servings = recipe.servings?.toString().orEmpty(),
+                languageTag = recipe.language,
+                language = languageNames.label(recipe.language),
+                ingredients = ingredients.ifEmpty { listOf(IngredientDraft(0)) },
+                steps = recipe.steps.ifEmpty { listOf("") },
+                serverErrors = emptyMap(),
+                otherErrors = emptyList(),
+                error = null,
+                loading = false,
+                loadError = null,
+                conflict = null,
+            )
+        }
+    }
 
     fun setTitle(title: String) = edit(FormField.Title) { copy(title = title) }
 
@@ -158,8 +223,8 @@ class NewRecipeViewModel(
         if (!state.canSave) return
         val sentIngredients = state.ingredients.filterNot { it.isBlank }
         val stepRows = state.steps.indices.filter { state.steps[it].isNotBlank() }
-        val recipe = Recipe(
-            id = "",
+        val base = stored
+        val recipe = (base ?: Recipe(id = "", title = "")).copy(
             title = state.title.trim(),
             ingredients = sentIngredients.map(IngredientDraft::toIngredient),
             steps = stepRows.map { state.steps[it].trim() },
@@ -169,14 +234,16 @@ class NewRecipeViewModel(
         _uiState.update { it.copy(saving = true, error = null, serverErrors = emptyMap(), otherErrors = emptyList()) }
         viewModelScope.launch {
             try {
-                val created = repository.createRecipe(recipe)
-                _uiState.update { it.copy(saving = false, createdRecipeId = created.id) }
+                val saved = if (base == null) repository.createRecipe(recipe) else repository.updateRecipe(recipe)
+                _uiState.update { it.copy(saving = false, savedRecipeId = saved.id) }
             } catch (e: CancellationException) {
                 throw e
             } catch (e: DataException) {
                 val error = e.error
                 _uiState.update {
-                    if (error is DataError.Invalid) {
+                    if (error is DataError.Conflict) {
+                        it.copy(saving = false, conflict = error.current)
+                    } else if (error is DataError.Invalid) {
                         val ingredientKeys = sentIngredients.map(IngredientDraft::key)
                         val (onForm, other) = error.errors.partition { fieldOf(it, ingredientKeys, stepRows) != null }
                         it.copy(
@@ -192,8 +259,28 @@ class NewRecipeViewModel(
         }
     }
 
+    /**
+     * After a conflict: saves what's in the form over the version saved
+     * elsewhere. The fields the form doesn't show are taken from that version.
+     */
+    fun keepMyChanges() {
+        val current = _uiState.value.conflict ?: return
+        stored = current
+        _uiState.update { it.copy(conflict = null) }
+        save()
+    }
+
+    /** After a conflict: drops the changes in the form and loads the version saved elsewhere. */
+    fun loadSavedVersion() {
+        val current = _uiState.value.conflict ?: return
+        fill(current)
+    }
+
+    /** After a conflict: closes the question and goes on editing. Saving again asks again. */
+    fun dismissConflict() = _uiState.update { it.copy(conflict = null) }
+
     /** The screen opened the saved recipe; forget it so it isn't opened twice. */
-    fun createdRecipeOpened() = _uiState.update { it.copy(createdRecipeId = null) }
+    fun savedRecipeOpened() = _uiState.update { it.copy(savedRecipeId = null) }
 
     private fun editIngredient(key: Long, part: IngredientPart, change: IngredientDraft.() -> IngredientDraft) =
         edit(FormField.Ingredient(key, part), FormField.Ingredients) {
@@ -201,7 +288,7 @@ class NewRecipeViewModel(
         }
 
     /** Applies [change] and clears the server's errors for [fields], which the user is changing. */
-    private fun edit(vararg fields: FormField, change: NewRecipeUiState.() -> NewRecipeUiState) =
+    private fun edit(vararg fields: FormField, change: RecipeFormUiState.() -> RecipeFormUiState) =
         _uiState.update { it.change().copy(serverErrors = it.serverErrors - fields.toSet(), error = null) }
 }
 

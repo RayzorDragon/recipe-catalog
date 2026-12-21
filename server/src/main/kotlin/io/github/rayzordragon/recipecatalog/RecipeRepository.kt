@@ -41,15 +41,30 @@ interface RecipeRepository {
      * [ownerId] is the Firebase uid of the user adding it, stored only when
      * the recipe is new: replacing a recipe never changes its owner. Null
      * leaves a new recipe with no owner, which nobody can change.
+     *
+     * A new recipe is version 1; replacing one adds 1 to its stored version,
+     * whatever [Recipe.version] says. [Recipe.canEdit] is ignored.
      */
     suspend fun save(recipe: Recipe, ownerId: String? = null)
+
+    /**
+     * Saves [recipe] over the stored one, like [save], but only if the stored
+     * one is still [Recipe.version]: the version the edit started from (RC-46).
+     * Returns [UpdateResult.Saved], [UpdateResult.Stale] if it has been saved
+     * since (nothing is written), or [UpdateResult.Missing] if there's no such
+     * recipe.
+     */
+    suspend fun update(recipe: Recipe): UpdateResult
 
     /** Who owns recipe [id], or null if there's no such recipe. */
     suspend fun ownership(id: String): RecipeOwnership?
 }
 
+/** What [RecipeRepository.update] did. */
+enum class UpdateResult { Saved, Stale, Missing }
 
-/** The `recipes` table, created by V1; V5 added notes, language and source, V6 servings and yield, V8 times, V10 the owner. */
+
+/** The `recipes` table, created by V1; V5 added notes, language and source, V6 servings and yield, V8 times, V10 the owner, V14 the version. */
 private object RecipesTable : Table("recipes") {
     val id = text("id")
     val title = text("title")
@@ -64,6 +79,7 @@ private object RecipesTable : Table("recipes") {
     val cookMinutes = integer("cook_minutes").nullable()
     val totalMinutes = integer("total_minutes").nullable()
     val ownerId = text("owner_id").nullable()
+    val version = integer("version")
     val addedOrder = long("added_order").databaseGenerated()
     override val primaryKey = PrimaryKey(id)
 }
@@ -145,53 +161,74 @@ class PostgresRecipeRepository(dataSource: DataSource) : RecipeRepository {
             )
     }
 
-    override suspend fun save(recipe: Recipe, ownerId: String?) {
+    override suspend fun save(recipe: Recipe, ownerId: String?) = query {
+        write(recipe, ownerId, version = (lockedVersion(recipe.id) ?: 0) + 1)
+    }
+
+    override suspend fun update(recipe: Recipe): UpdateResult = query {
+        // The row lock makes two edits of the same version wait in turn: the second then sees the first's version.
+        when (lockedVersion(recipe.id)) {
+            null -> UpdateResult.Missing
+            recipe.version -> UpdateResult.Saved.also { write(recipe, ownerId = null, version = recipe.version + 1) }
+            else -> UpdateResult.Stale
+        }
+    }
+
+    /** Recipe [id]'s stored version, locking its row until the transaction ends; null if there's none. */
+    private fun lockedVersion(id: String): Int? =
+        RecipesTable.select(RecipesTable.version)
+            .where { RecipesTable.id eq id }
+            .forUpdate()
+            .singleOrNull()
+            ?.get(RecipesTable.version)
+
+    /** Adds or replaces [recipe] as [version]. Call it inside a transaction. */
+    private fun write(recipe: Recipe, ownerId: String?, version: Int) {
         val normalized = recipe.normalized()
-        query {
-            // The owner is set when the row is added and kept when it's replaced.
-            RecipesTable.upsert(onUpdateExclude = listOf(RecipesTable.ownerId)) {
-                it[id] = recipe.id
-                it[title] = recipe.title
-                it[notes] = recipe.notes
-                it[language] = recipe.language
-                it[sourceName] = recipe.source?.name
-                it[sourceAuthor] = recipe.source?.author
-                it[sourceUrl] = recipe.source?.url
-                it[servings] = recipe.servings
-                it[yieldLabel] = recipe.yieldLabel
-                it[prepMinutes] = recipe.prepMinutes
-                it[cookMinutes] = recipe.cookMinutes
-                it[totalMinutes] = recipe.totalMinutes
-                it[RecipesTable.ownerId] = ownerId
-            }
-            // Replace the whole lists: simpler than diffing, and keeps positions 0..n-1.
-            IngredientsTable.deleteWhere { recipeId eq recipe.id }
-            IngredientsTable.batchInsert(recipe.ingredients.withIndex()) { (index, ingredient) ->
-                this[IngredientsTable.recipeId] = recipe.id
-                this[IngredientsTable.position] = index
-                this[IngredientsTable.name] = ingredient.name
-                this[IngredientsTable.quantity] = ingredient.quantity
-                this[IngredientsTable.unit] = ingredient.unit
-                this[IngredientsTable.note] = ingredient.note
-                this[IngredientsTable.linkedRecipeId] = ingredient.recipeId
-            }
-            StepsTable.deleteWhere { recipeId eq recipe.id }
-            StepsTable.batchInsert(recipe.steps.withIndex()) { (index, step) ->
-                this[StepsTable.recipeId] = recipe.id
-                this[StepsTable.position] = index
-                this[StepsTable.text] = step
-            }
-            EquipmentTable.deleteWhere { recipeId eq recipe.id }
-            EquipmentTable.batchInsert(normalized.equipment.withIndex()) { (index, item) ->
-                this[EquipmentTable.recipeId] = recipe.id
-                this[EquipmentTable.position] = index
-                this[EquipmentTable.name] = item
-            }
-            TagsTable.deleteWhere { recipeId eq recipe.id }
-            TagsTable.batchInsert(normalized.tags) { tag ->
-                this[TagsTable.recipeId] = recipe.id
-                this[TagsTable.tag] = tag
-            }
+        // The owner is set when the row is added and kept when it's replaced.
+        RecipesTable.upsert(onUpdateExclude = listOf(RecipesTable.ownerId)) {
+            it[id] = recipe.id
+            it[title] = recipe.title
+            it[notes] = recipe.notes
+            it[language] = recipe.language
+            it[sourceName] = recipe.source?.name
+            it[sourceAuthor] = recipe.source?.author
+            it[sourceUrl] = recipe.source?.url
+            it[servings] = recipe.servings
+            it[yieldLabel] = recipe.yieldLabel
+            it[prepMinutes] = recipe.prepMinutes
+            it[cookMinutes] = recipe.cookMinutes
+            it[totalMinutes] = recipe.totalMinutes
+            it[RecipesTable.ownerId] = ownerId
+            it[RecipesTable.version] = version
+        }
+        // Replace the whole lists: simpler than diffing, and keeps positions 0..n-1.
+        IngredientsTable.deleteWhere { recipeId eq recipe.id }
+        IngredientsTable.batchInsert(recipe.ingredients.withIndex()) { (index, ingredient) ->
+            this[IngredientsTable.recipeId] = recipe.id
+            this[IngredientsTable.position] = index
+            this[IngredientsTable.name] = ingredient.name
+            this[IngredientsTable.quantity] = ingredient.quantity
+            this[IngredientsTable.unit] = ingredient.unit
+            this[IngredientsTable.note] = ingredient.note
+            this[IngredientsTable.linkedRecipeId] = ingredient.recipeId
+        }
+        StepsTable.deleteWhere { recipeId eq recipe.id }
+        StepsTable.batchInsert(recipe.steps.withIndex()) { (index, step) ->
+            this[StepsTable.recipeId] = recipe.id
+            this[StepsTable.position] = index
+            this[StepsTable.text] = step
+        }
+        EquipmentTable.deleteWhere { recipeId eq recipe.id }
+        EquipmentTable.batchInsert(normalized.equipment.withIndex()) { (index, item) ->
+            this[EquipmentTable.recipeId] = recipe.id
+            this[EquipmentTable.position] = index
+            this[EquipmentTable.name] = item
+        }
+        TagsTable.deleteWhere { recipeId eq recipe.id }
+        TagsTable.batchInsert(normalized.tags) { tag ->
+            this[TagsTable.recipeId] = recipe.id
+            this[TagsTable.tag] = tag
         }
     }
 
@@ -292,6 +329,7 @@ class PostgresRecipeRepository(dataSource: DataSource) : RecipeRepository {
         totalMinutes = this[RecipesTable.totalMinutes],
         tags = tags,
         usedIn = usedIn,
+        version = this[RecipesTable.version],
     )
 
     /** The three source columns as one value; null when they're all empty. */

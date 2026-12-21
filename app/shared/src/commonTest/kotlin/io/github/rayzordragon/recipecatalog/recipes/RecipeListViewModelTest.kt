@@ -48,6 +48,8 @@ class RecipeListViewModelTest {
 
         override suspend fun createRecipe(recipe: Recipe): Recipe = error("The list doesn't create recipes")
 
+        override suspend fun updateRecipe(recipe: Recipe): Recipe = error("The list doesn't edit recipes")
+
         override val changes = MutableSharedFlow<Unit>()
     }
 

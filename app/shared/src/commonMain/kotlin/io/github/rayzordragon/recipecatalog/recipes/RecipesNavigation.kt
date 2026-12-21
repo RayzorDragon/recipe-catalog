@@ -11,6 +11,7 @@ import kotlinx.serialization.Serializable
 import kotlinx.serialization.modules.PolymorphicModuleBuilder
 import kotlinx.serialization.modules.subclass
 import org.koin.compose.viewmodel.koinViewModel
+import org.koin.core.module.dsl.viewModel
 import org.koin.core.module.dsl.viewModelOf
 import org.koin.core.parameter.parametersOf
 import org.koin.dsl.module
@@ -27,11 +28,16 @@ data class RecipeDetail(val recipeId: String) : NavKey
 @Serializable
 data object NewRecipe : NavKey
 
+/** The form for editing a recipe the user owns (RC-46). */
+@Serializable
+data class EditRecipe(val recipeId: String) : NavKey
+
 /** Registers this feature's keys so the back stack can be saved on every platform. */
 fun PolymorphicModuleBuilder<NavKey>.recipesNavKeys() {
     subclass(RecipeList::class)
     subclass(RecipeDetail::class)
     subclass(NewRecipe::class)
+    subclass(EditRecipe::class)
 }
 
 /**
@@ -44,18 +50,22 @@ fun EntryProviderScope<NavKey>.recipesEntries(
     onOpenSettings: () -> Unit,
     onNewRecipe: () -> Unit,
     onRecipeCreated: (recipeId: String) -> Unit,
+    onEditRecipe: (recipeId: String) -> Unit,
     onBack: () -> Unit,
 ) {
     entry<RecipeList> { RecipeListRoute(onOpenRecipe, onOpenAccount, onOpenSettings, onNewRecipe) }
-    entry<RecipeDetail> { key -> RecipeDetailRoute(key.recipeId, onOpenRecipe, onBack) }
-    entry<NewRecipe> { NewRecipeRoute(onRecipeCreated, onBack) }
+    entry<RecipeDetail> { key -> RecipeDetailRoute(key.recipeId, onOpenRecipe, onEditRecipe, onBack) }
+    entry<NewRecipe> { RecipeFormRoute(recipeId = null, onSaved = onRecipeCreated, onBack = onBack) }
+    // After an edit, Back returns to the recipe, which reloads itself.
+    entry<EditRecipe> { key -> RecipeFormRoute(key.recipeId, onSaved = { onBack() }, onBack = onBack) }
 }
 
 /** Koin bindings for this feature's ViewModels (ADR 4). */
 val recipesModule = module {
     viewModelOf(::RecipeListViewModel)
     viewModelOf(::RecipeDetailViewModel)
-    viewModelOf(::NewRecipeViewModel)
+    // The recipe id comes from the destination: null for a new recipe.
+    viewModel { (recipeId: String?) -> RecipeFormViewModel(recipeId, get(), get()) }
 }
 
 /** Connects the list screen to its ViewModel. */
@@ -85,7 +95,12 @@ fun RecipeListRoute(
  * recipe adds it on top, so Back returns here.
  */
 @Composable
-fun RecipeDetailRoute(recipeId: String, onOpenRecipe: (recipeId: String) -> Unit, onBack: () -> Unit) {
+fun RecipeDetailRoute(
+    recipeId: String,
+    onOpenRecipe: (recipeId: String) -> Unit,
+    onEditRecipe: (recipeId: String) -> Unit,
+    onBack: () -> Unit,
+) {
     val viewModel = koinViewModel<RecipeDetailViewModel> { parametersOf(recipeId) }
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     RecipeDetailScreen(
@@ -94,24 +109,26 @@ fun RecipeDetailRoute(recipeId: String, onOpenRecipe: (recipeId: String) -> Unit
         onRetry = viewModel::load,
         onOpenRecipe = onOpenRecipe,
         onScale = viewModel::scaleTo,
+        onEdit = { onEditRecipe(recipeId) },
     )
 }
 
 /**
- * Connects the new recipe form to its ViewModel. Once saved, reports the new
- * recipe's id so the app root can show it in the form's place.
+ * Connects the recipe form to its ViewModel: a new recipe when [recipeId] is
+ * null, otherwise an edit of that recipe (RC-46). Once saved, reports the
+ * recipe's id through [onSaved].
  */
 @Composable
-fun NewRecipeRoute(onRecipeCreated: (recipeId: String) -> Unit, onBack: () -> Unit) {
-    val viewModel = koinViewModel<NewRecipeViewModel>()
+fun RecipeFormRoute(recipeId: String?, onSaved: (recipeId: String) -> Unit, onBack: () -> Unit) {
+    val viewModel = koinViewModel<RecipeFormViewModel> { parametersOf(recipeId) }
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
-    LaunchedEffect(uiState.createdRecipeId) {
-        uiState.createdRecipeId?.let { id ->
-            viewModel.createdRecipeOpened()
-            onRecipeCreated(id)
+    LaunchedEffect(uiState.savedRecipeId) {
+        uiState.savedRecipeId?.let { id ->
+            viewModel.savedRecipeOpened()
+            onSaved(id)
         }
     }
-    NewRecipeScreen(
+    RecipeFormScreen(
         uiState = uiState,
         onBack = onBack,
         onTitleChange = viewModel::setTitle,
@@ -131,5 +148,9 @@ fun NewRecipeRoute(onRecipeCreated: (recipeId: String) -> Unit, onBack: () -> Un
         onStepChange = viewModel::setStep,
         onAddStep = viewModel::addStep,
         onSave = viewModel::save,
+        onRetryLoad = viewModel::load,
+        onKeepMyChanges = viewModel::keepMyChanges,
+        onLoadSavedVersion = viewModel::loadSavedVersion,
+        onDismissConflict = viewModel::dismissConflict,
     )
 }
