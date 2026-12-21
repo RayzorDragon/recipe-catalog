@@ -38,6 +38,11 @@ class FakeAuthService(
         }
     }
 
+    /** The token [idToken] gives while someone is signed in. */
+    var token: String? = "fake-id-token"
+
+    override suspend fun idToken(): String? = if (user != null) token else null
+
     override suspend fun refreshSession() {
         refreshes++
         refresh()

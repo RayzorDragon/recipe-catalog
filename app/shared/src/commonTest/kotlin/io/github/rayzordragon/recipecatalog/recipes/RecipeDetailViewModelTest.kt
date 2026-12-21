@@ -8,6 +8,7 @@ import io.github.rayzordragon.recipecatalog.platform.FakeLanguageNames
 import io.github.rayzordragon.recipecatalog.platform.LanguageLabel
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.resetMain
@@ -35,6 +36,10 @@ class RecipeDetailViewModelTest {
             requestedIds += id
             return result(id)
         }
+
+        override suspend fun createRecipe(recipe: Recipe): Recipe = error("The detail doesn't create recipes")
+
+        override val changes = emptyFlow<Unit>()
     }
 
     @BeforeTest

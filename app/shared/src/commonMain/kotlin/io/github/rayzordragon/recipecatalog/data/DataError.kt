@@ -1,5 +1,6 @@
 package io.github.rayzordragon.recipecatalog.data
 
+import io.github.rayzordragon.recipecatalog.FieldError
 import io.ktor.client.plugins.ResponseException
 import io.ktor.http.HttpStatusCode
 import kotlinx.serialization.SerializationException
@@ -22,6 +23,12 @@ sealed interface DataError {
 
     /** Too many requests in a short time (429); waiting a minute helps. */
     data object TooManyRequests : DataError
+
+    /**
+     * The server rejected what was sent (400), naming each invalid field
+     * ([FieldError.field], such as `title` or `ingredients[0].name`).
+     */
+    data class Invalid(val errors: List<FieldError>) : DataError
 
     /** The server failed or answered with something the app can't read. */
     data object Server : DataError

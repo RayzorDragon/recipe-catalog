@@ -5,7 +5,9 @@ import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.assertIsNotSelected
+import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasProgressBarRangeInfo
+import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
@@ -15,6 +17,7 @@ import io.github.rayzordragon.recipecatalog.data.DataError
 import io.github.rayzordragon.recipecatalog.ScreenTest
 import org.jetbrains.compose.resources.getString
 import recipecatalog.app.shared.generated.resources.Res
+import recipecatalog.app.shared.generated.resources.new_recipe_open
 import recipecatalog.app.shared.generated.resources.account_open
 import recipecatalog.app.shared.generated.resources.settings_open
 import recipecatalog.app.shared.generated.resources.clear_filter
@@ -38,10 +41,34 @@ class RecipeListScreenTest : ScreenTest() {
 
     @Test
     fun content_loading_showsProgressIndicator() = runComposeUiTest {
-        setContent { RecipeListScreen(RecipeListUiState.Loading, onRetry = {}, onRecipeClick = {}) }
+        setContent { RecipeListScreen(RecipeListUiState.Loading(), onRetry = {}, onRecipeClick = {}) }
 
         onNode(hasProgressBarRangeInfo(ProgressBarRangeInfo.Indeterminate)).assertIsDisplayed()
         onNodeWithText(getString(Res.string.recipe_list_title)).assertIsDisplayed()
+    }
+
+    @Test
+    fun content_signedIn_showsNewRecipeAndReportsTheTap() = runComposeUiTest {
+        var taps = 0
+        setContent {
+            RecipeListScreen(
+                RecipeListUiState.Success(listOf(pancakes), canCreateRecipe = true),
+                onRetry = {},
+                onRecipeClick = {},
+                onNewRecipeClick = { taps++ },
+            )
+        }
+
+        onNode(hasText(getString(Res.string.new_recipe_open)) and hasClickAction()).performClick()
+
+        assertEquals(1, taps)
+    }
+
+    @Test
+    fun content_signedOut_hidesNewRecipe() = runComposeUiTest {
+        setContent { RecipeListScreen(RecipeListUiState.Success(listOf(pancakes)), onRetry = {}, onRecipeClick = {}) }
+
+        onNodeWithText(getString(Res.string.new_recipe_open), useUnmergedTree = true).assertDoesNotExist()
     }
 
     @Test
@@ -91,7 +118,7 @@ class RecipeListScreenTest : ScreenTest() {
     fun accountButton_tapped_callsOnAccountClick() = runComposeUiTest {
         var clicks = 0
         setContent {
-            RecipeListScreen(RecipeListUiState.Loading, onRetry = {}, onRecipeClick = {}, onAccountClick = { clicks++ })
+            RecipeListScreen(RecipeListUiState.Loading(), onRetry = {}, onRecipeClick = {}, onAccountClick = { clicks++ })
         }
 
         onNodeWithContentDescription(getString(Res.string.account_open)).performClick()
@@ -103,7 +130,7 @@ class RecipeListScreenTest : ScreenTest() {
     fun settingsButton_tapped_callsOnSettingsClick() = runComposeUiTest {
         var clicks = 0
         setContent {
-            RecipeListScreen(RecipeListUiState.Loading, onRetry = {}, onRecipeClick = {}, onSettingsClick = { clicks++ })
+            RecipeListScreen(RecipeListUiState.Loading(), onRetry = {}, onRecipeClick = {}, onSettingsClick = { clicks++ })
         }
 
         onNodeWithContentDescription(getString(Res.string.settings_open)).performClick()

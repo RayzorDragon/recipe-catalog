@@ -1,8 +1,20 @@
 package io.github.rayzordragon.recipecatalog.data
 
+import io.github.rayzordragon.recipecatalog.FieldError
 import io.github.rayzordragon.recipecatalog.Ingredient
 import io.github.rayzordragon.recipecatalog.Recipe
 import io.github.rayzordragon.recipecatalog.RecipeSource
+import io.github.rayzordragon.recipecatalog.platform.AuthUser
+import io.github.rayzordragon.recipecatalog.platform.FakeAuthService
+import io.ktor.client.engine.mock.MockRequestHandleScope
+import io.ktor.client.request.HttpRequestData
+import io.ktor.client.request.HttpResponseData
+import io.ktor.http.HttpMethod
+import io.ktor.http.content.TextContent
+import kotlinx.coroutines.CoroutineStart
+import kotlinx.coroutines.async
+import kotlinx.coroutines.flow.first
+import kotlinx.serialization.json.Json
 import io.ktor.client.engine.mock.MockEngine
 import io.ktor.client.engine.mock.respond
 import kotlinx.io.IOException
@@ -28,7 +40,7 @@ class KtorRecipeRepositoryTest {
             onRequestUrl(request.url.toString())
             respond(body, status, jsonHeaders)
         }
-        return KtorRecipeRepository(createHttpClient(engine), baseUrl)
+        return KtorRecipeRepository(createHttpClient(engine), baseUrl, FakeAuthService())
     }
 
     @Test
@@ -236,10 +248,100 @@ class KtorRecipeRepositoryTest {
     @Test
     fun getRecipes_serverUnreachable_failsWithNetwork() = runTest {
         val engine = MockEngine { throw IOException("Connection refused") }
-        val repository = KtorRecipeRepository(createHttpClient(engine), "http://test-server")
+        val repository = KtorRecipeRepository(createHttpClient(engine), "http://test-server", FakeAuthService())
 
         val error = errorOf(repository)
 
         assertEquals(DataError.Network, error)
+    }
+
+    private val soup = Recipe(
+        "",
+        "Tomato Soup",
+        ingredients = listOf(Ingredient("tomatoes")),
+        steps = listOf("Simmer."),
+        servings = 4,
+        language = "es",
+    )
+
+    private val signedIn = FakeAuthService(user = AuthUser("Ada", null))
+
+    /** Answers every request with [respondWith] and remembers the requests. */
+    private class Server(val respondWith: suspend MockRequestHandleScope.(HttpRequestData) -> HttpResponseData) {
+        val requests = mutableListOf<HttpRequestData>()
+        val engine = MockEngine { request ->
+            requests += request
+            respondWith(request)
+        }
+    }
+
+    private fun createdSoup(): String = """{"id":"new-id","title":"Tomato Soup","ingredients":[{"name":"tomatoes"}],"steps":["Simmer."],"servings":4,"language":"es"}"""
+
+    @Test
+    fun createRecipe_signedIn_postsTheRecipeWithTheIdToken() = runTest {
+        val server = Server { respond(createdSoup(), HttpStatusCode.Created, jsonHeaders) }
+        val repository = KtorRecipeRepository(createHttpClient(server.engine), "http://test-server/", signedIn)
+
+        repository.createRecipe(soup)
+
+        val request = server.requests.single()
+        assertEquals(HttpMethod.Post, request.method)
+        assertEquals("http://test-server/recipes", request.url.toString())
+        assertEquals("Bearer fake-id-token", request.headers[HttpHeaders.Authorization])
+        val sent = Json.decodeFromString<Recipe>((request.body as TextContent).text)
+        assertEquals(soup, sent)
+    }
+
+    @Test
+    fun createRecipe_serverReturns201_returnsTheStoredRecipe() = runTest {
+        val server = Server { respond(createdSoup(), HttpStatusCode.Created, jsonHeaders) }
+        val repository = KtorRecipeRepository(createHttpClient(server.engine), "http://test-server", signedIn)
+
+        val created = repository.createRecipe(soup)
+
+        assertEquals(soup.copy(id = "new-id"), created)
+    }
+
+    @Test
+    fun createRecipe_serverReturns201_announcesTheChange() = runTest {
+        val server = Server { respond(createdSoup(), HttpStatusCode.Created, jsonHeaders) }
+        val repository = KtorRecipeRepository(createHttpClient(server.engine), "http://test-server", signedIn)
+        val changes = async(start = CoroutineStart.UNDISPATCHED) { repository.changes.first() }
+
+        repository.createRecipe(soup)
+
+        assertEquals(Unit, changes.await())
+    }
+
+    @Test
+    fun createRecipe_serverReturns400_failsWithTheInvalidFields() = runTest {
+        val body = """{"errors":[{"field":"servings","message":"Servings is required."}]}"""
+        val server = Server { respond(body, HttpStatusCode.BadRequest, jsonHeaders) }
+        val repository = KtorRecipeRepository(createHttpClient(server.engine), "http://test-server", signedIn)
+
+        val error = assertFailsWith<DataException> { repository.createRecipe(soup) }.error
+
+        assertEquals(DataError.Invalid(listOf(FieldError("servings", "Servings is required."))), error)
+    }
+
+    @Test
+    fun createRecipe_serverReturns401_failsWithUnauthorized() = runTest {
+        val server = Server { respond("", HttpStatusCode.Unauthorized) }
+        val repository = KtorRecipeRepository(createHttpClient(server.engine), "http://test-server", signedIn)
+
+        val error = assertFailsWith<DataException> { repository.createRecipe(soup) }.error
+
+        assertEquals(DataError.Unauthorized, error)
+    }
+
+    @Test
+    fun createRecipe_signedOut_failsWithUnauthorizedWithoutAsking() = runTest {
+        val server = Server { respond(createdSoup(), HttpStatusCode.Created, jsonHeaders) }
+        val repository = KtorRecipeRepository(createHttpClient(server.engine), "http://test-server", FakeAuthService())
+
+        val error = assertFailsWith<DataException> { repository.createRecipe(soup) }.error
+
+        assertEquals(DataError.Unauthorized, error)
+        assertEquals(emptyList(), server.requests)
     }
 }

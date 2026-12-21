@@ -1,6 +1,7 @@
 package io.github.rayzordragon.recipecatalog.recipes
 
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation3.runtime.EntryProviderScope
@@ -21,10 +22,15 @@ data object RecipeList : NavKey
 @Serializable
 data class RecipeDetail(val recipeId: String) : NavKey
 
+/** The new recipe form (RC-45). */
+@Serializable
+data object NewRecipe : NavKey
+
 /** Registers this feature's keys so the back stack can be saved on every platform. */
 fun PolymorphicModuleBuilder<NavKey>.recipesNavKeys() {
     subclass(RecipeList::class)
     subclass(RecipeDetail::class)
+    subclass(NewRecipe::class)
 }
 
 /**
@@ -35,16 +41,20 @@ fun EntryProviderScope<NavKey>.recipesEntries(
     onOpenRecipe: (recipeId: String) -> Unit,
     onOpenAccount: () -> Unit,
     onOpenSettings: () -> Unit,
+    onNewRecipe: () -> Unit,
+    onRecipeCreated: (recipeId: String) -> Unit,
     onBack: () -> Unit,
 ) {
-    entry<RecipeList> { RecipeListRoute(onOpenRecipe, onOpenAccount, onOpenSettings) }
+    entry<RecipeList> { RecipeListRoute(onOpenRecipe, onOpenAccount, onOpenSettings, onNewRecipe) }
     entry<RecipeDetail> { key -> RecipeDetailRoute(key.recipeId, onOpenRecipe, onBack) }
+    entry<NewRecipe> { NewRecipeRoute(onRecipeCreated, onBack) }
 }
 
 /** Koin bindings for this feature's ViewModels (ADR 4). */
 val recipesModule = module {
     viewModelOf(::RecipeListViewModel)
     viewModelOf(::RecipeDetailViewModel)
+    viewModelOf(::NewRecipeViewModel)
 }
 
 /** Connects the list screen to its ViewModel. */
@@ -53,6 +63,7 @@ fun RecipeListRoute(
     onOpenRecipe: (recipeId: String) -> Unit,
     onOpenAccount: () -> Unit,
     onOpenSettings: () -> Unit,
+    onNewRecipe: () -> Unit,
 ) {
     val viewModel = koinViewModel<RecipeListViewModel>()
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
@@ -64,6 +75,7 @@ fun RecipeListRoute(
         onClearFilter = viewModel::clearFilter,
         onAccountClick = onOpenAccount,
         onSettingsClick = onOpenSettings,
+        onNewRecipeClick = onNewRecipe,
     )
 }
 
@@ -81,5 +93,33 @@ fun RecipeDetailRoute(recipeId: String, onOpenRecipe: (recipeId: String) -> Unit
         onRetry = viewModel::load,
         onOpenRecipe = onOpenRecipe,
         onScale = viewModel::scaleTo,
+    )
+}
+
+/**
+ * Connects the new recipe form to its ViewModel. Once saved, reports the new
+ * recipe's id so the app root can show it in the form's place.
+ */
+@Composable
+fun NewRecipeRoute(onRecipeCreated: (recipeId: String) -> Unit, onBack: () -> Unit) {
+    val viewModel = koinViewModel<NewRecipeViewModel>()
+    val uiState by viewModel.uiState.collectAsStateWithLifecycle()
+    LaunchedEffect(uiState.createdRecipeId) {
+        uiState.createdRecipeId?.let { id ->
+            viewModel.createdRecipeOpened()
+            onRecipeCreated(id)
+        }
+    }
+    NewRecipeScreen(
+        uiState = uiState,
+        onBack = onBack,
+        onTitleChange = viewModel::setTitle,
+        onServingsChange = viewModel::setServings,
+        onLanguageChange = viewModel::setLanguage,
+        onIngredientChange = viewModel::setIngredient,
+        onAddIngredient = viewModel::addIngredient,
+        onStepChange = viewModel::setStep,
+        onAddStep = viewModel::addStep,
+        onSave = viewModel::save,
     )
 }

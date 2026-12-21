@@ -8,6 +8,7 @@ import io.ktor.server.netty.*
 import io.ktor.server.plugins.contentnegotiation.*
 import io.ktor.server.response.*
 import io.ktor.server.routing.*
+import java.util.UUID
 
 const val DEFAULT_PORT = 8080
 
@@ -65,6 +66,19 @@ fun Application.module(
             }
         }
         // Reads above need no sign-in. Writes (RC-45, RC-46, RC-54) go inside requireSignIn { }.
+        requireSignIn {
+            post("/recipes") {
+                // The server picks the id (RC-45): a new random UUID, whatever the app sent.
+                val recipe = call.receiveValidRecipe()?.copy(id = UUID.randomUUID().toString()) ?: return@post
+                val loop = findLinkLoop(recipe) { recipes.linksOf(it) }
+                if (loop != null) {
+                    call.respond(HttpStatusCode.BadRequest, ValidationErrors(listOf(loop)))
+                    return@post
+                }
+                recipes.save(recipe, ownerId = call.firebaseUser.uid)
+                call.respond(HttpStatusCode.Created, checkNotNull(recipes.byId(recipe.id)))
+            }
+        }
 
     }
 }

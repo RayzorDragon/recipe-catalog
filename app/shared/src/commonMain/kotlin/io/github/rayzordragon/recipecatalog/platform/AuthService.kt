@@ -31,6 +31,14 @@ interface AuthService {
      */
     suspend fun refreshSession()
 
+    /**
+     * The signed-in user's Firebase ID token, to send to the server on writes
+     * (RC-45). Firebase refreshes it when it's about to expire. Null when
+     * signed out, or when a fresh token can't be had (offline with an expired
+     * one); the server then answers 401. Never stored or logged.
+     */
+    suspend fun idToken(): String?
+
     /** Shows the provider's sign-in sheet and signs in to Firebase with the result. */
     suspend fun signIn(provider: AuthProvider): SignInResult
 

@@ -62,6 +62,25 @@
     <string name="language_picker_title">Choose a language</string>
     <string name="language_search_label">Search languages</string>
     <string name="language_search_no_results">No languages match “%1$s”</string>
+    <!-- New recipe form (RC-45). Ingredients and steps are simple rows of text until RC-47 and RC-48. -->
+    <string name="new_recipe_open">New recipe</string>
+    <string name="new_recipe_title">New recipe</string>
+    <string name="new_recipe_save">Save</string>
+    <string name="new_recipe_saving">Saving</string>
+    <string name="new_recipe_field_title">Title</string>
+    <string name="new_recipe_field_servings">Servings</string>
+    <!-- %1$s is the row's number, from 1: a position, not a count, so no plurals. -->
+    <string name="new_recipe_ingredient_label">Ingredient %1$s</string>
+    <string name="new_recipe_step_label">Step %1$s</string>
+    <string name="new_recipe_add_ingredient">Add ingredient</string>
+    <string name="new_recipe_add_step">Add step</string>
+    <string name="new_recipe_required">Required</string>
+    <string name="new_recipe_servings_not_a_number">Enter a whole number, 1 or more</string>
+    <string name="new_recipe_ingredient_required">Add at least one ingredient</string>
+    <string name="new_recipe_step_required">Add at least one step</string>
+    <string name="new_recipe_error_network">Couldn’t save. Check your connection and try again.</string>
+    <string name="new_recipe_error_signed_out">You’re signed out. Sign in, then save again.</string>
+    <string name="new_recipe_error_failed">Couldn’t save the recipe. Try again.</string>
     <plurals name="recipe_serves">
         <item quantity="one">Serves %1$s</item>
         <item quantity="other">Serves %1$s</item>
