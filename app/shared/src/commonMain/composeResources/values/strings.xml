@@ -1,7 +1,12 @@
 <resources>
     <string name="recipe_list_title">Recipes</string>
     <string name="recipe_list_empty">No recipes yet.</string>
-    <string name="recipe_list_error">Couldn’t load recipes. Check your connection and try again.</string>
+    <string name="recipe_list_empty_signed_out">No recipes yet. Sign in to add your first recipe.</string>
+    <string name="recipe_list_add_first">Add your first recipe</string>
+    <string name="recipe_list_sign_in">Sign in</string>
+    <string name="recipe_list_loading">Loading recipes…</string>
+    <string name="recipe_list_error_network">Couldn’t reach the server to load recipes. Check your internet connection, then retry.</string>
+    <string name="recipe_list_error_server">Something went wrong on our side, so the recipes didn’t load. Try again in a moment.</string>
     <!-- The server answered 429: this phone sent too many requests in a minute (RC-37). Any screen that loads. -->
     <string name="error_too_many_requests">You’re going a bit fast. Wait a minute, then try again.</string>
     <string name="retry">Retry</string>
@@ -10,7 +15,9 @@
     <string name="clear_filter">Clear filter</string>
     <string name="navigate_back">Back</string>
     <!-- Recipe detail, loaded by id (RC-112). -->
-    <string name="recipe_detail_error">Couldn’t load this recipe. Check your connection and try again.</string>
+    <string name="recipe_detail_error_network">Couldn’t reach the server to load this recipe. Check your internet connection, then retry.</string>
+    <string name="recipe_detail_error_server">Something went wrong on our side, so this recipe didn’t load. Try again in a moment.</string>
+    <string name="recipe_detail_loading">Loading recipe…</string>
     <string name="recipe_detail_not_found">This recipe isn’t available any more.</string>
     <!-- Account screen (RC-112); sign-in arrives with RC-33. -->
     <string name="account_title">Account</string>

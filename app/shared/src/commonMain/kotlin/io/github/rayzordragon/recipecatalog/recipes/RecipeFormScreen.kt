@@ -2,9 +2,8 @@ package io.github.rayzordragon.recipecatalog.recipes
 
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.imePadding
@@ -24,20 +23,20 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.liveRegion
-import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.KeyboardType
 import io.github.rayzordragon.recipecatalog.data.DataError
 import io.github.rayzordragon.recipecatalog.designsystem.LanguageField
+import io.github.rayzordragon.recipecatalog.designsystem.LoadingState
 import io.github.rayzordragon.recipecatalog.designsystem.spacing
 import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.painterResource
@@ -64,8 +63,7 @@ import recipecatalog.app.shared.generated.resources.new_recipe_save
 import recipecatalog.app.shared.generated.resources.new_recipe_saving
 import recipecatalog.app.shared.generated.resources.new_recipe_servings_not_a_number
 import recipecatalog.app.shared.generated.resources.new_recipe_title
-import recipecatalog.app.shared.generated.resources.recipe_detail_error
-import recipecatalog.app.shared.generated.resources.recipe_detail_not_found
+import recipecatalog.app.shared.generated.resources.recipe_detail_loading
 import recipecatalog.app.shared.generated.resources.recipe_ingredients_heading
 import recipecatalog.app.shared.generated.resources.recipe_steps_heading
 
@@ -130,16 +128,8 @@ fun RecipeFormScreen(
     ) { padding ->
         val loadError = uiState.loadError
         when {
-            uiState.loading -> Box(Modifier.fillMaxSize().padding(padding)) {
-                CircularProgressIndicator(Modifier.align(Alignment.Center))
-            }
-            loadError != null -> Box(Modifier.fillMaxSize().padding(padding)) {
-                when (loadError) {
-                    DataError.NotFound -> LoadError(Res.string.recipe_detail_not_found, onRetry = null, Modifier.align(Alignment.Center))
-                    DataError.TooManyRequests -> LoadError(Res.string.error_too_many_requests, onRetryLoad, Modifier.align(Alignment.Center))
-                    else -> LoadError(Res.string.recipe_detail_error, onRetryLoad, Modifier.align(Alignment.Center))
-                }
-            }
+            uiState.loading -> LoadingState(stringResource(Res.string.recipe_detail_loading), Modifier.padding(padding))
+            loadError != null -> LoadError(loadError, LoadSubject.Recipe, onRetryLoad, Modifier.padding(padding))
             else -> FormContent(
                 uiState, padding, onTitleChange, onServingsChange, onLanguageChange,
                 ingredientCallbacks, onAddIngredient, stepCallbacks, onAddStep, detailsCallbacks, unsavedChangesCallbacks,

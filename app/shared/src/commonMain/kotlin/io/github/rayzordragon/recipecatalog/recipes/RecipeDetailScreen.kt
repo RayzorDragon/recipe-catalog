@@ -1,13 +1,6 @@
 package io.github.rayzordragon.recipecatalog.recipes
 
 import androidx.compose.foundation.layout.Box
-import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.ui.Alignment
-import io.github.rayzordragon.recipecatalog.data.DataError
-import recipecatalog.app.shared.generated.resources.recipe_detail_edit
-import recipecatalog.app.shared.generated.resources.recipe_detail_error
-import recipecatalog.app.shared.generated.resources.recipe_detail_not_found
-import recipecatalog.app.shared.generated.resources.error_too_many_requests
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -26,17 +19,18 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.LinkAnnotation
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.TextLinkStyles
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.withLink
-import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.semantics
 import io.github.rayzordragon.recipecatalog.Recipe
 import io.github.rayzordragon.recipecatalog.RecipeSource
+import io.github.rayzordragon.recipecatalog.designsystem.LoadingState
 import io.github.rayzordragon.recipecatalog.designsystem.languageText
 import io.github.rayzordragon.recipecatalog.designsystem.spacing
 import io.github.rayzordragon.recipecatalog.platform.LanguageLabel
@@ -49,18 +43,20 @@ import recipecatalog.app.shared.generated.resources.ic_arrow_back
 import recipecatalog.app.shared.generated.resources.ic_edit
 import recipecatalog.app.shared.generated.resources.list_bullet_item
 import recipecatalog.app.shared.generated.resources.navigate_back
+import recipecatalog.app.shared.generated.resources.recipe_detail_edit
+import recipecatalog.app.shared.generated.resources.recipe_detail_loading
 import recipecatalog.app.shared.generated.resources.recipe_equipment_heading
 import recipecatalog.app.shared.generated.resources.recipe_ingredients_heading
+import recipecatalog.app.shared.generated.resources.recipe_language
 import recipecatalog.app.shared.generated.resources.recipe_notes_heading
 import recipecatalog.app.shared.generated.resources.recipe_serves
 import recipecatalog.app.shared.generated.resources.recipe_serves_and_yield
 import recipecatalog.app.shared.generated.resources.recipe_source_heading
-import recipecatalog.app.shared.generated.resources.source_by_author
-import recipecatalog.app.shared.generated.resources.source_name_by_author
 import recipecatalog.app.shared.generated.resources.recipe_steps_heading
 import recipecatalog.app.shared.generated.resources.recipe_used_in_heading
+import recipecatalog.app.shared.generated.resources.source_by_author
+import recipecatalog.app.shared.generated.resources.source_name_by_author
 import recipecatalog.app.shared.generated.resources.step_number
-import recipecatalog.app.shared.generated.resources.recipe_language
 
 /**
  * One recipe, or a loading indicator, or why it couldn't be loaded. A recipe
@@ -103,12 +99,8 @@ fun RecipeDetailScreen(
     ) { padding ->
         Box(Modifier.fillMaxSize().padding(padding)) {
             when (uiState) {
-                RecipeDetailUiState.Loading -> CircularProgressIndicator(Modifier.align(Alignment.Center))
-                is RecipeDetailUiState.Error -> when (uiState.error) {
-                    DataError.NotFound -> LoadError(Res.string.recipe_detail_not_found, onRetry = null, Modifier.align(Alignment.Center))
-                    DataError.TooManyRequests -> LoadError(Res.string.error_too_many_requests, onRetry, Modifier.align(Alignment.Center))
-                    else -> LoadError(Res.string.recipe_detail_error, onRetry, Modifier.align(Alignment.Center))
-                }
+                RecipeDetailUiState.Loading -> LoadingState(stringResource(Res.string.recipe_detail_loading))
+                is RecipeDetailUiState.Error -> LoadError(uiState.error, LoadSubject.Recipe, onRetry)
                 is RecipeDetailUiState.Success -> RecipeContent(uiState.recipe, uiState.language, uiState.scale, onScale, onOpenRecipe)
             }
         }
