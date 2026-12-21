@@ -20,6 +20,8 @@ import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.hasAnyAncestor
+import androidx.compose.ui.test.hasAnyDescendant
+import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isPopup
@@ -70,6 +72,27 @@ import recipecatalog.app.shared.generated.resources.new_recipe_step_remove
 import recipecatalog.app.shared.generated.resources.new_recipe_step_split
 import recipecatalog.app.shared.generated.resources.new_recipe_step_split_offer
 import recipecatalog.app.shared.generated.resources.new_recipe_step_required
+import recipecatalog.app.shared.generated.resources.new_recipe_details_heading
+import recipecatalog.app.shared.generated.resources.new_recipe_details_summary
+import recipecatalog.app.shared.generated.resources.new_recipe_details_problem
+import recipecatalog.app.shared.generated.resources.new_recipe_field_yield
+import recipecatalog.app.shared.generated.resources.new_recipe_time_hours_spoken
+import recipecatalog.app.shared.generated.resources.new_recipe_time_minutes_spoken
+import recipecatalog.app.shared.generated.resources.new_recipe_time_prep
+import recipecatalog.app.shared.generated.resources.new_recipe_time_cook
+import recipecatalog.app.shared.generated.resources.new_recipe_time_total
+import recipecatalog.app.shared.generated.resources.new_recipe_time_total_too_short
+import recipecatalog.app.shared.generated.resources.new_recipe_equipment_label
+import recipecatalog.app.shared.generated.resources.new_recipe_equipment_remove
+import recipecatalog.app.shared.generated.resources.new_recipe_add_equipment
+import recipecatalog.app.shared.generated.resources.new_recipe_source_name
+import recipecatalog.app.shared.generated.resources.new_recipe_source_author
+import recipecatalog.app.shared.generated.resources.new_recipe_source_url
+import recipecatalog.app.shared.generated.resources.new_recipe_source_url_invalid
+import recipecatalog.app.shared.generated.resources.new_recipe_tag_input
+import recipecatalog.app.shared.generated.resources.new_recipe_tag_add_suggestion
+import recipecatalog.app.shared.generated.resources.new_recipe_tag_remove
+import recipecatalog.app.shared.generated.resources.recipe_notes_heading
 import kotlin.test.Test
 import kotlin.test.assertEquals
 
@@ -445,6 +468,154 @@ class RecipeFormScreenTest : ScreenTest() {
         setContent { AtTextScale(LARGEST_SUPPORTED_TEXT_SCALE) { RecipeFormScreen(filled, onBack = {}) } }
 
         onNodeWithText(getString(Res.string.new_recipe_ingredient_label, "1")).assertIsDisplayed()
+        assertNoTextCutOff()
+    }
+
+    private val withDetails = filled.copy(
+        detailsExpanded = true,
+        details = RecipeDetailsDraft(
+            notes = "Better the next day.",
+            yieldLabel = "6 bowls",
+            equipment = listOf(EquipmentDraft(0, "blender"), EquipmentDraft(1, "large pot")),
+            prep = DurationDraft(minutes = "15"),
+            cook = DurationDraft(hours = "1"),
+            sourceName = "Soups",
+            tags = listOf("soup", "vegan"),
+            tagInput = "we",
+        ),
+        knownTags = listOf("weeknight", "dessert"),
+    )
+
+    @Test
+    fun content_detailsClosed_saysWhatsInsideAndReportsTheTap() = runComposeUiTest {
+        var toggles = 0
+        setContent { RecipeFormScreen(filled, onBack = {}, detailsCallbacks = RecipeDetailsCallbacks(onToggle = { toggles++ })) }
+
+        onNodeWithText(getString(Res.string.new_recipe_details_summary), substring = true).performScrollTo().assertIsDisplayed()
+        onNodeWithText(getString(Res.string.recipe_notes_heading)).assertDoesNotExist()
+        onNodeWithText(getString(Res.string.new_recipe_details_heading), substring = true).performClick()
+
+        assertEquals(1, toggles)
+    }
+
+    @Test
+    fun content_detailsClosedWithAProblem_saysSo() = runComposeUiTest {
+        val state = filled.copy(details = RecipeDetailsDraft(sourceUrl = "example.com"))
+        setContent { RecipeFormScreen(state, onBack = {}) }
+
+        onNodeWithText(getString(Res.string.new_recipe_details_problem)).performScrollTo().assertIsDisplayed()
+        onNodeWithText(getString(Res.string.new_recipe_save)).assertIsNotEnabled()
+    }
+
+    @Test
+    fun content_detailsOpen_showsEveryOptionalField() = runComposeUiTest {
+        setContent { RecipeFormScreen(withDetails, onBack = {}) }
+
+        onNodeWithText("Better the next day.").performScrollTo().assertIsDisplayed()
+        onNodeWithText(getString(Res.string.new_recipe_field_yield)).performScrollTo().assertIsDisplayed()
+        val prep = getString(Res.string.new_recipe_time_prep)
+        onNodeWithContentDescription(getString(Res.string.new_recipe_time_minutes_spoken, prep), useUnmergedTree = true).performScrollTo().assertIsDisplayed()
+        onNodeWithText(getString(Res.string.new_recipe_time_cook)).performScrollTo().assertIsDisplayed()
+        onNodeWithText(getString(Res.string.new_recipe_time_total)).performScrollTo().assertIsDisplayed()
+        onNodeWithText(getString(Res.string.new_recipe_equipment_label, "2")).performScrollTo().assertIsDisplayed()
+        onNodeWithText(getString(Res.string.new_recipe_source_name)).performScrollTo().assertIsDisplayed()
+        onNodeWithText(getString(Res.string.new_recipe_source_author)).performScrollTo().assertIsDisplayed()
+        onNodeWithText(getString(Res.string.new_recipe_source_url)).performScrollTo().assertIsDisplayed()
+        onNodeWithContentDescription(getString(Res.string.new_recipe_tag_remove, "vegan")).performScrollTo().assertIsDisplayed()
+        onNodeWithText(getString(Res.string.new_recipe_tag_input)).performScrollTo().assertIsDisplayed()
+    }
+
+    @Test
+    fun content_sourceUrlNotAWebAddress_saysHowToWriteIt() = runComposeUiTest {
+        val state = withDetails.copy(details = withDetails.details.copy(sourceUrl = "example.com/soup"))
+        setContent { RecipeFormScreen(state, onBack = {}) }
+
+        onNodeWithText(getString(Res.string.new_recipe_source_url_invalid)).performScrollTo().assertIsDisplayed()
+        onNodeWithText(getString(Res.string.new_recipe_save)).assertIsNotEnabled()
+    }
+
+    @Test
+    fun content_totalLessThanPrepAndCook_saysSo() = runComposeUiTest {
+        val state = withDetails.copy(details = withDetails.details.copy(total = DurationDraft(minutes = "30")))
+        setContent { RecipeFormScreen(state, onBack = {}) }
+
+        onNodeWithText(getString(Res.string.new_recipe_time_total_too_short)).performScrollTo().assertIsDisplayed()
+    }
+
+    @Test
+    fun content_timeTyped_reportsTheTimeWithItsHoursAndMinutes() = runComposeUiTest {
+        val times = mutableListOf<Pair<TimeKind, DurationDraft>>()
+        setContent { RecipeFormScreen(withDetails, onBack = {}, detailsCallbacks = RecipeDetailsCallbacks(onTimeChange = { kind, time -> times += kind to time })) }
+        val cook = getString(Res.string.new_recipe_time_cook)
+
+        onNode(hasSetTextAction() and hasAnyDescendant(hasContentDescription(getString(Res.string.new_recipe_time_minutes_spoken, cook))), useUnmergedTree = true)
+            .performScrollTo().performTextInput("5")
+
+        assertEquals(listOf(TimeKind.Cook to DurationDraft(hours = "1", minutes = "5")), times)
+    }
+
+    @Test
+    fun content_equipmentRemoveTapped_reportsTheRow() = runComposeUiTest {
+        val removed = mutableListOf<Long>()
+        setContent { RecipeFormScreen(withDetails, onBack = {}, detailsCallbacks = RecipeDetailsCallbacks(onRemoveEquipment = { removed += it })) }
+
+        onNodeWithContentDescription(getString(Res.string.new_recipe_equipment_remove, "2")).performScrollTo().performClick()
+
+        assertEquals(listOf(1L), removed)
+    }
+
+    @Test
+    fun content_addEquipmentTapped_reportsIt() = runComposeUiTest {
+        var adds = 0
+        setContent { RecipeFormScreen(withDetails, onBack = {}, detailsCallbacks = RecipeDetailsCallbacks(onAddEquipment = { adds++ })) }
+
+        onNodeWithText(getString(Res.string.new_recipe_add_equipment)).performScrollTo().performClick()
+
+        assertEquals(1, adds)
+    }
+
+    @Test
+    fun content_tagSuggestionTapped_reportsThatTag() = runComposeUiTest {
+        val added = mutableListOf<String?>()
+        setContent { RecipeFormScreen(withDetails, onBack = {}, detailsCallbacks = RecipeDetailsCallbacks(onAddTag = { added += it })) }
+
+        onNodeWithContentDescription(getString(Res.string.new_recipe_tag_add_suggestion, "weeknight")).performScrollTo().performClick()
+
+        assertEquals(listOf<String?>("weeknight"), added)
+    }
+
+    @Test
+    fun content_tagChipTapped_reportsTheRemoval() = runComposeUiTest {
+        val removed = mutableListOf<String>()
+        setContent { RecipeFormScreen(withDetails, onBack = {}, detailsCallbacks = RecipeDetailsCallbacks(onRemoveTag = { removed += it })) }
+
+        onNodeWithContentDescription(getString(Res.string.new_recipe_tag_remove, "soup")).performScrollTo().performClick()
+
+        assertEquals(listOf("soup"), removed)
+    }
+
+    @Test
+    fun content_detailsAt200Percent_cutsNoTextOff() = runComposeUiTest {
+        val state = withDetails.copy(
+            details = withDetails.details.copy(
+                sourceUrl = "example.com",
+                total = DurationDraft(minutes = "20"),
+                cook = DurationDraft(hours = "1.5"),
+            ),
+            serverErrors = mapOf(FormField.Equipment(0) to "Equipment must be at most 200 characters."),
+        )
+        setContent { AtTextScale(LARGEST_SUPPORTED_TEXT_SCALE) { RecipeFormScreen(state, onBack = {}) } }
+
+        onNodeWithText(getString(Res.string.new_recipe_tag_input)).performScrollTo()
+        assertNoTextCutOff()
+    }
+
+    @Test
+    fun content_detailsClosedAt200Percent_cutsNoTextOff() = runComposeUiTest {
+        val state = filled.copy(details = RecipeDetailsDraft(sourceUrl = "example.com"))
+        setContent { AtTextScale(LARGEST_SUPPORTED_TEXT_SCALE) { RecipeFormScreen(state, onBack = {}) } }
+
+        onNodeWithText(getString(Res.string.new_recipe_details_problem)).performScrollTo()
         assertNoTextCutOff()
     }
 }

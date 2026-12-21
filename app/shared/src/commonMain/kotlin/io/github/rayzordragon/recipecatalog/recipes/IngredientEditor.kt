@@ -292,7 +292,7 @@ private fun UnitField(
  * ("Amount, ingredient 2") instead, so each row's fields say which row they're in.
  */
 @Composable
-private fun SpokenLabel(text: String, spoken: String) {
+internal fun SpokenLabel(text: String, spoken: String) {
     Text(text, Modifier.clearAndSetSemantics { contentDescription = spoken })
 }
 

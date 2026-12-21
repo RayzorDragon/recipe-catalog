@@ -66,11 +66,17 @@ private val LANGUAGE_TAG = Regex("[a-z]{2,3}(-[A-Z][a-z]{3})?(-([A-Z]{2}|[0-9]{3
 /** An http or https address with a host, and nothing that can't appear in a URL. */
 private val WEB_URL = Regex("https?://[^\\s/?#]+[^\\s]*", RegexOption.IGNORE_CASE)
 
+/**
+ * True when [url] is a web address [validate] accepts for [RecipeSource.url]:
+ * http or https with a host. The recipe form checks it before saving (RC-49).
+ */
+fun isWebUrl(url: String): Boolean = WEB_URL.matches(url)
+
 private fun RecipeSource.validate(path: String): List<FieldError> = buildList {
     if (name.isNullOrBlank() && author.isNullOrBlank() && url.isNullOrBlank()) {
         add(FieldError(path, "A source needs a name, an author or a URL. Leave it out otherwise."))
     }
-    if (url != null && !WEB_URL.matches(url)) {
+    if (url != null && !isWebUrl(url)) {
         add(FieldError("$path.url", "URL must be a web address starting with http:// or https://."))
     }
 }

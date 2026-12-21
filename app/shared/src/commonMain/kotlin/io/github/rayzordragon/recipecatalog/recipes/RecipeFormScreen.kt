@@ -72,7 +72,8 @@ import recipecatalog.app.shared.generated.resources.recipe_steps_heading
 /**
  * The recipe form, for a new recipe (RC-45) or an edit (RC-46): title,
  * servings, language by name, ingredient rows with amounts and units
- * ([IngredientEditor], RC-47), and step rows ([StepEditor], RC-48). Save stays off until everything
+ * ([IngredientEditor], RC-47), step rows ([StepEditor], RC-48), and the
+ * optional details ([RecipeDetailsSection], RC-49). Save stays off until everything
  * required is filled in; each field says what it still needs. Server errors
  * show next to their field. An edit first loads the recipe, with a retry if
  * that fails, and asks what to do if the recipe was saved elsewhere meanwhile
@@ -90,6 +91,7 @@ fun RecipeFormScreen(
     onAddIngredient: () -> Unit = {},
     stepCallbacks: StepEditorCallbacks = StepEditorCallbacks(),
     onAddStep: () -> Unit = {},
+    detailsCallbacks: RecipeDetailsCallbacks = RecipeDetailsCallbacks(),
     onSave: () -> Unit = {},
     onRetryLoad: () -> Unit = {},
     onKeepMyChanges: () -> Unit = {},
@@ -136,7 +138,7 @@ fun RecipeFormScreen(
             }
             else -> FormContent(
                 uiState, padding, onTitleChange, onServingsChange, onLanguageChange,
-                ingredientCallbacks, onAddIngredient, stepCallbacks, onAddStep,
+                ingredientCallbacks, onAddIngredient, stepCallbacks, onAddStep, detailsCallbacks,
             )
         }
     }
@@ -154,6 +156,7 @@ private fun FormContent(
     onAddIngredient: () -> Unit,
     stepCallbacks: StepEditorCallbacks,
     onAddStep: () -> Unit,
+    detailsCallbacks: RecipeDetailsCallbacks,
 ) {
     val focusManager = LocalFocusManager.current
     Column(
@@ -216,6 +219,14 @@ private fun FormContent(
             callbacks = stepCallbacks,
         )
         AddRowButton(Res.string.new_recipe_add_step, onAddStep)
+
+        RecipeDetailsSection(
+            details = uiState.details,
+            expanded = uiState.detailsExpanded,
+            tagSuggestions = uiState.tagSuggestions,
+            serverErrors = uiState.serverErrors,
+            callbacks = detailsCallbacks,
+        )
     }
 }
 
@@ -255,7 +266,7 @@ private fun FormErrors(uiState: RecipeFormUiState) {
 }
 
 @Composable
-private fun ErrorText(text: String) {
+internal fun ErrorText(text: String) {
     Text(
         text,
         modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
@@ -265,7 +276,7 @@ private fun ErrorText(text: String) {
 }
 
 @Composable
-private fun SectionHeading(text: StringResource) {
+internal fun SectionHeading(text: StringResource) {
     Text(
         stringResource(text),
         modifier = Modifier.padding(top = MaterialTheme.spacing.medium).semantics { heading() },
@@ -274,7 +285,7 @@ private fun SectionHeading(text: StringResource) {
 }
 
 @Composable
-private fun AddRowButton(text: StringResource, onClick: () -> Unit) {
+internal fun AddRowButton(text: StringResource, onClick: () -> Unit) {
     TextButton(onClick = onClick) {
         Icon(painterResource(Res.drawable.ic_add), contentDescription = null)
         Text(stringResource(text), Modifier.padding(start = MaterialTheme.spacing.small))
@@ -283,10 +294,11 @@ private fun AddRowButton(text: StringResource, onClick: () -> Unit) {
 
 /**
  * A labelled text field. A [serverError] shows in the error colour; otherwise
- * [hint] says what the field still needs.
+ * [hint] says what the field still needs, in the error colour too when
+ * [hintIsError] (what's typed is wrong, not just missing).
  */
 @Composable
-private fun FormTextField(
+internal fun FormTextField(
     value: String,
     onValueChange: (String) -> Unit,
     label: StringResource,
@@ -294,6 +306,7 @@ private fun FormTextField(
     hint: StringResource?,
     keyboardType: KeyboardType = KeyboardType.Text,
     capitalization: KeyboardCapitalization = KeyboardCapitalization.Sentences,
+    hintIsError: Boolean = false,
 ) {
     val labelText = stringResource(label)
     val supporting = serverError ?: hint?.let { stringResource(it) }
@@ -302,7 +315,7 @@ private fun FormTextField(
         onValueChange = onValueChange,
         label = { Text(labelText) },
         supportingText = supporting?.let { { Text(it) } },
-        isError = serverError != null,
+        isError = serverError != null || (hint != null && hintIsError),
         singleLine = true,
         keyboardOptions = KeyboardOptions(
             capitalization = capitalization,

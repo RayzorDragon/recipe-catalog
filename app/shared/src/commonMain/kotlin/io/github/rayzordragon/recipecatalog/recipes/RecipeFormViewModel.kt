@@ -4,6 +4,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import io.github.rayzordragon.recipecatalog.FieldError
 import io.github.rayzordragon.recipecatalog.Recipe
+import io.github.rayzordragon.recipecatalog.normalizeTag
 import io.github.rayzordragon.recipecatalog.data.DataError
 import io.github.rayzordragon.recipecatalog.data.DataException
 import io.github.rayzordragon.recipecatalog.data.RecipeRepository
@@ -25,7 +26,9 @@ enum class MissingField { Title, Servings, ServingsNotANumber, Ingredient, Step 
 /**
  * What the recipe form shows, for a new recipe (RC-45) or an edit (RC-46). Each ingredient row has a name,
  * amount, unit and note (RC-47); steps are rows of text that can be moved,
- * removed, and split after a multi-line paste (RC-48). Blank rows are left
+ * removed, and split after a multi-line paste (RC-48). The optional details
+ * (notes, source, yield, equipment, times, tags; RC-49) sit in a section that
+ * starts closed unless the recipe has some. Blank rows are left
  * out when saving. Errors the server
  * returned sit next to their field until that field is changed; anything the
  * user typed stays.
@@ -46,6 +49,10 @@ enum class MissingField { Title, Servings, ServingsNotANumber, Ingredient, Step 
  *   into: the screen offers to split it into one step per line
  *   ([RecipeFormViewModel.splitStep]) or keep it as one
  *   ([RecipeFormViewModel.keepStepAsOne]). Editing that step drops the offer.
+ * @param details the optional details as typed (RC-49).
+ * @param detailsExpanded true when the details section is open.
+ * @param knownTags the tags already on recipes, to suggest while typing a tag;
+ *   empty when they couldn't be loaded.
  * @param savedRecipeId set once the recipe is saved: the screen opens it (new)
  *   or goes back to it (edit), then calls [RecipeFormViewModel.savedRecipeOpened].
  */
@@ -58,6 +65,9 @@ data class RecipeFormUiState(
     val ingredients: List<IngredientDraft> = listOf(IngredientDraft(key = 0)),
     val steps: List<StepDraft> = listOf(StepDraft(key = 0)),
     val splitOffer: Long? = null,
+    val details: RecipeDetailsDraft = RecipeDetailsDraft(),
+    val detailsExpanded: Boolean = false,
+    val knownTags: List<String> = emptyList(),
     val serverErrors: Map<FormField, String> = emptyMap(),
     val otherErrors: List<String> = emptyList(),
     val saving: Boolean = false,
@@ -81,8 +91,13 @@ data class RecipeFormUiState(
             if (steps.all { it.text.isBlank() }) add(MissingField.Step)
         }
 
+    /** Existing tags that match the tag being typed (RC-49 AC3). */
+    val tagSuggestions: List<String>
+        get() = suggestTags(details.tagInput, knownTags, details.tags)
+
     val canSave: Boolean
-        get() = missing.isEmpty() && ingredients.all { it.problem == null } && !saving && !loading && loadError == null
+        get() = missing.isEmpty() && ingredients.all { it.problem == null } && details.problems.isEmpty() &&
+            !saving && !loading && loadError == null
 }
 
 /** The fields of an ingredient row. */
@@ -101,13 +116,32 @@ sealed interface FormField {
 
     /** The step row with this [StepDraft.key]. */
     data class Step(val key: Long) : FormField
+
+    // The optional details (RC-49).
+    data object Notes : FormField
+    data object Source : FormField
+    data object SourceUrl : FormField
+    data object Yield : FormField
+    data object Tags : FormField
+    data class Time(val kind: TimeKind) : FormField
+
+    /** The equipment row with this [EquipmentDraft.key]. */
+    data class Equipment(val key: Long) : FormField
+}
+
+/** The details section's fields: a server error on one of them opens the section. */
+private fun FormField.isDetail(): Boolean = when (this) {
+    FormField.Notes, FormField.Source, FormField.SourceUrl, FormField.Yield, FormField.Tags -> true
+    is FormField.Time, is FormField.Equipment -> true
+    else -> false
 }
 
 /**
  * Runs the recipe form. With no [recipeId] it adds a new recipe (RC-45); the
  * language starts as the app's language when it's offered (RC-108). With one
  * it edits that recipe (RC-46): it loads it, fills the form, and saves over it,
- * keeping what the form doesn't show (notes, source, tags…) as stored. [save]
+ * keeping what the form doesn't show (linked recipes, …) as stored. The tags
+ * already in use are loaded to suggest (RC-49). [save]
  * sends the recipe; on success [RecipeFormUiState.savedRecipeId] says which
  * recipe was saved.
  */
@@ -135,6 +169,9 @@ class RecipeFormViewModel(
     /** The [StepDraft.key] for the next new step row; row 0 has key 0. */
     private var nextStepKey = 1L
 
+    /** The [EquipmentDraft.key] for the next new equipment row; row 0 has key 0. */
+    private var nextEquipmentKey = 1L
+
     /**
      * When editing, the stored recipe the form started from: its version goes
      * with the save, and the fields the form doesn't show are saved as they are.
@@ -143,6 +180,21 @@ class RecipeFormViewModel(
 
     init {
         if (recipeId != null) load()
+        loadKnownTags()
+    }
+
+    /** Loads the tags in use, for suggestions. Without them the form works the same, with no suggestions. */
+    private fun loadKnownTags() {
+        viewModelScope.launch {
+            try {
+                val tags = repository.getRecipes().flatMap { it.tags }.distinct().sorted()
+                _uiState.update { it.copy(knownTags = tags) }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: DataException) {
+                // No suggestions; typing a tag still works.
+            }
+        }
     }
 
     /** Loads the recipe to edit and fills the form with it; also the retry after a failed load. */
@@ -167,6 +219,8 @@ class RecipeFormViewModel(
         nextKey = ingredients.size.toLong().coerceAtLeast(1)
         val steps = recipe.steps.mapIndexed { index, text -> StepDraft(index.toLong(), text) }
         nextStepKey = steps.size.toLong().coerceAtLeast(1)
+        val details = RecipeDetailsDraft.from(recipe)
+        nextEquipmentKey = details.equipment.size.toLong().coerceAtLeast(1)
         _uiState.update {
             it.copy(
                 title = recipe.title,
@@ -176,6 +230,8 @@ class RecipeFormViewModel(
                 ingredients = ingredients.ifEmpty { listOf(IngredientDraft(0)) },
                 steps = steps.ifEmpty { listOf(StepDraft(0)) },
                 splitOffer = null,
+                details = details,
+                detailsExpanded = !details.isEmpty,
                 serverErrors = emptyMap(),
                 otherErrors = emptyList(),
                 error = null,
@@ -276,6 +332,53 @@ class RecipeFormViewModel(
         state.copy(splitOffer = state.splitOffer.takeUnless { it == key })
     }
 
+    /** Opens or closes the optional details section. */
+    fun toggleDetails() = _uiState.update { it.copy(detailsExpanded = !it.detailsExpanded) }
+
+    fun setNotes(notes: String) = editDetails(FormField.Notes) { copy(notes = notes) }
+
+    fun setSourceName(name: String) = editDetails(FormField.Source) { copy(sourceName = name) }
+
+    fun setSourceAuthor(author: String) = editDetails(FormField.Source) { copy(sourceAuthor = author) }
+
+    fun setSourceUrl(url: String) = editDetails(FormField.Source, FormField.SourceUrl) { copy(sourceUrl = url) }
+
+    fun setYield(yieldLabel: String) = editDetails(FormField.Yield) { copy(yieldLabel = yieldLabel) }
+
+    /** [time] is the hours and minutes as typed. */
+    fun setTime(kind: TimeKind, time: DurationDraft) = editDetails(FormField.Time(kind)) { withTime(kind, time) }
+
+    fun setEquipment(key: Long, text: String) = editDetails(FormField.Equipment(key)) {
+        copy(equipment = equipment.map { if (it.key == key) it.copy(text = text) else it })
+    }
+
+    fun addEquipment() = editDetails { copy(equipment = equipment + EquipmentDraft(nextEquipmentKey++)) }
+
+    /** Removes the row. Removing the last one leaves an empty row to type in. */
+    fun removeEquipment(key: Long) = editDetails(FormField.Equipment(key)) {
+        copy(equipment = equipment.filterNot { it.key == key }.ifEmpty { listOf(EquipmentDraft(nextEquipmentKey++)) })
+    }
+
+    /**
+     * Changes the tag being typed. A comma or a line break ends a tag: what's
+     * before it is added, as if [addTag] was called.
+     */
+    fun setTagInput(text: String) = editDetails(FormField.Tags) {
+        val parts = text.split(',', '\n')
+        if (parts.size == 1) {
+            copy(tagInput = text)
+        } else {
+            copy(tags = withTags(tags, parts.dropLast(1)), tagInput = parts.last().trimStart())
+        }
+    }
+
+    /** Adds [tag] (a suggestion), or with none the tag being typed, and clears what's typed. */
+    fun addTag(tag: String? = null) = editDetails(FormField.Tags) {
+        copy(tags = withTags(tags, listOf(tag ?: tagInput)), tagInput = "")
+    }
+
+    fun removeTag(tag: String) = editDetails(FormField.Tags) { copy(tags = tags - tag) }
+
     /** Sends the recipe. Does nothing while something required is missing or a save is running. */
     fun save() {
         val state = _uiState.value
@@ -283,7 +386,8 @@ class RecipeFormViewModel(
         val sentIngredients = state.ingredients.filterNot { it.isBlank }
         val sentSteps = state.steps.filterNot { it.text.isBlank() }
         val base = stored
-        val recipe = (base ?: Recipe(id = "", title = "")).copy(
+        val sentEquipment = state.details.sentEquipment
+        val recipe = state.details.applyTo(base ?: Recipe(id = "", title = "")).copy(
             title = state.title.trim(),
             ingredients = sentIngredients.map(IngredientDraft::toIngredient),
             steps = sentSteps.map { it.text.trim() },
@@ -304,12 +408,14 @@ class RecipeFormViewModel(
                         it.copy(saving = false, conflict = error.current)
                     } else if (error is DataError.Invalid) {
                         val ingredientKeys = sentIngredients.map(IngredientDraft::key)
-                        val stepKeys = sentSteps.map(StepDraft::key)
-                        val (onForm, other) = error.errors.partition { fieldOf(it, ingredientKeys, stepKeys) != null }
+                        val keys = RowKeys(ingredientKeys, sentSteps.map(StepDraft::key), sentEquipment.map(EquipmentDraft::key))
+                        val (onForm, other) = error.errors.partition { fieldOf(it, keys) != null }
+                        val serverErrors = onForm.associate { fieldError -> fieldOf(fieldError, keys)!! to fieldError.message }
                         it.copy(
                             saving = false,
-                            serverErrors = onForm.associate { fieldError -> fieldOf(fieldError, ingredientKeys, stepKeys)!! to fieldError.message },
+                            serverErrors = serverErrors,
                             otherErrors = other.map(FieldError::message),
+                            detailsExpanded = it.detailsExpanded || serverErrors.keys.any { field -> field.isDetail() },
                         )
                     } else {
                         it.copy(saving = false, error = error)
@@ -347,23 +453,35 @@ class RecipeFormViewModel(
             copy(ingredients = ingredients.map { if (it.key == key) it.change() else it })
         }
 
+    private fun editDetails(vararg fields: FormField, change: RecipeDetailsDraft.() -> RecipeDetailsDraft) =
+        edit(*fields) { copy(details = details.change()) }
+
     /** Applies [change] and clears the server's errors for [fields], which the user is changing. */
     private fun edit(vararg fields: FormField, change: RecipeFormUiState.() -> RecipeFormUiState) =
         _uiState.update { it.change().copy(serverErrors = it.serverErrors - fields.toSet(), error = null) }
 }
 
+/** [tags] with [more] added, normalized, each once. */
+private fun withTags(tags: List<String>, more: List<String>): List<String> =
+    (tags + more.map(::normalizeTag)).filter { it.isNotEmpty() }.distinct()
+
 private val INGREDIENT = Regex("""ingredients\[(\d+)](?:\.(\w+))?""")
 private val STEP = Regex("""steps\[(\d+)]""")
+private val EQUIPMENT = Regex("""equipment\[(\d+)]""")
+private val TAG = Regex("""tags\[(\d+)]""")
+
+/** The keys of the rows that were sent, in the order sent: the server's indexes count only these. */
+private class RowKeys(val ingredients: List<Long>, val steps: List<Long>, val equipment: List<Long>)
 
 /**
  * Where the server's [error] shows on the form, or null when the form has no
- * such field. The server counts only the rows that were sent: [ingredientKeys]
- * and [stepKeys] map its indexes back to the form's rows.
+ * such field. The server counts only the rows that were sent: [keys] map its
+ * indexes back to the form's rows.
  */
-private fun fieldOf(error: FieldError, ingredientKeys: List<Long>, stepKeys: List<Long>): FormField? {
+private fun fieldOf(error: FieldError, keys: RowKeys): FormField? {
     val field = error.field
     INGREDIENT.matchEntire(field)?.let { match ->
-        val key = ingredientKeys.getOrNull(match.groupValues[1].toInt()) ?: return null
+        val key = keys.ingredients.getOrNull(match.groupValues[1].toInt()) ?: return null
         val part = when (match.groupValues[2]) {
             "quantity" -> IngredientPart.Quantity
             "unit" -> IngredientPart.Unit
@@ -373,14 +491,26 @@ private fun fieldOf(error: FieldError, ingredientKeys: List<Long>, stepKeys: Lis
         return FormField.Ingredient(key, part)
     }
     STEP.matchEntire(field)?.let { match ->
-        return stepKeys.getOrNull(match.groupValues[1].toInt())?.let(FormField::Step)
+        return keys.steps.getOrNull(match.groupValues[1].toInt())?.let(FormField::Step)
     }
+    EQUIPMENT.matchEntire(field)?.let { match ->
+        return keys.equipment.getOrNull(match.groupValues[1].toInt())?.let(FormField::Equipment)
+    }
+    if (TAG.matches(field)) return FormField.Tags
     return when (field) {
         "title" -> FormField.Title
         "servings" -> FormField.Servings
         "language" -> FormField.Language
         "ingredients" -> FormField.Ingredients
         "steps" -> FormField.Steps
+        "notes" -> FormField.Notes
+        "source" -> FormField.Source
+        "source.url" -> FormField.SourceUrl
+        "yield" -> FormField.Yield
+        "tags" -> FormField.Tags
+        "prepMinutes" -> FormField.Time(TimeKind.Prep)
+        "cookMinutes" -> FormField.Time(TimeKind.Cook)
+        "totalMinutes" -> FormField.Time(TimeKind.Total)
         else -> null
     }
 }
