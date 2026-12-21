@@ -5,7 +5,7 @@
 #
 # Listens on 127.0.0.1:9099; the Android emulator reaches it at 10.0.2.2.
 # Nothing is saved when it stops, so every start has just the seeded accounts.
-# Ctrl-C stops it. Needs Node 20 or later and Java 11 or later.
+# Ctrl-C stops it. Needs Node 22 or later and Java 11 or later.
 #
 # Its tokens name FIREBASE_PROJECT_ID (default demo-recipe-catalog; Firebase
 # treats demo-* projects as emulator-only). Start the server with the same

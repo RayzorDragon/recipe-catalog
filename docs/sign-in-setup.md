@@ -118,7 +118,7 @@ instead of Firebase, with two seeded accounts and no passwords to type:
 **Test cook 1** (user id `test-cook-1`) and **Test cook 2** (`test-cook-2`).
 They exist only in the emulator, never in the Firebase project.
 
-1. Start the emulator. It needs Node 20 or later and Java; the first run
+1. Start the emulator. It needs Node 22 or later and Java; the first run
    installs the pinned Firebase CLI (`deploy/dev/firebase/package.json`) and
    downloads the emulator. It listens on `127.0.0.1:9099` and forgets every
    change when stopped.
