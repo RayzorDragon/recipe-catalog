@@ -1,41 +1,46 @@
 package io.github.rayzordragon.recipecatalog.recipes
 
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.padding
-import androidx.compose.material3.Button
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.text.style.TextAlign
-import io.github.rayzordragon.recipecatalog.designsystem.spacing
+import io.github.rayzordragon.recipecatalog.data.DataError
+import io.github.rayzordragon.recipecatalog.designsystem.MessageState
+import io.github.rayzordragon.recipecatalog.designsystem.StateAction
 import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.stringResource
 import recipecatalog.app.shared.generated.resources.Res
+import recipecatalog.app.shared.generated.resources.error_too_many_requests
+import recipecatalog.app.shared.generated.resources.recipe_detail_error_network
+import recipecatalog.app.shared.generated.resources.recipe_detail_error_server
+import recipecatalog.app.shared.generated.resources.recipe_detail_not_found
+import recipecatalog.app.shared.generated.resources.recipe_list_error_network
+import recipecatalog.app.shared.generated.resources.recipe_list_error_server
 import recipecatalog.app.shared.generated.resources.retry
 
+/** What failed to load, which picks the words of [LoadError]. */
+internal enum class LoadSubject { Recipes, Recipe }
+
 /**
- * Why something didn't load, with a Retry button when [onRetry] is given.
- * Retrying is always the user's choice; screens never retry on their own (ADR 2).
+ * Why [subject] didn't load, with Retry. The message says whether the server
+ * couldn't be reached or answered with an error (RC-62). A recipe that no
+ * longer exists offers no retry. Retrying is always the user's choice;
+ * screens never retry on their own (ADR 2).
  */
 @Composable
-internal fun LoadError(message: StringResource, onRetry: (() -> Unit)?, modifier: Modifier = Modifier) {
-    Column(
-        modifier.padding(MaterialTheme.spacing.large),
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(MaterialTheme.spacing.medium),
-    ) {
-        Text(
-            stringResource(message),
-            style = MaterialTheme.typography.bodyLarge,
-            textAlign = TextAlign.Center,
-        )
-        if (onRetry != null) {
-            Button(onClick = onRetry) {
-                Text(stringResource(Res.string.retry))
-            }
-        }
+internal fun LoadError(error: DataError, subject: LoadSubject, onRetry: () -> Unit, modifier: Modifier = Modifier) {
+    val notFound = error == DataError.NotFound && subject == LoadSubject.Recipe
+    val retry = if (notFound) null else StateAction(stringResource(Res.string.retry), onRetry)
+    MessageState(stringResource(loadErrorMessage(error, subject)), modifier, retry)
+}
+
+internal fun loadErrorMessage(error: DataError, subject: LoadSubject): StringResource = when {
+    error == DataError.TooManyRequests -> Res.string.error_too_many_requests
+    error == DataError.NotFound && subject == LoadSubject.Recipe -> Res.string.recipe_detail_not_found
+    error == DataError.Network -> when (subject) {
+        LoadSubject.Recipes -> Res.string.recipe_list_error_network
+        LoadSubject.Recipe -> Res.string.recipe_detail_error_network
+    }
+    else -> when (subject) {
+        LoadSubject.Recipes -> Res.string.recipe_list_error_server
+        LoadSubject.Recipe -> Res.string.recipe_detail_error_server
     }
 }

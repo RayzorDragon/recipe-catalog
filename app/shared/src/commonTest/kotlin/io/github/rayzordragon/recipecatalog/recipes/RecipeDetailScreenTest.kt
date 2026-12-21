@@ -1,59 +1,61 @@
 package io.github.rayzordragon.recipecatalog.recipes
 
-import recipecatalog.app.shared.generated.resources.recipe_detail_edit
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.platform.UriHandler
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.ExperimentalTestApi
-import androidx.compose.ui.test.getBoundsInRoot
-import androidx.compose.ui.test.performScrollTo
-import androidx.compose.ui.test.performSemanticsAction
-import androidx.compose.ui.text.TextLayoutResult
-import androidx.compose.ui.unit.Density
 import androidx.compose.ui.test.assertHasClickAction
 import androidx.compose.ui.test.assertHasNoClickAction
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsNotSelected
 import androidx.compose.ui.test.assertIsSelected
+import androidx.compose.ui.test.getBoundsInRoot
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.runComposeUiTest
+import androidx.compose.ui.text.TextLayoutResult
+import androidx.compose.ui.unit.Density
+import io.github.rayzordragon.recipecatalog.AtTextScale
 import io.github.rayzordragon.recipecatalog.Ingredient
+import io.github.rayzordragon.recipecatalog.LARGEST_SUPPORTED_TEXT_SCALE
 import io.github.rayzordragon.recipecatalog.Recipe
 import io.github.rayzordragon.recipecatalog.RecipeReference
 import io.github.rayzordragon.recipecatalog.RecipeSource
 import io.github.rayzordragon.recipecatalog.ScreenTest
+import io.github.rayzordragon.recipecatalog.assertNoTextCutOff
 import io.github.rayzordragon.recipecatalog.data.DataError
 import io.github.rayzordragon.recipecatalog.platform.LanguageLabel
-import org.jetbrains.compose.resources.getString
-import recipecatalog.app.shared.generated.resources.Res
-import recipecatalog.app.shared.generated.resources.error_too_many_requests
-import recipecatalog.app.shared.generated.resources.ingredient_linked_spoken
-import recipecatalog.app.shared.generated.resources.open_recipe_action
-import recipecatalog.app.shared.generated.resources.recipe_used_in_heading
-import recipecatalog.app.shared.generated.resources.navigate_back
-import recipecatalog.app.shared.generated.resources.recipe_detail_error
-import recipecatalog.app.shared.generated.resources.recipe_detail_not_found
-import recipecatalog.app.shared.generated.resources.retry
-import recipecatalog.app.shared.generated.resources.recipe_equipment_heading
-import recipecatalog.app.shared.generated.resources.recipe_ingredients_heading
-import recipecatalog.app.shared.generated.resources.recipe_notes_heading
-import recipecatalog.app.shared.generated.resources.recipe_source_heading
-import recipecatalog.app.shared.generated.resources.recipe_steps_heading
-import recipecatalog.app.shared.generated.resources.recipe_scale_double_spoken
-import recipecatalog.app.shared.generated.resources.recipe_scale_half_spoken
-import recipecatalog.app.shared.generated.resources.recipe_scale_one_spoken
-import recipecatalog.app.shared.generated.resources.recipe_scale_triple_spoken
-import io.github.rayzordragon.recipecatalog.AtTextScale
-import io.github.rayzordragon.recipecatalog.LARGEST_SUPPORTED_TEXT_SCALE
-import io.github.rayzordragon.recipecatalog.assertNoTextCutOff
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
+import org.jetbrains.compose.resources.getString
+import recipecatalog.app.shared.generated.resources.Res
+import recipecatalog.app.shared.generated.resources.error_too_many_requests
+import recipecatalog.app.shared.generated.resources.ingredient_linked_spoken
+import recipecatalog.app.shared.generated.resources.navigate_back
+import recipecatalog.app.shared.generated.resources.open_recipe_action
+import recipecatalog.app.shared.generated.resources.recipe_detail_edit
+import recipecatalog.app.shared.generated.resources.recipe_detail_error_network
+import recipecatalog.app.shared.generated.resources.recipe_detail_error_server
+import recipecatalog.app.shared.generated.resources.recipe_detail_loading
+import recipecatalog.app.shared.generated.resources.recipe_detail_not_found
+import recipecatalog.app.shared.generated.resources.recipe_equipment_heading
+import recipecatalog.app.shared.generated.resources.recipe_ingredients_heading
+import recipecatalog.app.shared.generated.resources.recipe_notes_heading
+import recipecatalog.app.shared.generated.resources.recipe_scale_double_spoken
+import recipecatalog.app.shared.generated.resources.recipe_scale_half_spoken
+import recipecatalog.app.shared.generated.resources.recipe_scale_one_spoken
+import recipecatalog.app.shared.generated.resources.recipe_scale_triple_spoken
+import recipecatalog.app.shared.generated.resources.recipe_source_heading
+import recipecatalog.app.shared.generated.resources.recipe_steps_heading
+import recipecatalog.app.shared.generated.resources.recipe_used_in_heading
+import recipecatalog.app.shared.generated.resources.retry
 
 @OptIn(ExperimentalTestApi::class)
 class RecipeDetailScreenTest : ScreenTest() {
@@ -82,6 +84,7 @@ class RecipeDetailScreenTest : ScreenTest() {
         setContent { RecipeDetailScreen(RecipeDetailUiState.Loading, onBack = {}) }
 
         onNodeWithText("Pancakes").assertDoesNotExist()
+        onNodeWithText(getString(Res.string.recipe_detail_loading)).assertIsDisplayed()
         onNodeWithContentDescription(getString(Res.string.navigate_back)).assertIsDisplayed()
     }
 
@@ -92,8 +95,16 @@ class RecipeDetailScreenTest : ScreenTest() {
 
         onNodeWithText(getString(Res.string.retry)).performClick()
 
-        onNodeWithText(getString(Res.string.recipe_detail_error)).assertIsDisplayed()
+        onNodeWithText(getString(Res.string.recipe_detail_error_network)).assertIsDisplayed()
         assertEquals(1, retries)
+    }
+
+    @Test
+    fun content_serverError_saysItWentWrongOnOurSideAndOffersRetry() = runComposeUiTest {
+        setContent { RecipeDetailScreen(RecipeDetailUiState.Error(DataError.Server), onBack = {}) }
+
+        onNodeWithText(getString(Res.string.recipe_detail_error_server)).assertIsDisplayed()
+        onNodeWithText(getString(Res.string.retry)).assertIsDisplayed()
     }
 
     @Test

@@ -3,43 +3,48 @@ package io.github.rayzordragon.recipecatalog.recipes
 import androidx.compose.ui.semantics.ProgressBarRangeInfo
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.assertIsDisplayed
-import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.assertIsNotSelected
+import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasProgressBarRangeInfo
 import androidx.compose.ui.test.hasText
-import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onLast
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.runComposeUiTest
+import io.github.rayzordragon.recipecatalog.AtTextScale
+import io.github.rayzordragon.recipecatalog.LARGEST_SUPPORTED_TEXT_SCALE
 import io.github.rayzordragon.recipecatalog.Recipe
-import io.github.rayzordragon.recipecatalog.data.DataError
 import io.github.rayzordragon.recipecatalog.ScreenTest
+import io.github.rayzordragon.recipecatalog.assertNoTextCutOff
+import io.github.rayzordragon.recipecatalog.data.DataError
+import kotlin.test.Test
+import kotlin.test.assertEquals
 import org.jetbrains.compose.resources.getString
 import recipecatalog.app.shared.generated.resources.Res
-import recipecatalog.app.shared.generated.resources.new_recipe_open
 import recipecatalog.app.shared.generated.resources.account_open
-import recipecatalog.app.shared.generated.resources.settings_open
 import recipecatalog.app.shared.generated.resources.clear_filter
-import recipecatalog.app.shared.generated.resources.recipe_list_filter_empty
-import recipecatalog.app.shared.generated.resources.recipe_list_empty
-import recipecatalog.app.shared.generated.resources.recipe_list_error
 import recipecatalog.app.shared.generated.resources.error_too_many_requests
-import recipecatalog.app.shared.generated.resources.recipe_list_title
-import recipecatalog.app.shared.generated.resources.retry
+import recipecatalog.app.shared.generated.resources.new_recipe_open
+import recipecatalog.app.shared.generated.resources.recipe_list_add_first
 import recipecatalog.app.shared.generated.resources.recipe_list_draft_discard
 import recipecatalog.app.shared.generated.resources.recipe_list_draft_discard_cancel
 import recipecatalog.app.shared.generated.resources.recipe_list_draft_discard_title
 import recipecatalog.app.shared.generated.resources.recipe_list_draft_edit_untitled
 import recipecatalog.app.shared.generated.resources.recipe_list_draft_new
 import recipecatalog.app.shared.generated.resources.recipe_list_draft_open
-import io.github.rayzordragon.recipecatalog.AtTextScale
-import io.github.rayzordragon.recipecatalog.LARGEST_SUPPORTED_TEXT_SCALE
-import io.github.rayzordragon.recipecatalog.assertNoTextCutOff
-import kotlin.test.Test
-import kotlin.test.assertEquals
+import recipecatalog.app.shared.generated.resources.recipe_list_empty
+import recipecatalog.app.shared.generated.resources.recipe_list_empty_signed_out
+import recipecatalog.app.shared.generated.resources.recipe_list_error_network
+import recipecatalog.app.shared.generated.resources.recipe_list_error_server
+import recipecatalog.app.shared.generated.resources.recipe_list_filter_empty
+import recipecatalog.app.shared.generated.resources.recipe_list_loading
+import recipecatalog.app.shared.generated.resources.recipe_list_sign_in
+import recipecatalog.app.shared.generated.resources.recipe_list_title
+import recipecatalog.app.shared.generated.resources.retry
+import recipecatalog.app.shared.generated.resources.settings_open
 
 @OptIn(ExperimentalTestApi::class)
 class RecipeListScreenTest : ScreenTest() {
@@ -52,6 +57,7 @@ class RecipeListScreenTest : ScreenTest() {
         setContent { RecipeListScreen(RecipeListUiState.Loading(), onRetry = {}, onRecipeClick = {}) }
 
         onNode(hasProgressBarRangeInfo(ProgressBarRangeInfo.Indeterminate)).assertIsDisplayed()
+        onNodeWithText(getString(Res.string.recipe_list_loading)).assertIsDisplayed()
         onNodeWithText(getString(Res.string.recipe_list_title)).assertIsDisplayed()
     }
 
@@ -80,10 +86,39 @@ class RecipeListScreenTest : ScreenTest() {
     }
 
     @Test
-    fun content_successWithNoRecipes_showsEmptyMessage() = runComposeUiTest {
-        setContent { RecipeListScreen(RecipeListUiState.Success(emptyList()), onRetry = {}, onRecipeClick = {}) }
+    fun content_noRecipesSignedIn_offersToAddTheFirst() = runComposeUiTest {
+        var taps = 0
+        val state = RecipeListUiState.Success(emptyList(), canCreateRecipe = true)
+        setContent { RecipeListScreen(state, onRetry = {}, onRecipeClick = {}, onNewRecipeClick = { taps++ }) }
+
+        onNodeWithText(getString(Res.string.recipe_list_add_first)).performClick()
 
         onNodeWithText(getString(Res.string.recipe_list_empty)).assertIsDisplayed()
+        assertEquals(1, taps)
+    }
+
+    @Test
+    fun content_noRecipesSignedOut_offersToSignIn() = runComposeUiTest {
+        var taps = 0
+        setContent {
+            RecipeListScreen(RecipeListUiState.Success(emptyList()), onRetry = {}, onRecipeClick = {}, onAccountClick = { taps++ })
+        }
+
+        onNodeWithText(getString(Res.string.recipe_list_sign_in)).performClick()
+
+        onNodeWithText(getString(Res.string.recipe_list_empty_signed_out)).assertIsDisplayed()
+        onNodeWithText(getString(Res.string.recipe_list_add_first)).assertDoesNotExist()
+        assertEquals(1, taps)
+    }
+
+    @Test
+    fun content_noRecipesAt200Percent_cutsNoTextOff() = runComposeUiTest {
+        setContent {
+            AtTextScale(LARGEST_SUPPORTED_TEXT_SCALE) { RecipeListScreen(RecipeListUiState.Success(emptyList()), onRetry = {}, onRecipeClick = {}) }
+        }
+
+        onNodeWithText(getString(Res.string.recipe_list_sign_in)).assertIsDisplayed()
+        assertNoTextCutOff()
     }
 
     @Test
@@ -95,10 +130,18 @@ class RecipeListScreenTest : ScreenTest() {
     }
 
     @Test
-    fun content_error_showsErrorMessageAndRetry() = runComposeUiTest {
+    fun content_networkError_saysTheServerWasNotReachedAndOffersRetry() = runComposeUiTest {
         setContent { RecipeListScreen(RecipeListUiState.Error(DataError.Network), onRetry = {}, onRecipeClick = {}) }
 
-        onNodeWithText(getString(Res.string.recipe_list_error)).assertIsDisplayed()
+        onNodeWithText(getString(Res.string.recipe_list_error_network)).assertIsDisplayed()
+        onNodeWithText(getString(Res.string.retry)).assertIsDisplayed()
+    }
+
+    @Test
+    fun content_serverError_saysItWentWrongOnOurSideAndOffersRetry() = runComposeUiTest {
+        setContent { RecipeListScreen(RecipeListUiState.Error(DataError.Server), onRetry = {}, onRecipeClick = {}) }
+
+        onNodeWithText(getString(Res.string.recipe_list_error_server)).assertIsDisplayed()
         onNodeWithText(getString(Res.string.retry)).assertIsDisplayed()
     }
 
