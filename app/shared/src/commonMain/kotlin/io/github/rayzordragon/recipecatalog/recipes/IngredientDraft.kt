@@ -1,6 +1,7 @@
 package io.github.rayzordragon.recipecatalog.recipes
 
 import io.github.rayzordragon.recipecatalog.Ingredient
+import kotlinx.serialization.Serializable
 
 /** Why an ingredient row can't be saved yet (RC-47). */
 enum class IngredientProblem {
@@ -24,6 +25,7 @@ enum class IngredientProblem {
  * @param recipeId a linked recipe (RC-30), kept as it was; the form can't change it yet (RC-121).
  * @param loaded the stored amount, when the row was loaded from a recipe ([from], RC-46).
  */
+@Serializable
 data class IngredientDraft(
     val key: Long,
     val name: String = "",
@@ -73,4 +75,5 @@ data class IngredientDraft(
 }
 
 /** A stored amount ([value]) and how the form showed it ([text]). */
+@Serializable
 data class LoadedQuantity(val value: Double, val text: String)

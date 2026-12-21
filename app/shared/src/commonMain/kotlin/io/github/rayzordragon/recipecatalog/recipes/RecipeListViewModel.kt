@@ -5,24 +5,42 @@ import androidx.lifecycle.viewModelScope
 import io.github.rayzordragon.recipecatalog.Recipe
 import io.github.rayzordragon.recipecatalog.data.DataError
 import io.github.rayzordragon.recipecatalog.data.DataException
+import io.github.rayzordragon.recipecatalog.data.DraftRepository
 import io.github.rayzordragon.recipecatalog.data.RecipeRepository
 import io.github.rayzordragon.recipecatalog.platform.AuthService
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlin.coroutines.cancellation.CancellationException
 
 /**
+ * A recipe form's changes that weren't saved before the app closed (RC-53).
+ *
+ * @param recipeId the recipe being edited, or null for a new recipe.
+ * @param title the title as typed; may be blank.
+ */
+data class UnsavedDraft(val recipeId: String?, val title: String)
+
+/**
  * What the recipe list screen shows. [canCreateRecipe] is true while someone
- * is signed in: only then is "New recipe" offered (RC-45).
+ * is signed in: only then is "New recipe" offered (RC-45). [unsavedDrafts]
+ * are the signed-in user's unsaved forms, offered to open or discard
+ * whatever the list's own state (RC-53 AC2).
  */
 sealed interface RecipeListUiState {
     val canCreateRecipe: Boolean
+    val unsavedDrafts: List<UnsavedDraft>
 
-    data class Loading(override val canCreateRecipe: Boolean = false) : RecipeListUiState
+    data class Loading(
+        override val canCreateRecipe: Boolean = false,
+        override val unsavedDrafts: List<UnsavedDraft> = emptyList(),
+    ) : RecipeListUiState
 
     /**
      * @param recipes the recipes to list: all of them, or those with [selectedTag].
@@ -37,13 +55,18 @@ sealed interface RecipeListUiState {
         val selectedTag: String? = null,
         val isFiltering: Boolean = false,
         override val canCreateRecipe: Boolean = false,
+        override val unsavedDrafts: List<UnsavedDraft> = emptyList(),
     ) : RecipeListUiState
 
     /**
      * Loading failed because of [error]. Carries no message on purpose: the
      * screen picks a localized string resource for it.
      */
-    data class Error(val error: DataError, override val canCreateRecipe: Boolean = false) : RecipeListUiState
+    data class Error(
+        val error: DataError,
+        override val canCreateRecipe: Boolean = false,
+        override val unsavedDrafts: List<UnsavedDraft> = emptyList(),
+    ) : RecipeListUiState
 }
 
 /**
@@ -52,21 +75,25 @@ sealed interface RecipeListUiState {
  * recipes changed (a recipe was added). Filtering by tag ([selectTag]) asks
  * the server for that tag's recipes; the tags to pick from come from the
  * unfiltered list. Follows [authService] to offer "New recipe" only to
- * signed-in users.
+ * signed-in users, and to list that user's unsaved [drafts] (RC-53).
  */
+@OptIn(ExperimentalCoroutinesApi::class)
 class RecipeListViewModel(
     private val repository: RecipeRepository,
     authService: AuthService,
+    private val drafts: DraftRepository,
 ) : ViewModel() {
 
-    private var signedIn = authService.currentUser() != null
+    private val userId = MutableStateFlow(authService.currentUser()?.id)
+    private val signedIn get() = userId.value != null
+    private var unsaved: List<UnsavedDraft> = emptyList()
 
     private val _uiState = MutableStateFlow<RecipeListUiState>(RecipeListUiState.Loading(signedIn))
     val uiState: StateFlow<RecipeListUiState> = _uiState.asStateFlow()
 
     private val userSubscription = authService.observeUser { user ->
-        signedIn = user != null
-        _uiState.update { it.withCanCreate(signedIn) }
+        userId.value = user?.id
+        _uiState.update { it.withAccount(signedIn, unsaved) }
     }
 
     private var loadJob: Job? = null
@@ -78,6 +105,12 @@ class RecipeListViewModel(
     init {
         load()
         viewModelScope.launch { repository.changes.collect { fetch() } }
+        viewModelScope.launch {
+            userId.flatMapLatest { id -> if (id == null) flowOf(emptyList()) else drafts.drafts(id) }.collect { list ->
+                unsaved = list.map { UnsavedDraft(it.recipeId, it.title) }
+                _uiState.update { it.withAccount(signedIn, unsaved) }
+            }
+        }
     }
 
     override fun onCleared() {
@@ -86,7 +119,7 @@ class RecipeListViewModel(
 
     /** Loads the recipes again with the current filter, for example from a retry button. */
     fun load() {
-        _uiState.value = RecipeListUiState.Loading(signedIn)
+        _uiState.value = RecipeListUiState.Loading(signedIn, unsaved)
         fetch()
     }
 
@@ -97,13 +130,19 @@ class RecipeListViewModel(
         _uiState.value = if (current is RecipeListUiState.Success) {
             current.copy(selectedTag = selectedTag, isFiltering = true)
         } else {
-            RecipeListUiState.Loading(signedIn)
+            RecipeListUiState.Loading(signedIn, unsaved)
         }
         fetch()
     }
 
     /** Shows all recipes again. */
     fun clearFilter() = selectTag(null)
+
+    /** Drops the unsaved changes for [recipeId] (null: the new recipe). */
+    fun discardDraft(recipeId: String?) {
+        val user = userId.value ?: return
+        viewModelScope.launch { drafts.deleteDraft(user, recipeId) }
+    }
 
     private fun fetch() {
         loadJob?.cancel()
@@ -113,20 +152,26 @@ class RecipeListViewModel(
                 val recipes = repository.getRecipes(tag)
                 if (tag == null) allTags = recipes.flatMap { it.tags }.distinct().sorted()
                 // The selected tag stays offered even if no recipe has it any more, so it can be turned off.
-                RecipeListUiState.Success(recipes, (allTags + listOfNotNull(tag)).distinct().sorted(), tag, canCreateRecipe = signedIn)
+                RecipeListUiState.Success(
+                    recipes,
+                    (allTags + listOfNotNull(tag)).distinct().sorted(),
+                    tag,
+                    canCreateRecipe = signedIn,
+                    unsavedDrafts = unsaved,
+                )
             } catch (e: CancellationException) {
                 throw e
             } catch (e: DataException) {
                 // No automatic retry, also not after TooManyRequests: retrying
                 // right away would only hit the limit again. The user retries.
-                RecipeListUiState.Error(e.error, signedIn)
+                RecipeListUiState.Error(e.error, signedIn, unsaved)
             }
         }
     }
 }
 
-private fun RecipeListUiState.withCanCreate(canCreate: Boolean): RecipeListUiState = when (this) {
-    is RecipeListUiState.Loading -> copy(canCreateRecipe = canCreate)
-    is RecipeListUiState.Success -> copy(canCreateRecipe = canCreate)
-    is RecipeListUiState.Error -> copy(canCreateRecipe = canCreate)
+private fun RecipeListUiState.withAccount(canCreate: Boolean, drafts: List<UnsavedDraft>): RecipeListUiState = when (this) {
+    is RecipeListUiState.Loading -> copy(canCreateRecipe = canCreate, unsavedDrafts = drafts)
+    is RecipeListUiState.Success -> copy(canCreateRecipe = canCreate, unsavedDrafts = drafts)
+    is RecipeListUiState.Error -> copy(canCreateRecipe = canCreate, unsavedDrafts = drafts)
 }

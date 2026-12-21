@@ -265,7 +265,7 @@ class KtorRecipeRepositoryTest {
         language = "es",
     )
 
-    private val signedIn = FakeAuthService(user = AuthUser("Ada", null))
+    private val signedIn = FakeAuthService(user = AuthUser("ada", "Ada", null))
 
     /** Answers every request with [respondWith] and remembers the requests. */
     private class Server(val respondWith: suspend MockRequestHandleScope.(HttpRequestData) -> HttpResponseData) {

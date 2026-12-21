@@ -1,0 +1,83 @@
+# End-to-end flow (ADR 7): unsaved changes in the recipe form (RC-53). A
+# signed-in cook types into a new recipe; Back asks whether to save, discard
+# or keep editing. Closing the app mid-edit keeps the draft on the device: the
+# list offers it after a restart, opening it brings the changes back, and
+# discarding them removes the offer. Signs in with a test account from the
+# Firebase Auth Emulator, so it needs deploy/dev/auth-emulator.sh running,
+# plus dev Postgres and the server started with FIREBASE_AUTH_EMULATOR_HOST
+# and the emulator's FIREBASE_PROJECT_ID; see README "End-to-end tests".
+# Nothing is saved to the server.
+# Android by default, iOS with -e APP_ID=io.github.rayzordragon.recipecatalog.RecipeCatalog
+appId: io.github.rayzordragon.recipecatalog
+name: Recipe form - app closed mid-edit - offers the draft back
+---
+- launchApp:
+    appId: ${APP_ID || 'io.github.rayzordragon.recipecatalog'}
+    clearState: true
+    permissions:
+      all: allow
+    arguments:
+      authEmulator: true
+
+# Up to 60 s: a cold launch on a busy CI runner can be slow (RC-119).
+- extendedWaitUntil:
+    visible: "Buttermilk Pancakes"
+    timeout: 60000
+    label: "List shows the recipes from the server"
+
+- runFlow:
+    file: subflows/signInAsTestCook.yaml
+    env:
+      NAME: Test cook 1
+
+- tapOn:
+    text: "New recipe"
+    label: "Open the new recipe form"
+- tapOn: "Title"
+- inputText: "Maestro Draft"
+# Tapping outside the fields closes the keyboard; on Android its own "Back"
+# key would otherwise take the tap below.
+- tapOn:
+    text: "Ingredients"
+    label: "Close the keyboard"
+- tapOn:
+    text: "Back"
+    label: "Try to leave the changed form"
+- assertVisible: "Save your changes?"
+- takeScreenshot: leaveQuestion
+- tapOn:
+    text: "Keep editing"
+    label: "Stay on the form"
+- assertNotVisible: "Save your changes?"
+
+# Close the app mid-edit, without clearing its data.
+- stopApp:
+    appId: ${APP_ID || 'io.github.rayzordragon.recipecatalog'}
+- launchApp:
+    appId: ${APP_ID || 'io.github.rayzordragon.recipecatalog'}
+    arguments:
+      authEmulator: true
+- extendedWaitUntil:
+    visible: "Unsaved new recipe: Maestro Draft"
+    timeout: 60000
+    label: "List offers the draft after the restart"
+- takeScreenshot: draftOffered
+
+- tapOn:
+    text: "Open"
+    label: "Open the draft"
+- assertVisible: "Your unsaved changes from last time are back."
+- assertVisible: "Maestro Draft"
+- tapOn:
+    text: "Back"
+    label: "Leave the form again"
+- tapOn:
+    text: "Discard"
+    label: "Discard the changes"
+- extendedWaitUntil:
+    visible: "Buttermilk Pancakes"
+    timeout: 15000
+    label: "Back on the list"
+- assertNotVisible: "Unsaved new recipe: Maestro Draft"
+
+- runFlow: subflows/signOut.yaml

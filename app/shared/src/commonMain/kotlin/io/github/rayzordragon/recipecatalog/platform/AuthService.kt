@@ -64,11 +64,14 @@ interface AuthSubscription {
 enum class AuthProvider { Apple, Google }
 
 /**
- * Who is signed in, as far as the UI needs to know. Apple shares the name only
+ * Who is signed in, as far as the app needs to know. Apple shares the name only
  * on the first sign-in and may hide the email behind a relay address, so
  * either can be missing.
+ *
+ * @param id the Firebase user id. Stays on the device: it keeps each user's
+ *   unsaved drafts apart (RC-53) and is never shown or sent.
  */
-data class AuthUser(val name: String?, val email: String?)
+data class AuthUser(val id: String, val name: String?, val email: String?)
 
 /** How a sign-in attempt ended. */
 sealed interface SignInResult {

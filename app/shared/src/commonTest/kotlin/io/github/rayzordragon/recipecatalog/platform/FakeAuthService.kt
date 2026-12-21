@@ -57,10 +57,10 @@ class FakeAuthService(
     override var testAccounts: List<TestAccount> = emptyList()
     val testSignIns = mutableListOf<TestAccount>()
 
-    /** Signs in as [account] with its name and email. */
+    /** Signs in as [account] with its name and email; its email is the user id. */
     override suspend fun signInWithTestAccount(account: TestAccount): SignInResult {
         testSignIns += account
-        return SignInResult.SignedIn(AuthUser(account.name, account.email)).also { user = it.user }
+        return SignInResult.SignedIn(AuthUser(account.email, account.name, account.email)).also { user = it.user }
     }
 
     override suspend fun signOut() {

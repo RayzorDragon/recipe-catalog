@@ -23,7 +23,7 @@ import kotlin.test.assertEquals
 class AccountViewModelTest {
 
     private val dispatcher = StandardTestDispatcher()
-    private val ada = AuthUser(name = "Ada Lovelace", email = "ada@example.com")
+    private val ada = AuthUser(id = "ada", name = "Ada Lovelace", email = "ada@example.com")
 
     @BeforeTest
     fun setUp() {
@@ -232,7 +232,7 @@ class AccountViewModelTest {
 
         assertEquals(listOf(TEST_ACCOUNTS[1]), authService.testSignIns)
         assertEquals(
-            AccountUiState(user = AuthUser("Test cook 2", "test-cook-2@example.com"), testAccounts = TEST_ACCOUNTS),
+            AccountUiState(user = AuthUser("test-cook-2@example.com", "Test cook 2", "test-cook-2@example.com"), testAccounts = TEST_ACCOUNTS),
             viewModel.uiState.value,
         )
     }

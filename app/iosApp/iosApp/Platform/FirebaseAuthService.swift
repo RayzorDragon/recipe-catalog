@@ -175,7 +175,7 @@ final class FirebaseAuthService: NSObject, AuthService {
 
     private static func authUser(_ user: User) -> AuthUser {
         let email = user.email ?? user.providerData.compactMap(\.email).first
-        return AuthUser(name: user.displayName.nonBlank, email: email.nonBlank)
+        return AuthUser(id: user.uid, name: user.displayName.nonBlank, email: email.nonBlank)
     }
 
     // MARK: Helpers

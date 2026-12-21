@@ -191,6 +191,7 @@ class FirebaseAuthService(
     }
 
     private fun FirebaseUser.toAuthUser() = AuthUser(
+        id = uid,
         name = displayName?.takeIf { it.isNotBlank() },
         email = email?.takeIf { it.isNotBlank() }
             ?: providerData.firstNotNullOfOrNull { info -> info.email?.takeIf { it.isNotBlank() } },
