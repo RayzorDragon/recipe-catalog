@@ -51,8 +51,6 @@ import recipecatalog.app.shared.generated.resources.new_recipe_ingredient_amount
 import recipecatalog.app.shared.generated.resources.new_recipe_ingredient_amount_example
 import recipecatalog.app.shared.generated.resources.new_recipe_ingredient_amount_spoken
 import recipecatalog.app.shared.generated.resources.new_recipe_ingredient_label
-import recipecatalog.app.shared.generated.resources.new_recipe_ingredient_move_down
-import recipecatalog.app.shared.generated.resources.new_recipe_ingredient_move_up
 import recipecatalog.app.shared.generated.resources.new_recipe_ingredient_name_required
 import recipecatalog.app.shared.generated.resources.new_recipe_ingredient_note
 import recipecatalog.app.shared.generated.resources.new_recipe_ingredient_note_spoken
@@ -60,6 +58,8 @@ import recipecatalog.app.shared.generated.resources.new_recipe_ingredient_remove
 import recipecatalog.app.shared.generated.resources.new_recipe_ingredient_required
 import recipecatalog.app.shared.generated.resources.new_recipe_ingredient_unit
 import recipecatalog.app.shared.generated.resources.new_recipe_ingredient_unit_spoken
+import recipecatalog.app.shared.generated.resources.new_recipe_move_down
+import recipecatalog.app.shared.generated.resources.new_recipe_move_up
 import recipecatalog.app.shared.generated.resources.new_recipe_unit_needs_amount
 import recipecatalog.app.shared.generated.resources.new_recipe_unit_none
 import sh.calvin.reorderable.ReorderableColumn
@@ -147,8 +147,8 @@ private fun IngredientFields(
 ) {
     val number = (index + 1).toString()
     fun error(part: IngredientPart) = serverErrors[FormField.Ingredient(draft.key, part)]
-    val moveUp = stringResource(Res.string.new_recipe_ingredient_move_up)
-    val moveDown = stringResource(Res.string.new_recipe_ingredient_move_down)
+    val moveUp = stringResource(Res.string.new_recipe_move_up)
+    val moveDown = stringResource(Res.string.new_recipe_move_down)
     Column(modifier, verticalArrangement = Arrangement.spacedBy(MaterialTheme.spacing.small)) {
         val nameError = error(IngredientPart.Name)
         val nameHint = when {

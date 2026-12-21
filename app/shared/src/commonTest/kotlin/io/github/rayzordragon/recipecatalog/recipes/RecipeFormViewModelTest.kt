@@ -191,7 +191,7 @@ class RecipeFormViewModelTest {
                 FormField.Servings to "Servings is required.",
                 FormField.Ingredient(2, IngredientPart.Name) to "Name is required.",
                 FormField.Ingredient(2, IngredientPart.Quantity) to "Too much.",
-                FormField.StepRow(0) to "A step can't be empty.",
+                FormField.Step(0) to "A step can't be empty.",
             ),
             state.serverErrors,
         )
@@ -374,6 +374,136 @@ class RecipeFormViewModelTest {
         )
     }
 
+    @Test
+    fun removeStep_oneOfSeveral_dropsItAndItsErrors() = runTest(dispatcher) {
+        val repository = failingWith(DataError.Invalid(listOf(FieldError("steps[1]", "Too long."))))
+        val viewModel = RecipeFormViewModel(null, repository, FakeLanguageNames())
+        viewModel.fillIn()
+        viewModel.addStep()
+        viewModel.setStep(1, "Blend.")
+        viewModel.save()
+        advanceUntilIdle()
+
+        viewModel.removeStep(1)
+
+        assertEquals(listOf("Simmer."), viewModel.uiState.value.steps.map(StepDraft::text))
+        assertEquals(emptyMap(), viewModel.uiState.value.serverErrors)
+    }
+
+    @Test
+    fun removeStep_theOnlyRow_leavesAnEmptyRow() {
+        val viewModel = RecipeFormViewModel(null, FakeRepository(), FakeLanguageNames())
+        viewModel.setStep(0, "Simmer.")
+
+        viewModel.removeStep(0)
+
+        assertEquals(listOf(""), viewModel.uiState.value.steps.map(StepDraft::text))
+    }
+
+    @Test
+    fun moveStep_lastToFirst_putsItFirst() {
+        val viewModel = RecipeFormViewModel(null, FakeRepository(), FakeLanguageNames())
+        viewModel.fillIn()
+        viewModel.addStep()
+        viewModel.setStep(1, "Blend.")
+        viewModel.addStep()
+        viewModel.setStep(2, "Serve.")
+
+        viewModel.moveStep(2, 0)
+
+        assertEquals(listOf("Serve.", "Simmer.", "Blend."), viewModel.uiState.value.steps.map(StepDraft::text))
+    }
+
+    @Test
+    fun save_movedSteps_sendsThemInTheNewOrder() = runTest(dispatcher) {
+        val repository = FakeRepository()
+        val viewModel = RecipeFormViewModel(null, repository, FakeLanguageNames())
+        viewModel.fillIn()
+        viewModel.addStep()
+        viewModel.setStep(1, "Blend.")
+        viewModel.moveStep(1, 0)
+
+        viewModel.save()
+
+        advanceUntilIdle()
+        assertEquals(listOf("Blend.", "Simmer."), repository.created.single().steps)
+    }
+
+    @Test
+    fun save_serverRejectsAStepAfterAMove_showsTheErrorOnTheMovedRow() = runTest(dispatcher) {
+        val repository = failingWith(DataError.Invalid(listOf(FieldError("steps[0]", "Too long."))))
+        val viewModel = RecipeFormViewModel(null, repository, FakeLanguageNames())
+        viewModel.fillIn()
+        viewModel.addStep()
+        viewModel.addStep()
+        viewModel.setStep(2, "Blend.")
+        viewModel.moveStep(2, 0)
+
+        viewModel.save()
+
+        advanceUntilIdle()
+        assertEquals(mapOf<FormField, String>(FormField.Step(2) to "Too long."), viewModel.uiState.value.serverErrors)
+    }
+
+    @Test
+    fun setStep_pastedSeveralLines_offersToSplitThatStep() {
+        val viewModel = RecipeFormViewModel(null, FakeRepository(), FakeLanguageNames())
+        viewModel.addStep()
+
+        viewModel.setStep(1, "1. Preheat the oven.\n2. Bake.")
+
+        assertEquals(1L, viewModel.uiState.value.splitOffer)
+    }
+
+    @Test
+    fun setStep_typedReturn_offersNoSplit() {
+        val viewModel = RecipeFormViewModel(null, FakeRepository(), FakeLanguageNames())
+        viewModel.setStep(0, "Preheat the oven.")
+        viewModel.setStep(0, "Preheat the oven.\n")
+
+        viewModel.setStep(0, "Preheat the oven.\nB")
+
+        assertNull(viewModel.uiState.value.splitOffer)
+    }
+
+    @Test
+    fun setStep_editingAfterTheOffer_dropsTheOffer() {
+        val viewModel = RecipeFormViewModel(null, FakeRepository(), FakeLanguageNames())
+        viewModel.setStep(0, "Preheat.\nBake.")
+
+        viewModel.setStep(0, "Preheat.\nBake!")
+
+        assertNull(viewModel.uiState.value.splitOffer)
+    }
+
+    @Test
+    fun splitStep_pastedNumberedLines_makesOneStepPerLineInPlace() {
+        val viewModel = RecipeFormViewModel(null, FakeRepository(), FakeLanguageNames())
+        viewModel.fillIn()
+        viewModel.addStep()
+        viewModel.addStep()
+        viewModel.setStep(2, "Serve.")
+        viewModel.setStep(1, "Step 1\nBlend until smooth.\n\n2) Season.")
+
+        viewModel.splitStep(1)
+
+        val state = viewModel.uiState.value
+        assertEquals(listOf("Simmer.", "Blend until smooth.", "Season.", "Serve."), state.steps.map(StepDraft::text))
+        assertEquals(4, state.steps.map(StepDraft::key).toSet().size)
+        assertNull(state.splitOffer)
+    }
+
+    @Test
+    fun keepStepAsOne_afterAPaste_keepsTheTextAndDropsTheOffer() {
+        val viewModel = RecipeFormViewModel(null, FakeRepository(), FakeLanguageNames())
+        viewModel.setStep(0, "Preheat.\nBake.")
+
+        viewModel.keepStepAsOne(0)
+
+        assertEquals(listOf("Preheat.\nBake."), viewModel.uiState.value.steps.map(StepDraft::text))
+        assertNull(viewModel.uiState.value.splitOffer)
+    }
+
     /** A stored recipe with fields the form doesn't show, which an edit must keep. */
     private val stored = Recipe(
         id = "soup",
@@ -409,7 +539,7 @@ class RecipeFormViewModelTest {
         assertEquals(listOf("1 ¾", "⅓", ""), state.ingredients.map { it.quantity })
         assertEquals(listOf("cup", "cup", null), state.ingredients.map { it.unit })
         assertEquals(listOf("chopped", "", ""), state.ingredients.map { it.note })
-        assertEquals(listOf("Simmer.", "Blend."), state.steps)
+        assertEquals(listOf("Simmer.", "Blend."), state.steps.map(StepDraft::text))
         assertTrue(state.canSave)
     }
 
@@ -522,7 +652,7 @@ class RecipeFormViewModelTest {
         val state = viewModel.uiState.value
         assertNull(state.conflict)
         assertEquals("Soup from the tablet", state.title)
-        assertEquals(listOf("Just heat."), state.steps)
+        assertEquals(listOf("Just heat."), state.steps.map(StepDraft::text))
         assertNull(state.savedRecipeId)
     }
 
