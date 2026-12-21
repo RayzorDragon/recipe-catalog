@@ -50,7 +50,7 @@ class NewRecipeViewModelTest {
     private fun NewRecipeViewModel.fillIn() {
         setTitle(" Tomato Soup ")
         setServings("4")
-        setIngredient(0, "tomatoes")
+        setIngredientName(0, "tomatoes")
         setStep(0, "Simmer.")
     }
 
@@ -114,7 +114,8 @@ class NewRecipeViewModelTest {
         viewModel.fillIn()
         viewModel.addIngredient()
         viewModel.addIngredient()
-        viewModel.setIngredient(2, " basil ")
+        viewModel.setIngredientName(2, " basil ")
+        viewModel.setIngredientNote(2, " torn ")
         viewModel.addStep()
         viewModel.setLanguage("pt-BR")
 
@@ -124,7 +125,7 @@ class NewRecipeViewModelTest {
         val expected = Recipe(
             id = "",
             title = "Tomato Soup",
-            ingredients = listOf(Ingredient("tomatoes"), Ingredient("basil")),
+            ingredients = listOf(Ingredient("tomatoes"), Ingredient("basil", note = "torn")),
             steps = listOf("Simmer."),
             servings = 4,
             language = "pt-BR",
@@ -153,6 +154,7 @@ class NewRecipeViewModelTest {
                 listOf(
                     FieldError("servings", "Servings is required."),
                     FieldError("ingredients[1].name", "Name is required."),
+                    FieldError("ingredients[1].quantity", "Too much."),
                     FieldError("steps[0]", "A step can't be empty."),
                     FieldError("yield", "Yield can't be empty."),
                 ),
@@ -162,7 +164,7 @@ class NewRecipeViewModelTest {
         viewModel.fillIn()
         viewModel.addIngredient()
         viewModel.addIngredient()
-        viewModel.setIngredient(2, "basil")
+        viewModel.setIngredientName(2, "basil")
 
         viewModel.save()
 
@@ -171,14 +173,15 @@ class NewRecipeViewModelTest {
         assertEquals(
             mapOf(
                 FormField.Servings to "Servings is required.",
-                FormField.IngredientRow(2) to "Name is required.",
+                FormField.Ingredient(2, IngredientPart.Name) to "Name is required.",
+                FormField.Ingredient(2, IngredientPart.Quantity) to "Too much.",
                 FormField.StepRow(0) to "A step can't be empty.",
             ),
             state.serverErrors,
         )
         assertEquals(listOf("Yield can't be empty."), state.otherErrors)
         assertEquals(" Tomato Soup ", state.title)
-        assertEquals(listOf("tomatoes", "", "basil"), state.ingredients)
+        assertEquals(listOf("tomatoes", "", "basil"), state.ingredients.map(IngredientDraft::name))
         assertNull(state.createdRecipeId)
     }
 
@@ -231,5 +234,127 @@ class NewRecipeViewModelTest {
         viewModel.createdRecipeOpened()
 
         assertNull(viewModel.uiState.value.createdRecipeId)
+    }
+
+    @Test
+    fun save_amountsTypedThreeWays_sendsEachAsOneAndAHalf() = runTest(dispatcher) {
+        val repository = FakeRepository()
+        val viewModel = NewRecipeViewModel(repository, FakeLanguageNames())
+        viewModel.fillIn()
+        viewModel.setIngredientQuantity(0, "1 1/2")
+        viewModel.setIngredientUnit(0, "cup")
+        viewModel.addIngredient()
+        viewModel.setIngredientName(1, "carrots")
+        viewModel.setIngredientQuantity(1, "1.5")
+        viewModel.addIngredient()
+        viewModel.setIngredientName(2, "butter")
+        viewModel.setIngredientQuantity(2, "½")
+        viewModel.setIngredientUnit(2, "tbsp")
+
+        viewModel.save()
+
+        advanceUntilIdle()
+        val expected = listOf(
+            Ingredient("tomatoes", quantity = 1.5, unit = "cup"),
+            Ingredient("carrots", quantity = 1.5),
+            Ingredient("butter", quantity = 0.5, unit = "tbsp"),
+        )
+        assertEquals(expected, repository.created.single().ingredients)
+    }
+
+    @Test
+    fun save_ingredientWithoutAmount_sendsNoQuantityOrUnit() = runTest(dispatcher) {
+        val repository = FakeRepository()
+        val viewModel = NewRecipeViewModel(repository, FakeLanguageNames())
+        viewModel.fillIn()
+        viewModel.setIngredientName(0, "salt")
+        viewModel.setIngredientNote(0, "to taste")
+
+        viewModel.save()
+
+        advanceUntilIdle()
+        assertEquals(listOf(Ingredient("salt", note = "to taste")), repository.created.single().ingredients)
+    }
+
+    @Test
+    fun setIngredientQuantity_notAnAmount_cantSave() {
+        val viewModel = NewRecipeViewModel(FakeRepository(), FakeLanguageNames())
+        viewModel.fillIn()
+
+        viewModel.setIngredientQuantity(0, "a few")
+
+        assertEquals(IngredientProblem.BadQuantity, viewModel.uiState.value.ingredients[0].problem)
+        assertFalse(viewModel.uiState.value.canSave)
+    }
+
+    @Test
+    fun setIngredientUnit_withoutAnAmount_cantSave() {
+        val viewModel = NewRecipeViewModel(FakeRepository(), FakeLanguageNames())
+        viewModel.fillIn()
+
+        viewModel.setIngredientUnit(0, "cup")
+
+        assertEquals(IngredientProblem.UnitWithoutQuantity, viewModel.uiState.value.ingredients[0].problem)
+        assertFalse(viewModel.uiState.value.canSave)
+    }
+
+    @Test
+    fun removeIngredient_oneOfSeveral_dropsItAndItsErrors() = runTest(dispatcher) {
+        val repository = failingWith(DataError.Invalid(listOf(FieldError("ingredients[1].name", "Too long."))))
+        val viewModel = NewRecipeViewModel(repository, FakeLanguageNames())
+        viewModel.fillIn()
+        viewModel.addIngredient()
+        viewModel.setIngredientName(1, "basil")
+        viewModel.save()
+        advanceUntilIdle()
+
+        viewModel.removeIngredient(1)
+
+        assertEquals(listOf("tomatoes"), viewModel.uiState.value.ingredients.map(IngredientDraft::name))
+        assertEquals(emptyMap(), viewModel.uiState.value.serverErrors)
+    }
+
+    @Test
+    fun removeIngredient_theOnlyRow_leavesAnEmptyRow() {
+        val viewModel = NewRecipeViewModel(FakeRepository(), FakeLanguageNames())
+        viewModel.setIngredientName(0, "tomatoes")
+
+        viewModel.removeIngredient(0)
+
+        val rows = viewModel.uiState.value.ingredients
+        assertEquals(1, rows.size)
+        assertTrue(rows.single().isBlank)
+    }
+
+    @Test
+    fun moveIngredient_lastToFirst_putsItFirst() {
+        val viewModel = NewRecipeViewModel(FakeRepository(), FakeLanguageNames())
+        viewModel.fillIn()
+        viewModel.addIngredient()
+        viewModel.setIngredientName(1, "basil")
+        viewModel.addIngredient()
+        viewModel.setIngredientName(2, "salt")
+
+        viewModel.moveIngredient(2, 0)
+
+        assertEquals(listOf("salt", "tomatoes", "basil"), viewModel.uiState.value.ingredients.map(IngredientDraft::name))
+    }
+
+    @Test
+    fun save_serverRejectsAnIngredientAfterAMove_showsTheErrorOnTheMovedRow() = runTest(dispatcher) {
+        val repository = failingWith(DataError.Invalid(listOf(FieldError("ingredients[0].unit", "Unknown unit."))))
+        val viewModel = NewRecipeViewModel(repository, FakeLanguageNames())
+        viewModel.fillIn()
+        viewModel.addIngredient()
+        viewModel.setIngredientName(1, "basil")
+        viewModel.moveIngredient(1, 0)
+
+        viewModel.save()
+
+        advanceUntilIdle()
+        assertEquals(
+            mapOf<FormField, String>(FormField.Ingredient(1, IngredientPart.Unit) to "Unknown unit."),
+            viewModel.uiState.value.serverErrors,
+        )
     }
 }

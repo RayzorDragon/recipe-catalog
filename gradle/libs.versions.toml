@@ -33,6 +33,7 @@ postgresql = "42.7.15"
 testcontainers = "2.0.5"
 material3 = "1.13.0"
 konsist = "0.18.1"
+reorderable = "3.1.0"
 
 [libraries]
 androidx-lifecycle-viewmodelCompose = { module = "androidx.lifecycle:lifecycle-viewmodel-compose", version.ref = "androidx-lifecycle" }
@@ -54,6 +55,7 @@ androidx-testExtJunit = { module = "androidx.test.ext:junit", version.ref = "and
 robolectric = { module = "org.robolectric:robolectric", version.ref = "robolectric" }
 androidx-compose-uiTestManifest = { module = "androidx.compose.ui:ui-test-manifest", version.ref = "androidx-composeUiTestManifest" }
 androidx-navigationeventCompose = { module = "org.jetbrains.androidx.navigationevent:navigationevent-compose", version.ref = "androidx-navigationevent" }
+reorderable = { module = "sh.calvin.reorderable:reorderable", version.ref = "reorderable" }
 compose-components-resources = { module = "org.jetbrains.compose.components:components-resources", version.ref = "composeMultiplatform" }
 compose-uiToolingPreview = { module = "org.jetbrains.compose.ui:ui-tooling-preview", version.ref = "composeMultiplatform" }
 androidx-testRunner = { module = "androidx.test:runner", version.ref = "androidx-testRunner" }

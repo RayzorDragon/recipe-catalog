@@ -74,6 +74,7 @@ kotlin {
             implementation(libs.ktor.clientContentNegotiation)
             implementation(libs.ktor.serializationKotlinxJson)
             implementation(libs.androidx.datastore.preferencesCore)
+            implementation(libs.reorderable)
         }
         iosMain.dependencies {
             implementation(libs.ktor.clientDarwin)

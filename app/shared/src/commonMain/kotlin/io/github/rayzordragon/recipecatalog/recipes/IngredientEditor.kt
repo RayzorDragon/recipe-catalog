@@ -1,0 +1,301 @@
+package io.github.rayzordragon.recipecatalog.recipes
+
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.ExposedDropdownMenuAnchorType
+import androidx.compose.material3.ExposedDropdownMenuBox
+import androidx.compose.material3.ExposedDropdownMenuDefaults
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.material3.minimumInteractiveComponentSize
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.semantics.CustomAccessibilityAction
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.customActions
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.input.KeyboardCapitalization
+import io.github.rayzordragon.recipecatalog.IngredientUnit
+import io.github.rayzordragon.recipecatalog.designsystem.spacing
+import org.jetbrains.compose.resources.painterResource
+import org.jetbrains.compose.resources.pluralStringResource
+import org.jetbrains.compose.resources.stringResource
+import recipecatalog.app.shared.generated.resources.Res
+import recipecatalog.app.shared.generated.resources.ic_delete
+import recipecatalog.app.shared.generated.resources.ic_drag_handle
+import recipecatalog.app.shared.generated.resources.new_recipe_amount_invalid
+import recipecatalog.app.shared.generated.resources.new_recipe_ingredient_amount
+import recipecatalog.app.shared.generated.resources.new_recipe_ingredient_amount_example
+import recipecatalog.app.shared.generated.resources.new_recipe_ingredient_amount_spoken
+import recipecatalog.app.shared.generated.resources.new_recipe_ingredient_label
+import recipecatalog.app.shared.generated.resources.new_recipe_ingredient_move_down
+import recipecatalog.app.shared.generated.resources.new_recipe_ingredient_move_up
+import recipecatalog.app.shared.generated.resources.new_recipe_ingredient_name_required
+import recipecatalog.app.shared.generated.resources.new_recipe_ingredient_note
+import recipecatalog.app.shared.generated.resources.new_recipe_ingredient_note_spoken
+import recipecatalog.app.shared.generated.resources.new_recipe_ingredient_remove
+import recipecatalog.app.shared.generated.resources.new_recipe_ingredient_required
+import recipecatalog.app.shared.generated.resources.new_recipe_ingredient_unit
+import recipecatalog.app.shared.generated.resources.new_recipe_ingredient_unit_spoken
+import recipecatalog.app.shared.generated.resources.new_recipe_unit_needs_amount
+import recipecatalog.app.shared.generated.resources.new_recipe_unit_none
+import sh.calvin.reorderable.ReorderableColumn
+
+/** What the ingredient rows report. Keys are [IngredientDraft.key]s; units are [IngredientUnit.code]s. */
+class IngredientEditorCallbacks(
+    val onNameChange: (key: Long, name: String) -> Unit = { _, _ -> },
+    val onQuantityChange: (key: Long, quantity: String) -> Unit = { _, _ -> },
+    val onUnitChange: (key: Long, unit: String?) -> Unit = { _, _ -> },
+    val onNoteChange: (key: Long, note: String) -> Unit = { _, _ -> },
+    val onRemove: (key: Long) -> Unit = {},
+    val onMove: (from: Int, to: Int) -> Unit = { _, _ -> },
+)
+
+/**
+ * At this text scale and above, the amount and unit fields stack instead of
+ * sharing a line, so the longest unit name ("tablespoons") isn't cut off.
+ */
+private const val STACK_FIELDS_TEXT_SCALE = 1.15f
+
+/** How the amount and unit fields share a line. */
+private const val AMOUNT_WEIGHT = 1f
+private const val UNIT_WEIGHT = 2f
+
+/**
+ * The ingredient rows of the recipe form (RC-47). Each row has a name, an
+ * amount ("1 1/2", "1.5" or "½"), a unit from [IngredientUnit] or none, and a
+ * note. Rows move by dragging their handle; screen readers get "Move up" and
+ * "Move down" actions on the name field instead, and every field says which
+ * ingredient it belongs to.
+ *
+ * @param showRequired says the first row needs filling in: the form has no ingredient yet.
+ */
+@Composable
+fun IngredientEditor(
+    ingredients: List<IngredientDraft>,
+    serverErrors: Map<FormField, String>,
+    showRequired: Boolean,
+    callbacks: IngredientEditorCallbacks,
+) {
+    ReorderableColumn(
+        list = ingredients,
+        onSettle = callbacks.onMove,
+        verticalArrangement = Arrangement.spacedBy(MaterialTheme.spacing.small),
+    ) { index, draft, isDragging ->
+        key(draft.key) {
+            ReorderableItem {
+                Surface(color = if (isDragging) MaterialTheme.colorScheme.surfaceContainerHigh else MaterialTheme.colorScheme.surface) {
+                    Column {
+                        Row(verticalAlignment = Alignment.Top) {
+                            // Screen readers move rows with the actions on the name field instead.
+                            Box(
+                                Modifier.minimumInteractiveComponentSize().draggableHandle().clearAndSetSemantics {},
+                                contentAlignment = Alignment.Center,
+                            ) {
+                                Icon(painterResource(Res.drawable.ic_drag_handle), contentDescription = null)
+                            }
+                            IngredientFields(
+                                draft = draft,
+                                index = index,
+                                count = ingredients.size,
+                                serverErrors = serverErrors,
+                                showRequired = showRequired && index == 0,
+                                callbacks = callbacks,
+                                modifier = Modifier.weight(1f),
+                            )
+                        }
+                        if (index < ingredients.lastIndex) HorizontalDivider(Modifier.padding(top = MaterialTheme.spacing.small))
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun IngredientFields(
+    draft: IngredientDraft,
+    index: Int,
+    count: Int,
+    serverErrors: Map<FormField, String>,
+    showRequired: Boolean,
+    callbacks: IngredientEditorCallbacks,
+    modifier: Modifier = Modifier,
+) {
+    val number = (index + 1).toString()
+    fun error(part: IngredientPart) = serverErrors[FormField.Ingredient(draft.key, part)]
+    val moveUp = stringResource(Res.string.new_recipe_ingredient_move_up)
+    val moveDown = stringResource(Res.string.new_recipe_ingredient_move_down)
+    Column(modifier, verticalArrangement = Arrangement.spacedBy(MaterialTheme.spacing.small)) {
+        val nameError = error(IngredientPart.Name)
+        val nameHint = when {
+            showRequired -> stringResource(Res.string.new_recipe_ingredient_required)
+            draft.problem == IngredientProblem.NameMissing -> stringResource(Res.string.new_recipe_ingredient_name_required)
+            else -> null
+        }
+        // Only the name's line has the remove button, so the amount and unit get the full width.
+        Row(verticalAlignment = Alignment.Top) {
+            OutlinedTextField(
+                value = draft.name,
+                onValueChange = { callbacks.onNameChange(draft.key, it) },
+                label = { Text(stringResource(Res.string.new_recipe_ingredient_label, number)) },
+                supportingText = (nameError ?: nameHint)?.let { { Text(it) } },
+                isError = nameError != null,
+                singleLine = true,
+                keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences, imeAction = ImeAction.Next),
+                modifier = Modifier.weight(1f).semantics {
+                    customActions = buildList {
+                        if (index > 0) add(CustomAccessibilityAction(moveUp) { callbacks.onMove(index, index - 1); true })
+                        if (index < count - 1) add(CustomAccessibilityAction(moveDown) { callbacks.onMove(index, index + 1); true })
+                    }
+                },
+            )
+            IconButton(onClick = { callbacks.onRemove(draft.key) }) {
+                Icon(painterResource(Res.drawable.ic_delete), contentDescription = stringResource(Res.string.new_recipe_ingredient_remove, number))
+            }
+        }
+        val stack = LocalDensity.current.fontScale >= STACK_FIELDS_TEXT_SCALE
+        val amount = @Composable { fieldModifier: Modifier ->
+            AmountField(draft, number, error(IngredientPart.Quantity), callbacks, fieldModifier)
+        }
+        val unit = @Composable { fieldModifier: Modifier ->
+            UnitField(draft, number, error(IngredientPart.Unit), callbacks, fieldModifier)
+        }
+        if (stack) {
+            amount(Modifier.fillMaxWidth())
+            unit(Modifier.fillMaxWidth())
+        } else {
+            Row(horizontalArrangement = Arrangement.spacedBy(MaterialTheme.spacing.small)) {
+                // The unit gets more room: "tablespoons" is longer than any amount.
+                amount(Modifier.weight(AMOUNT_WEIGHT))
+                unit(Modifier.weight(UNIT_WEIGHT))
+            }
+        }
+        val noteSpoken = stringResource(Res.string.new_recipe_ingredient_note_spoken, number)
+        val noteError = error(IngredientPart.Note)
+        OutlinedTextField(
+            value = draft.note,
+            onValueChange = { callbacks.onNoteChange(draft.key, it) },
+            label = { SpokenLabel(stringResource(Res.string.new_recipe_ingredient_note), noteSpoken) },
+            supportingText = noteError?.let { { Text(it) } },
+            isError = noteError != null,
+            singleLine = true,
+            keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.None, imeAction = ImeAction.Next),
+            modifier = Modifier.fillMaxWidth(),
+        )
+    }
+}
+
+@Composable
+private fun AmountField(
+    draft: IngredientDraft,
+    number: String,
+    serverError: String?,
+    callbacks: IngredientEditorCallbacks,
+    modifier: Modifier,
+) {
+    val spoken = stringResource(Res.string.new_recipe_ingredient_amount_spoken, number)
+    val hint = when (draft.problem) {
+        IngredientProblem.BadQuantity -> stringResource(Res.string.new_recipe_amount_invalid)
+        IngredientProblem.UnitWithoutQuantity -> stringResource(Res.string.new_recipe_unit_needs_amount)
+        else -> null
+    }
+    OutlinedTextField(
+        value = draft.quantity,
+        onValueChange = { callbacks.onQuantityChange(draft.key, it) },
+        label = { SpokenLabel(stringResource(Res.string.new_recipe_ingredient_amount), spoken) },
+        placeholder = { Text(stringResource(Res.string.new_recipe_ingredient_amount_example)) },
+        supportingText = (serverError ?: hint)?.let { { Text(it) } },
+        isError = serverError != null,
+        singleLine = true,
+        // The text keyboard: number pads have no space or slash for "1 1/2".
+        keyboardOptions = KeyboardOptions(imeAction = ImeAction.Next),
+        modifier = modifier,
+    )
+}
+
+/** Picks one of [IngredientUnit] by its full name ("tablespoons"), or no unit. */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun UnitField(
+    draft: IngredientDraft,
+    number: String,
+    serverError: String?,
+    callbacks: IngredientEditorCallbacks,
+    modifier: Modifier,
+) {
+    var expanded by remember { mutableStateOf(false) }
+    val focusManager = LocalFocusManager.current
+    // Picking leaves nothing focused, so the next tap goes straight to the field it's on.
+    fun pick(unit: String?) {
+        callbacks.onUnitChange(draft.key, unit)
+        expanded = false
+        focusManager.clearFocus()
+    }
+    val spoken = stringResource(Res.string.new_recipe_ingredient_unit_spoken, number)
+    val selected = draft.unit?.let { code -> IngredientUnit.fromCode(code)?.let { unitName(it) } ?: code }
+        ?: stringResource(Res.string.new_recipe_unit_none)
+    ExposedDropdownMenuBox(expanded = expanded, onExpandedChange = { expanded = it }, modifier = modifier) {
+        OutlinedTextField(
+            value = selected,
+            onValueChange = {},
+            readOnly = true,
+            label = { SpokenLabel(stringResource(Res.string.new_recipe_ingredient_unit), spoken) },
+            trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded) },
+            supportingText = serverError?.let { { Text(it) } },
+            isError = serverError != null,
+            singleLine = true,
+            modifier = Modifier
+                .fillMaxWidth()
+                .menuAnchor(ExposedDropdownMenuAnchorType.PrimaryNotEditable),
+        )
+        DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }, modifier = Modifier.exposedDropdownSize()) {
+            DropdownMenuItem(
+                text = { Text(stringResource(Res.string.new_recipe_unit_none)) },
+                onClick = { pick(null) },
+            )
+            IngredientUnit.entries.forEach { unit ->
+                DropdownMenuItem(
+                    text = { Text(unitName(unit)) },
+                    onClick = { pick(unit.code) },
+                )
+            }
+        }
+    }
+}
+
+/**
+ * A field label that shows [text] ("Amount") and tells screen readers [spoken]
+ * ("Amount, ingredient 2") instead, so each row's fields say which row they're in.
+ */
+@Composable
+private fun SpokenLabel(text: String, spoken: String) {
+    Text(text, Modifier.clearAndSetSemantics { contentDescription = spoken })
+}
+
+/** The unit's full name as the picker lists it: "grams", "tablespoons". */
+@Composable
+private fun unitName(unit: IngredientUnit): String = pluralStringResource(unit.spokenName(), 2)

@@ -3,6 +3,7 @@ package io.github.rayzordragon.recipecatalog.recipes
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation3.runtime.EntryProviderScope
 import androidx.navigation3.runtime.NavKey
@@ -116,7 +117,16 @@ fun NewRecipeRoute(onRecipeCreated: (recipeId: String) -> Unit, onBack: () -> Un
         onTitleChange = viewModel::setTitle,
         onServingsChange = viewModel::setServings,
         onLanguageChange = viewModel::setLanguage,
-        onIngredientChange = viewModel::setIngredient,
+        ingredientCallbacks = remember(viewModel) {
+            IngredientEditorCallbacks(
+                onNameChange = viewModel::setIngredientName,
+                onQuantityChange = viewModel::setIngredientQuantity,
+                onUnitChange = viewModel::setIngredientUnit,
+                onNoteChange = viewModel::setIngredientNote,
+                onRemove = viewModel::removeIngredient,
+                onMove = viewModel::moveIngredient,
+            )
+        },
         onAddIngredient = viewModel::addIngredient,
         onStepChange = viewModel::setStep,
         onAddStep = viewModel::addStep,

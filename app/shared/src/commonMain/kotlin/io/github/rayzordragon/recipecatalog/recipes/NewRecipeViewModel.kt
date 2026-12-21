@@ -3,7 +3,6 @@ package io.github.rayzordragon.recipecatalog.recipes
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import io.github.rayzordragon.recipecatalog.FieldError
-import io.github.rayzordragon.recipecatalog.Ingredient
 import io.github.rayzordragon.recipecatalog.Recipe
 import io.github.rayzordragon.recipecatalog.data.DataError
 import io.github.rayzordragon.recipecatalog.data.DataException
@@ -24,8 +23,9 @@ import kotlin.coroutines.cancellation.CancellationException
 enum class MissingField { Title, Servings, ServingsNotANumber, Ingredient, Step }
 
 /**
- * What the new recipe form shows (RC-45). Ingredients and steps are simple
- * rows of text; blank rows are left out when saving. Errors the server
+ * What the new recipe form shows (RC-45). Each ingredient row has a name,
+ * amount, unit and note (RC-47); steps are rows of text. Blank rows are left
+ * out when saving. Errors the server
  * returned sit next to their field until that field is changed; anything the
  * user typed stays.
  *
@@ -43,7 +43,7 @@ data class NewRecipeUiState(
     val languageTag: String = Recipe.DEFAULT_LANGUAGE,
     val language: LanguageLabel? = null,
     val languages: List<LanguageLabel> = emptyList(),
-    val ingredients: List<String> = listOf(""),
+    val ingredients: List<IngredientDraft> = listOf(IngredientDraft(key = 0)),
     val steps: List<String> = listOf(""),
     val serverErrors: Map<FormField, String> = emptyMap(),
     val otherErrors: List<String> = emptyList(),
@@ -60,12 +60,15 @@ data class NewRecipeUiState(
                 count.isEmpty() -> add(MissingField.Servings)
                 count.toIntOrNull()?.takeIf { it >= 1 } == null -> add(MissingField.ServingsNotANumber)
             }
-            if (ingredients.all { it.isBlank() }) add(MissingField.Ingredient)
+            if (ingredients.all { it.isBlank }) add(MissingField.Ingredient)
             if (steps.all { it.isBlank() }) add(MissingField.Step)
         }
 
-    val canSave: Boolean get() = missing.isEmpty() && !saving
+    val canSave: Boolean get() = missing.isEmpty() && ingredients.all { it.problem == null } && !saving
 }
+
+/** The fields of an ingredient row. */
+enum class IngredientPart { Name, Quantity, Unit, Note }
 
 /** A place on the form where a server error can show. */
 sealed interface FormField {
@@ -75,8 +78,8 @@ sealed interface FormField {
     data object Ingredients : FormField
     data object Steps : FormField
 
-    /** The ingredient on row [row] of the form. */
-    data class IngredientRow(val row: Int) : FormField
+    /** One field of the ingredient row with this [IngredientDraft.key]. */
+    data class Ingredient(val key: Long, val part: IngredientPart) : FormField
 
     /** The step on row [row] of the form. */
     data class StepRow(val row: Int) : FormField
@@ -103,6 +106,9 @@ class NewRecipeViewModel(
     )
     val uiState: StateFlow<NewRecipeUiState> = _uiState.asStateFlow()
 
+    /** The [IngredientDraft.key] for the next new row; row 0 has key 0. */
+    private var nextKey = 1L
+
     fun setTitle(title: String) = edit(FormField.Title) { copy(title = title) }
 
     fun setServings(servings: String) = edit(FormField.Servings) { copy(servings = servings) }
@@ -112,11 +118,33 @@ class NewRecipeViewModel(
         copy(languageTag = tag, language = languageNames.label(tag))
     }
 
-    fun setIngredient(row: Int, name: String) = edit(FormField.IngredientRow(row), FormField.Ingredients) {
-        copy(ingredients = ingredients.replace(row, name))
+    fun setIngredientName(key: Long, name: String) = editIngredient(key, IngredientPart.Name) { copy(name = name) }
+
+    /** [quantity] as typed: "1 1/2", "1.5" or "½". */
+    fun setIngredientQuantity(key: Long, quantity: String) =
+        editIngredient(key, IngredientPart.Quantity) { copy(quantity = quantity) }
+
+    /** [unit] is an [io.github.rayzordragon.recipecatalog.IngredientUnit.code], or null for none. */
+    fun setIngredientUnit(key: Long, unit: String?) = editIngredient(key, IngredientPart.Unit) { copy(unit = unit) }
+
+    fun setIngredientNote(key: Long, note: String) = editIngredient(key, IngredientPart.Note) { copy(note = note) }
+
+    fun addIngredient() = _uiState.update { it.copy(ingredients = it.ingredients + IngredientDraft(nextKey++)) }
+
+    /** Removes the row. Removing the last one leaves an empty row to type in. */
+    fun removeIngredient(key: Long) = _uiState.update { state ->
+        val left = state.ingredients.filterNot { it.key == key }
+        state.copy(
+            ingredients = left.ifEmpty { listOf(IngredientDraft(nextKey++)) },
+            serverErrors = state.serverErrors.filterKeys { !(it is FormField.Ingredient && it.key == key) },
+        )
     }
 
-    fun addIngredient() = _uiState.update { it.copy(ingredients = it.ingredients + "") }
+    /** Moves the row at [from] to [to], by dragging or a screen reader's move action. */
+    fun moveIngredient(from: Int, to: Int) = _uiState.update { state ->
+        if (from !in state.ingredients.indices || to !in state.ingredients.indices) return@update state
+        state.copy(ingredients = state.ingredients.toMutableList().apply { add(to, removeAt(from)) })
+    }
 
     fun setStep(row: Int, text: String) = edit(FormField.StepRow(row), FormField.Steps) {
         copy(steps = steps.replace(row, text))
@@ -128,12 +156,12 @@ class NewRecipeViewModel(
     fun save() {
         val state = _uiState.value
         if (!state.canSave) return
-        val ingredientRows = state.ingredients.indices.filter { state.ingredients[it].isNotBlank() }
+        val sentIngredients = state.ingredients.filterNot { it.isBlank }
         val stepRows = state.steps.indices.filter { state.steps[it].isNotBlank() }
         val recipe = Recipe(
             id = "",
             title = state.title.trim(),
-            ingredients = ingredientRows.map { Ingredient(name = state.ingredients[it].trim()) },
+            ingredients = sentIngredients.map(IngredientDraft::toIngredient),
             steps = stepRows.map { state.steps[it].trim() },
             servings = state.servings.trim().toInt(),
             language = state.languageTag,
@@ -149,10 +177,11 @@ class NewRecipeViewModel(
                 val error = e.error
                 _uiState.update {
                     if (error is DataError.Invalid) {
-                        val (onForm, other) = error.errors.partition { fieldOf(it, ingredientRows, stepRows) != null }
+                        val ingredientKeys = sentIngredients.map(IngredientDraft::key)
+                        val (onForm, other) = error.errors.partition { fieldOf(it, ingredientKeys, stepRows) != null }
                         it.copy(
                             saving = false,
-                            serverErrors = onForm.associate { fieldError -> fieldOf(fieldError, ingredientRows, stepRows)!! to fieldError.message },
+                            serverErrors = onForm.associate { fieldError -> fieldOf(fieldError, ingredientKeys, stepRows)!! to fieldError.message },
                             otherErrors = other.map(FieldError::message),
                         )
                     } else {
@@ -166,23 +195,35 @@ class NewRecipeViewModel(
     /** The screen opened the saved recipe; forget it so it isn't opened twice. */
     fun createdRecipeOpened() = _uiState.update { it.copy(createdRecipeId = null) }
 
+    private fun editIngredient(key: Long, part: IngredientPart, change: IngredientDraft.() -> IngredientDraft) =
+        edit(FormField.Ingredient(key, part), FormField.Ingredients) {
+            copy(ingredients = ingredients.map { if (it.key == key) it.change() else it })
+        }
+
     /** Applies [change] and clears the server's errors for [fields], which the user is changing. */
     private fun edit(vararg fields: FormField, change: NewRecipeUiState.() -> NewRecipeUiState) =
         _uiState.update { it.change().copy(serverErrors = it.serverErrors - fields.toSet(), error = null) }
 }
 
-private val INGREDIENT = Regex("""ingredients\[(\d+)].*""")
+private val INGREDIENT = Regex("""ingredients\[(\d+)](?:\.(\w+))?""")
 private val STEP = Regex("""steps\[(\d+)]""")
 
 /**
  * Where the server's [error] shows on the form, or null when the form has no
- * such field. The server counts only the rows that were sent ([ingredientRows],
- * [stepRows] map its indexes back to the form's rows).
+ * such field. The server counts only the rows that were sent: [ingredientKeys]
+ * and [stepRows] map its indexes back to the form's rows.
  */
-private fun fieldOf(error: FieldError, ingredientRows: List<Int>, stepRows: List<Int>): FormField? {
+private fun fieldOf(error: FieldError, ingredientKeys: List<Long>, stepRows: List<Int>): FormField? {
     val field = error.field
     INGREDIENT.matchEntire(field)?.let { match ->
-        return ingredientRows.getOrNull(match.groupValues[1].toInt())?.let(FormField::IngredientRow)
+        val key = ingredientKeys.getOrNull(match.groupValues[1].toInt()) ?: return null
+        val part = when (match.groupValues[2]) {
+            "quantity" -> IngredientPart.Quantity
+            "unit" -> IngredientPart.Unit
+            "note" -> IngredientPart.Note
+            else -> IngredientPart.Name
+        }
+        return FormField.Ingredient(key, part)
     }
     STEP.matchEntire(field)?.let { match ->
         return stepRows.getOrNull(match.groupValues[1].toInt())?.let(FormField::StepRow)

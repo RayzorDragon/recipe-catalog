@@ -50,8 +50,6 @@ import recipecatalog.app.shared.generated.resources.new_recipe_error_network
 import recipecatalog.app.shared.generated.resources.new_recipe_error_signed_out
 import recipecatalog.app.shared.generated.resources.new_recipe_field_servings
 import recipecatalog.app.shared.generated.resources.new_recipe_field_title
-import recipecatalog.app.shared.generated.resources.new_recipe_ingredient_label
-import recipecatalog.app.shared.generated.resources.new_recipe_ingredient_required
 import recipecatalog.app.shared.generated.resources.new_recipe_required
 import recipecatalog.app.shared.generated.resources.new_recipe_save
 import recipecatalog.app.shared.generated.resources.new_recipe_saving
@@ -63,8 +61,8 @@ import recipecatalog.app.shared.generated.resources.recipe_ingredients_heading
 import recipecatalog.app.shared.generated.resources.recipe_steps_heading
 
 /**
- * The new recipe form (RC-45): title, servings, language by name, and simple
- * rows for ingredients and steps. Save stays off until everything required is
+ * The new recipe form (RC-45): title, servings, language by name, ingredient
+ * rows with amounts and units ([IngredientEditor], RC-47), and step rows. Save stays off until everything required is
  * filled in; each field says what it still needs. Server errors show next to
  * their field.
  */
@@ -76,7 +74,7 @@ fun NewRecipeScreen(
     onTitleChange: (String) -> Unit = {},
     onServingsChange: (String) -> Unit = {},
     onLanguageChange: (tag: String) -> Unit = {},
-    onIngredientChange: (row: Int, name: String) -> Unit = { _, _ -> },
+    ingredientCallbacks: IngredientEditorCallbacks = IngredientEditorCallbacks(),
     onAddIngredient: () -> Unit = {},
     onStepChange: (row: Int, text: String) -> Unit = { _, _ -> },
     onAddStep: () -> Unit = {},
@@ -150,16 +148,12 @@ fun NewRecipeScreen(
 
             SectionHeading(Res.string.recipe_ingredients_heading)
             uiState.serverErrors[FormField.Ingredients]?.let { ErrorText(it) }
-            uiState.ingredients.forEachIndexed { row, name ->
-                FormTextField(
-                    value = name,
-                    onValueChange = { onIngredientChange(row, it) },
-                    label = Res.string.new_recipe_ingredient_label,
-                    labelNumber = row + 1,
-                    serverError = uiState.serverErrors[FormField.IngredientRow(row)],
-                    hint = Res.string.new_recipe_ingredient_required.takeIf { row == 0 && MissingField.Ingredient in missing },
-                )
-            }
+            IngredientEditor(
+                ingredients = uiState.ingredients,
+                serverErrors = uiState.serverErrors,
+                showRequired = MissingField.Ingredient in missing,
+                callbacks = ingredientCallbacks,
+            )
             AddRowButton(Res.string.new_recipe_add_ingredient, onAddIngredient)
 
             SectionHeading(Res.string.recipe_steps_heading)
