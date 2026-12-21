@@ -14,6 +14,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.test.ExperimentalTestApi
+import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
@@ -44,8 +45,8 @@ import recipecatalog.app.shared.generated.resources.Res
 import recipecatalog.app.shared.generated.resources.new_recipe_add_ingredient
 import recipecatalog.app.shared.generated.resources.new_recipe_amount_invalid
 import recipecatalog.app.shared.generated.resources.new_recipe_ingredient_amount_spoken
-import recipecatalog.app.shared.generated.resources.new_recipe_ingredient_move_down
-import recipecatalog.app.shared.generated.resources.new_recipe_ingredient_move_up
+import recipecatalog.app.shared.generated.resources.new_recipe_move_down
+import recipecatalog.app.shared.generated.resources.new_recipe_move_up
 import recipecatalog.app.shared.generated.resources.new_recipe_ingredient_note_spoken
 import recipecatalog.app.shared.generated.resources.new_recipe_ingredient_remove
 import recipecatalog.app.shared.generated.resources.new_recipe_ingredient_unit_spoken
@@ -64,6 +65,10 @@ import recipecatalog.app.shared.generated.resources.new_recipe_save
 import recipecatalog.app.shared.generated.resources.new_recipe_saving
 import recipecatalog.app.shared.generated.resources.new_recipe_servings_not_a_number
 import recipecatalog.app.shared.generated.resources.new_recipe_step_label
+import recipecatalog.app.shared.generated.resources.new_recipe_step_keep_as_one
+import recipecatalog.app.shared.generated.resources.new_recipe_step_remove
+import recipecatalog.app.shared.generated.resources.new_recipe_step_split
+import recipecatalog.app.shared.generated.resources.new_recipe_step_split_offer
 import recipecatalog.app.shared.generated.resources.new_recipe_step_required
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -80,7 +85,7 @@ class RecipeFormScreenTest : ScreenTest() {
             IngredientDraft(key = 0, name = "tomatoes", quantity = "2", unit = "cup"),
             IngredientDraft(key = 1, name = "basil"),
         ),
-        steps = listOf("Simmer.", "Blend."),
+        steps = listOf(StepDraft(key = 0, text = "Simmer."), StepDraft(key = 1, text = "Blend.")),
     )
 
     @Test
@@ -99,7 +104,7 @@ class RecipeFormScreenTest : ScreenTest() {
 
     @Test
     fun content_somethingMissing_saveIsOff() = runComposeUiTest {
-        setContent { RecipeFormScreen(filled.copy(steps = listOf(" ")), onBack = {}) }
+        setContent { RecipeFormScreen(filled.copy(steps = listOf(StepDraft(key = 0, text = " "))), onBack = {}) }
 
         onNodeWithText(getString(Res.string.new_recipe_save)).assertIsNotEnabled()
     }
@@ -135,7 +140,7 @@ class RecipeFormScreenTest : ScreenTest() {
         setContent {
             // Keeps what's typed, as the ViewModel does, so each field reports only its own text.
             var state by remember {
-                mutableStateOf(filled.copy(title = "", ingredients = listOf(IngredientDraft(key = 0), IngredientDraft(key = 7)), steps = listOf("")))
+                mutableStateOf(filled.copy(title = "", ingredients = listOf(IngredientDraft(key = 0), IngredientDraft(key = 7)), steps = listOf(StepDraft(key = 0))))
             }
             fun change(key: Long, change: IngredientDraft.() -> IngredientDraft) {
                 state = state.copy(ingredients = state.ingredients.map { if (it.key == key) it.change() else it })
@@ -149,7 +154,9 @@ class RecipeFormScreenTest : ScreenTest() {
                     onQuantityChange = { key, amount -> typed += "amount$key:$amount"; change(key) { copy(quantity = amount) } },
                     onNoteChange = { key, note -> typed += "note$key:$note"; change(key) { copy(note = note) } },
                 ),
-                onStepChange = { row, text -> typed += "step$row:$text"; state = state.copy(steps = listOf(text)) },
+                stepCallbacks = StepEditorCallbacks(
+                    onTextChange = { key, text -> typed += "step$key:$text"; state = state.copy(steps = listOf(StepDraft(key, text))) },
+                ),
             )
         }
 
@@ -260,8 +267,8 @@ class RecipeFormScreenTest : ScreenTest() {
     fun content_screenReaderMoveActions_reportTheMove() = runComposeUiTest {
         val moves = mutableListOf<Pair<Int, Int>>()
         setContent { RecipeFormScreen(filled, onBack = {}, ingredientCallbacks = IngredientEditorCallbacks(onMove = { from, to -> moves += from to to })) }
-        val moveUp = getString(Res.string.new_recipe_ingredient_move_up)
-        val moveDown = getString(Res.string.new_recipe_ingredient_move_down)
+        val moveUp = getString(Res.string.new_recipe_move_up)
+        val moveDown = getString(Res.string.new_recipe_move_down)
         val first = onNode(hasSetTextAction() and hasText(getString(Res.string.new_recipe_ingredient_label, "1")))
         val second = onNode(hasSetTextAction() and hasText(getString(Res.string.new_recipe_ingredient_label, "2")))
 
@@ -271,6 +278,72 @@ class RecipeFormScreenTest : ScreenTest() {
         assertEquals(listOf(0 to 1, 1 to 0), moves)
         assertEquals(listOf(moveDown), first.fetchSemanticsNode().config[SemanticsActions.CustomActions].map { it.label })
         assertEquals(listOf(moveUp), second.fetchSemanticsNode().config[SemanticsActions.CustomActions].map { it.label })
+    }
+
+    @Test
+    fun content_stepRemoveTapped_reportsTheStep() = runComposeUiTest {
+        val removed = mutableListOf<Long>()
+        setContent { RecipeFormScreen(filled, onBack = {}, stepCallbacks = StepEditorCallbacks(onRemove = { removed += it })) }
+
+        onNodeWithContentDescription(getString(Res.string.new_recipe_step_remove, "2")).performScrollTo().performClick()
+
+        assertEquals(listOf(1L), removed)
+    }
+
+    @Test
+    fun content_stepScreenReaderMoveActions_reportTheMove() = runComposeUiTest {
+        val moves = mutableListOf<Pair<Int, Int>>()
+        setContent { RecipeFormScreen(filled, onBack = {}, stepCallbacks = StepEditorCallbacks(onMove = { from, to -> moves += from to to })) }
+        val moveUp = getString(Res.string.new_recipe_move_up)
+        val moveDown = getString(Res.string.new_recipe_move_down)
+        val first = onNode(hasSetTextAction() and hasText(getString(Res.string.new_recipe_step_label, "1")))
+        val second = onNode(hasSetTextAction() and hasText(getString(Res.string.new_recipe_step_label, "2")))
+
+        first.performCustomAccessibilityActionWithLabel(moveDown)
+        second.performCustomAccessibilityActionWithLabel(moveUp)
+
+        assertEquals(listOf(0 to 1, 1 to 0), moves)
+        assertEquals(listOf(moveDown), first.fetchSemanticsNode().config[SemanticsActions.CustomActions].map { it.label })
+        assertEquals(listOf(moveUp), second.fetchSemanticsNode().config[SemanticsActions.CustomActions].map { it.label })
+    }
+
+    @Test
+    fun content_stepsInNewOrder_numbersThemFromOne() = runComposeUiTest {
+        val moved = filled.copy(steps = filled.steps.reversed())
+        setContent { RecipeFormScreen(moved, onBack = {}) }
+
+        val first = onNode(hasSetTextAction() and hasText(getString(Res.string.new_recipe_step_label, "1")))
+
+        first.performScrollTo().assert(hasText("Blend."))
+    }
+
+    @Test
+    fun content_splitOffered_saysHowManyStepsAndReportsTheAnswer() = runComposeUiTest {
+        val answers = mutableListOf<String>()
+        val pasted = filled.copy(
+            steps = listOf(StepDraft(key = 0, text = "Simmer."), StepDraft(key = 4, text = "1. Blend.\n2. Season.\n3. Serve.")),
+            splitOffer = 4,
+        )
+        setContent {
+            RecipeFormScreen(
+                pasted,
+                onBack = {},
+                stepCallbacks = StepEditorCallbacks(onSplit = { answers += "split$it" }, onKeepAsOne = { answers += "keep$it" }),
+            )
+        }
+
+        onNodeWithText(getPluralString(Res.plurals.new_recipe_step_split_offer, 3, "3")).performScrollTo().assertIsDisplayed()
+        onNodeWithText(getString(Res.string.new_recipe_step_split)).performScrollTo().performClick()
+        onNodeWithText(getString(Res.string.new_recipe_step_keep_as_one)).performScrollTo().performClick()
+
+        assertEquals(listOf("split4", "keep4"), answers)
+    }
+
+    @Test
+    fun content_noSplitOffered_showsNoOffer() = runComposeUiTest {
+        setContent { RecipeFormScreen(filled, onBack = {}) }
+
+        onNodeWithText(getString(Res.string.new_recipe_step_split)).assertDoesNotExist()
     }
 
     @Test
@@ -295,11 +368,16 @@ class RecipeFormScreenTest : ScreenTest() {
                     filled.copy(
                         title = "Slow-roasted tomato and red pepper soup",
                         servings = "",
-                        serverErrors = mapOf(FormField.Title to "Title must be at most 120 characters."),
                         language = names.label("pt-BR"),
                         ingredients = listOf(
                             IngredientDraft(key = 0, name = "Ripe plum tomatoes", quantity = "1 3/4", unit = "tbsp", note = "peeled and roughly chopped"),
                             IngredientDraft(key = 1, name = "Basil", quantity = "lots"),
+                        ),
+                        steps = listOf(StepDraft(key = 0, text = "Preheat the oven to 200°C.\nRoast the tomatoes and peppers.")),
+                        splitOffer = 0,
+                        serverErrors = mapOf(
+                            FormField.Title to "Title must be at most 120 characters.",
+                            FormField.Step(0) to "A step must be at most 2000 characters.",
                         ),
                     ),
                     onBack = {},

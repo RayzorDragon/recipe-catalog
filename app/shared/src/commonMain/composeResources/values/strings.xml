@@ -97,10 +97,19 @@
     <string name="new_recipe_amount_invalid">Enter an amount like 1 1/2, 1.5 or ½</string>
     <string name="new_recipe_unit_needs_amount">Add an amount for this unit</string>
     <string name="new_recipe_ingredient_remove">Remove ingredient %1$s</string>
-    <!-- Screen-reader actions that move an ingredient row without dragging. -->
-    <string name="new_recipe_ingredient_move_up">Move up</string>
-    <string name="new_recipe_ingredient_move_down">Move down</string>
+    <!-- Screen-reader actions that move an ingredient or step row without dragging. -->
+    <string name="new_recipe_move_up">Move up</string>
+    <string name="new_recipe_move_down">Move down</string>
     <string name="new_recipe_add_step">Add step</string>
+    <!-- Step rows (RC-48). %1$s is the row number. -->
+    <string name="new_recipe_step_remove">Remove step %1$s</string>
+    <!-- Shown under a step after pasting several lines into it. %1$s is how many steps splitting makes, always 2 or more. -->
+    <plurals name="new_recipe_step_split_offer">
+        <item quantity="one">Split into %1$s step?</item>
+        <item quantity="other">Split into %1$s steps?</item>
+    </plurals>
+    <string name="new_recipe_step_split">Split</string>
+    <string name="new_recipe_step_keep_as_one">Keep as one</string>
     <string name="new_recipe_required">Required</string>
     <string name="new_recipe_servings_not_a_number">Enter a whole number, 1 or more</string>
     <string name="new_recipe_ingredient_required">Add at least one ingredient</string>

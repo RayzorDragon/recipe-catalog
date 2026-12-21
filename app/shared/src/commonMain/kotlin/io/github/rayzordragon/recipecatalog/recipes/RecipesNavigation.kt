@@ -145,7 +145,15 @@ fun RecipeFormRoute(recipeId: String?, onSaved: (recipeId: String) -> Unit, onBa
             )
         },
         onAddIngredient = viewModel::addIngredient,
-        onStepChange = viewModel::setStep,
+        stepCallbacks = remember(viewModel) {
+            StepEditorCallbacks(
+                onTextChange = viewModel::setStep,
+                onRemove = viewModel::removeStep,
+                onMove = viewModel::moveStep,
+                onSplit = viewModel::splitStep,
+                onKeepAsOne = viewModel::keepStepAsOne,
+            )
+        },
         onAddStep = viewModel::addStep,
         onSave = viewModel::save,
         onRetryLoad = viewModel::load,

@@ -63,8 +63,6 @@ import recipecatalog.app.shared.generated.resources.new_recipe_required
 import recipecatalog.app.shared.generated.resources.new_recipe_save
 import recipecatalog.app.shared.generated.resources.new_recipe_saving
 import recipecatalog.app.shared.generated.resources.new_recipe_servings_not_a_number
-import recipecatalog.app.shared.generated.resources.new_recipe_step_label
-import recipecatalog.app.shared.generated.resources.new_recipe_step_required
 import recipecatalog.app.shared.generated.resources.new_recipe_title
 import recipecatalog.app.shared.generated.resources.recipe_detail_error
 import recipecatalog.app.shared.generated.resources.recipe_detail_not_found
@@ -74,7 +72,7 @@ import recipecatalog.app.shared.generated.resources.recipe_steps_heading
 /**
  * The recipe form, for a new recipe (RC-45) or an edit (RC-46): title,
  * servings, language by name, ingredient rows with amounts and units
- * ([IngredientEditor], RC-47), and step rows. Save stays off until everything
+ * ([IngredientEditor], RC-47), and step rows ([StepEditor], RC-48). Save stays off until everything
  * required is filled in; each field says what it still needs. Server errors
  * show next to their field. An edit first loads the recipe, with a retry if
  * that fails, and asks what to do if the recipe was saved elsewhere meanwhile
@@ -90,7 +88,7 @@ fun RecipeFormScreen(
     onLanguageChange: (tag: String) -> Unit = {},
     ingredientCallbacks: IngredientEditorCallbacks = IngredientEditorCallbacks(),
     onAddIngredient: () -> Unit = {},
-    onStepChange: (row: Int, text: String) -> Unit = { _, _ -> },
+    stepCallbacks: StepEditorCallbacks = StepEditorCallbacks(),
     onAddStep: () -> Unit = {},
     onSave: () -> Unit = {},
     onRetryLoad: () -> Unit = {},
@@ -138,7 +136,7 @@ fun RecipeFormScreen(
             }
             else -> FormContent(
                 uiState, padding, onTitleChange, onServingsChange, onLanguageChange,
-                ingredientCallbacks, onAddIngredient, onStepChange, onAddStep,
+                ingredientCallbacks, onAddIngredient, stepCallbacks, onAddStep,
             )
         }
     }
@@ -154,7 +152,7 @@ private fun FormContent(
     onLanguageChange: (tag: String) -> Unit,
     ingredientCallbacks: IngredientEditorCallbacks,
     onAddIngredient: () -> Unit,
-    onStepChange: (row: Int, text: String) -> Unit,
+    stepCallbacks: StepEditorCallbacks,
     onAddStep: () -> Unit,
 ) {
     val focusManager = LocalFocusManager.current
@@ -210,17 +208,13 @@ private fun FormContent(
 
         SectionHeading(Res.string.recipe_steps_heading)
         uiState.serverErrors[FormField.Steps]?.let { ErrorText(it) }
-        uiState.steps.forEachIndexed { row, text ->
-            FormTextField(
-                value = text,
-                onValueChange = { onStepChange(row, it) },
-                label = Res.string.new_recipe_step_label,
-                labelNumber = row + 1,
-                serverError = uiState.serverErrors[FormField.StepRow(row)],
-                hint = Res.string.new_recipe_step_required.takeIf { row == 0 && MissingField.Step in missing },
-                singleLine = false,
-            )
-        }
+        StepEditor(
+            steps = uiState.steps,
+            serverErrors = uiState.serverErrors,
+            splitOffer = uiState.splitOffer,
+            showRequired = MissingField.Step in missing,
+            callbacks = stepCallbacks,
+        )
         AddRowButton(Res.string.new_recipe_add_step, onAddStep)
     }
 }
@@ -298,12 +292,10 @@ private fun FormTextField(
     label: StringResource,
     serverError: String?,
     hint: StringResource?,
-    labelNumber: Int? = null,
     keyboardType: KeyboardType = KeyboardType.Text,
     capitalization: KeyboardCapitalization = KeyboardCapitalization.Sentences,
-    singleLine: Boolean = true,
 ) {
-    val labelText = if (labelNumber != null) stringResource(label, labelNumber.toString()) else stringResource(label)
+    val labelText = stringResource(label)
     val supporting = serverError ?: hint?.let { stringResource(it) }
     OutlinedTextField(
         value = value,
@@ -311,11 +303,11 @@ private fun FormTextField(
         label = { Text(labelText) },
         supportingText = supporting?.let { { Text(it) } },
         isError = serverError != null,
-        singleLine = singleLine,
+        singleLine = true,
         keyboardOptions = KeyboardOptions(
             capitalization = capitalization,
             keyboardType = keyboardType,
-            imeAction = if (singleLine) ImeAction.Next else ImeAction.Default,
+            imeAction = ImeAction.Next,
         ),
         modifier = Modifier.fillMaxWidth(),
     )

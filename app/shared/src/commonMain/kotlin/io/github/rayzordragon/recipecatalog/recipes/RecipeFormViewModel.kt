@@ -24,7 +24,8 @@ enum class MissingField { Title, Servings, ServingsNotANumber, Ingredient, Step 
 
 /**
  * What the recipe form shows, for a new recipe (RC-45) or an edit (RC-46). Each ingredient row has a name,
- * amount, unit and note (RC-47); steps are rows of text. Blank rows are left
+ * amount, unit and note (RC-47); steps are rows of text that can be moved,
+ * removed, and split after a multi-line paste (RC-48). Blank rows are left
  * out when saving. Errors the server
  * returned sit next to their field until that field is changed; anything the
  * user typed stays.
@@ -41,6 +42,10 @@ enum class MissingField { Title, Servings, ServingsNotANumber, Ingredient, Step 
  *   started: the stored recipe. The screen asks whether to keep these changes
  *   ([RecipeFormViewModel.keepMyChanges]) or load that one
  *   ([RecipeFormViewModel.loadSavedVersion]).
+ * @param splitOffer the [StepDraft.key] of the step a multi-line paste went
+ *   into: the screen offers to split it into one step per line
+ *   ([RecipeFormViewModel.splitStep]) or keep it as one
+ *   ([RecipeFormViewModel.keepStepAsOne]). Editing that step drops the offer.
  * @param savedRecipeId set once the recipe is saved: the screen opens it (new)
  *   or goes back to it (edit), then calls [RecipeFormViewModel.savedRecipeOpened].
  */
@@ -51,7 +56,8 @@ data class RecipeFormUiState(
     val language: LanguageLabel? = null,
     val languages: List<LanguageLabel> = emptyList(),
     val ingredients: List<IngredientDraft> = listOf(IngredientDraft(key = 0)),
-    val steps: List<String> = listOf(""),
+    val steps: List<StepDraft> = listOf(StepDraft(key = 0)),
+    val splitOffer: Long? = null,
     val serverErrors: Map<FormField, String> = emptyMap(),
     val otherErrors: List<String> = emptyList(),
     val saving: Boolean = false,
@@ -72,7 +78,7 @@ data class RecipeFormUiState(
                 count.toIntOrNull()?.takeIf { it >= 1 } == null -> add(MissingField.ServingsNotANumber)
             }
             if (ingredients.all { it.isBlank }) add(MissingField.Ingredient)
-            if (steps.all { it.isBlank() }) add(MissingField.Step)
+            if (steps.all { it.text.isBlank() }) add(MissingField.Step)
         }
 
     val canSave: Boolean
@@ -93,8 +99,8 @@ sealed interface FormField {
     /** One field of the ingredient row with this [IngredientDraft.key]. */
     data class Ingredient(val key: Long, val part: IngredientPart) : FormField
 
-    /** The step on row [row] of the form. */
-    data class StepRow(val row: Int) : FormField
+    /** The step row with this [StepDraft.key]. */
+    data class Step(val key: Long) : FormField
 }
 
 /**
@@ -123,8 +129,11 @@ class RecipeFormViewModel(
     )
     val uiState: StateFlow<RecipeFormUiState> = _uiState.asStateFlow()
 
-    /** The [IngredientDraft.key] for the next new row; row 0 has key 0. */
+    /** The [IngredientDraft.key] for the next new ingredient row; row 0 has key 0. */
     private var nextKey = 1L
+
+    /** The [StepDraft.key] for the next new step row; row 0 has key 0. */
+    private var nextStepKey = 1L
 
     /**
      * When editing, the stored recipe the form started from: its version goes
@@ -156,6 +165,8 @@ class RecipeFormViewModel(
         stored = recipe
         val ingredients = recipe.ingredients.mapIndexed { index, ingredient -> IngredientDraft.from(index.toLong(), ingredient) }
         nextKey = ingredients.size.toLong().coerceAtLeast(1)
+        val steps = recipe.steps.mapIndexed { index, text -> StepDraft(index.toLong(), text) }
+        nextStepKey = steps.size.toLong().coerceAtLeast(1)
         _uiState.update {
             it.copy(
                 title = recipe.title,
@@ -163,7 +174,8 @@ class RecipeFormViewModel(
                 languageTag = recipe.language,
                 language = languageNames.label(recipe.language),
                 ingredients = ingredients.ifEmpty { listOf(IngredientDraft(0)) },
-                steps = recipe.steps.ifEmpty { listOf("") },
+                steps = steps.ifEmpty { listOf(StepDraft(0)) },
+                splitOffer = null,
                 serverErrors = emptyMap(),
                 otherErrors = emptyList(),
                 error = null,
@@ -211,23 +223,70 @@ class RecipeFormViewModel(
         state.copy(ingredients = state.ingredients.toMutableList().apply { add(to, removeAt(from)) })
     }
 
-    fun setStep(row: Int, text: String) = edit(FormField.StepRow(row), FormField.Steps) {
-        copy(steps = steps.replace(row, text))
+    /**
+     * Changes a step's text. When the change pasted several lines, the screen
+     * offers to split the step ([RecipeFormUiState.splitOffer]); any other
+     * change to that step drops the offer.
+     */
+    fun setStep(key: Long, text: String) = edit(FormField.Step(key), FormField.Steps) {
+        val old = steps.firstOrNull { it.key == key } ?: return@edit this
+        val offer = when {
+            isMultiLinePaste(old.text, text) -> key
+            splitOffer == key -> null
+            else -> splitOffer
+        }
+        copy(steps = steps.map { if (it.key == key) it.copy(text = text) else it }, splitOffer = offer)
     }
 
-    fun addStep() = _uiState.update { it.copy(steps = it.steps + "") }
+    fun addStep() = _uiState.update { it.copy(steps = it.steps + StepDraft(nextStepKey++)) }
+
+    /** Removes the step. Removing the last one leaves an empty row to type in. */
+    fun removeStep(key: Long) = _uiState.update { state ->
+        val left = state.steps.filterNot { it.key == key }
+        state.copy(
+            steps = left.ifEmpty { listOf(StepDraft(nextStepKey++)) },
+            serverErrors = state.serverErrors - FormField.Step(key),
+            splitOffer = state.splitOffer.takeUnless { it == key },
+        )
+    }
+
+    /** Moves the step at [from] to [to], by dragging or a screen reader's move action. */
+    fun moveStep(from: Int, to: Int) = _uiState.update { state ->
+        if (from !in state.steps.indices || to !in state.steps.indices) return@update state
+        state.copy(steps = state.steps.toMutableList().apply { add(to, removeAt(from)) })
+    }
+
+    /**
+     * Replaces the step with one step per line of its text ([splitIntoSteps]):
+     * no blank lines, no numbering of their own. The first keeps the step's key.
+     */
+    fun splitStep(key: Long) = edit(FormField.Step(key), FormField.Steps) {
+        val index = steps.indexOfFirst { it.key == key }
+        if (index < 0) return@edit copy(splitOffer = null)
+        val parts = splitIntoSteps(steps[index].text)
+        val split = parts.mapIndexed { i, text -> StepDraft(if (i == 0) key else nextStepKey++, text) }
+        copy(
+            steps = steps.subList(0, index) + split.ifEmpty { listOf(StepDraft(key)) } + steps.subList(index + 1, steps.size),
+            splitOffer = null,
+        )
+    }
+
+    /** Keeps the pasted lines as one step and drops the offer to split it. */
+    fun keepStepAsOne(key: Long) = _uiState.update { state ->
+        state.copy(splitOffer = state.splitOffer.takeUnless { it == key })
+    }
 
     /** Sends the recipe. Does nothing while something required is missing or a save is running. */
     fun save() {
         val state = _uiState.value
         if (!state.canSave) return
         val sentIngredients = state.ingredients.filterNot { it.isBlank }
-        val stepRows = state.steps.indices.filter { state.steps[it].isNotBlank() }
+        val sentSteps = state.steps.filterNot { it.text.isBlank() }
         val base = stored
         val recipe = (base ?: Recipe(id = "", title = "")).copy(
             title = state.title.trim(),
             ingredients = sentIngredients.map(IngredientDraft::toIngredient),
-            steps = stepRows.map { state.steps[it].trim() },
+            steps = sentSteps.map { it.text.trim() },
             servings = state.servings.trim().toInt(),
             language = state.languageTag,
         )
@@ -245,10 +304,11 @@ class RecipeFormViewModel(
                         it.copy(saving = false, conflict = error.current)
                     } else if (error is DataError.Invalid) {
                         val ingredientKeys = sentIngredients.map(IngredientDraft::key)
-                        val (onForm, other) = error.errors.partition { fieldOf(it, ingredientKeys, stepRows) != null }
+                        val stepKeys = sentSteps.map(StepDraft::key)
+                        val (onForm, other) = error.errors.partition { fieldOf(it, ingredientKeys, stepKeys) != null }
                         it.copy(
                             saving = false,
-                            serverErrors = onForm.associate { fieldError -> fieldOf(fieldError, ingredientKeys, stepRows)!! to fieldError.message },
+                            serverErrors = onForm.associate { fieldError -> fieldOf(fieldError, ingredientKeys, stepKeys)!! to fieldError.message },
                             otherErrors = other.map(FieldError::message),
                         )
                     } else {
@@ -298,9 +358,9 @@ private val STEP = Regex("""steps\[(\d+)]""")
 /**
  * Where the server's [error] shows on the form, or null when the form has no
  * such field. The server counts only the rows that were sent: [ingredientKeys]
- * and [stepRows] map its indexes back to the form's rows.
+ * and [stepKeys] map its indexes back to the form's rows.
  */
-private fun fieldOf(error: FieldError, ingredientKeys: List<Long>, stepRows: List<Int>): FormField? {
+private fun fieldOf(error: FieldError, ingredientKeys: List<Long>, stepKeys: List<Long>): FormField? {
     val field = error.field
     INGREDIENT.matchEntire(field)?.let { match ->
         val key = ingredientKeys.getOrNull(match.groupValues[1].toInt()) ?: return null
@@ -313,7 +373,7 @@ private fun fieldOf(error: FieldError, ingredientKeys: List<Long>, stepRows: Lis
         return FormField.Ingredient(key, part)
     }
     STEP.matchEntire(field)?.let { match ->
-        return stepRows.getOrNull(match.groupValues[1].toInt())?.let(FormField::StepRow)
+        return stepKeys.getOrNull(match.groupValues[1].toInt())?.let(FormField::Step)
     }
     return when (field) {
         "title" -> FormField.Title
@@ -324,6 +384,3 @@ private fun fieldOf(error: FieldError, ingredientKeys: List<Long>, stepRows: Lis
         else -> null
     }
 }
-
-private fun List<String>.replace(index: Int, value: String) =
-    mapIndexed { i, old -> if (i == index) value else old }
