@@ -120,7 +120,7 @@ private fun IngredientUnit.shortName(): PluralStringResource = when (this) {
     IngredientUnit.PINCH -> Res.plurals.unit_pinch
 }
 
-private fun IngredientUnit.spokenName(): PluralStringResource = when (this) {
+internal fun IngredientUnit.spokenName(): PluralStringResource = when (this) {
     IngredientUnit.GRAM -> Res.plurals.unit_g_spoken
     IngredientUnit.KILOGRAM -> Res.plurals.unit_kg_spoken
     IngredientUnit.MILLILITER -> Res.plurals.unit_ml_spoken

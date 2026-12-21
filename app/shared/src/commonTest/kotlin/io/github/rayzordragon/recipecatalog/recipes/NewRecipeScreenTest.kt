@@ -8,15 +8,20 @@ import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.isPopup
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performCustomAccessibilityActionWithLabel
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.runComposeUiTest
 import io.github.rayzordragon.recipecatalog.AtTextScale
+import io.github.rayzordragon.recipecatalog.IngredientUnit
 import io.github.rayzordragon.recipecatalog.LARGEST_SUPPORTED_TEXT_SCALE
 import io.github.rayzordragon.recipecatalog.ScreenTest
 import io.github.rayzordragon.recipecatalog.assertNoTextCutOff
@@ -24,9 +29,20 @@ import io.github.rayzordragon.recipecatalog.data.DataError
 import io.github.rayzordragon.recipecatalog.platform.FakeLanguageNames
 import io.github.rayzordragon.recipecatalog.platform.label
 import io.github.rayzordragon.recipecatalog.platform.recipeLanguages
+import org.jetbrains.compose.resources.getPluralString
 import org.jetbrains.compose.resources.getString
 import recipecatalog.app.shared.generated.resources.Res
 import recipecatalog.app.shared.generated.resources.new_recipe_add_ingredient
+import recipecatalog.app.shared.generated.resources.new_recipe_amount_invalid
+import recipecatalog.app.shared.generated.resources.new_recipe_ingredient_amount_spoken
+import recipecatalog.app.shared.generated.resources.new_recipe_ingredient_move_down
+import recipecatalog.app.shared.generated.resources.new_recipe_ingredient_move_up
+import recipecatalog.app.shared.generated.resources.new_recipe_ingredient_note_spoken
+import recipecatalog.app.shared.generated.resources.new_recipe_ingredient_remove
+import recipecatalog.app.shared.generated.resources.new_recipe_ingredient_unit_spoken
+import recipecatalog.app.shared.generated.resources.new_recipe_unit_none
+import recipecatalog.app.shared.generated.resources.unit_cup_spoken
+import recipecatalog.app.shared.generated.resources.unit_tbsp_spoken
 import recipecatalog.app.shared.generated.resources.new_recipe_add_step
 import recipecatalog.app.shared.generated.resources.new_recipe_error_network
 import recipecatalog.app.shared.generated.resources.new_recipe_error_signed_out
@@ -51,7 +67,10 @@ class NewRecipeScreenTest : ScreenTest() {
     private val filled = empty.copy(
         title = "Tomato Soup",
         servings = "4",
-        ingredients = listOf("tomatoes", "basil"),
+        ingredients = listOf(
+            IngredientDraft(key = 0, name = "tomatoes", quantity = "2", unit = "cup"),
+            IngredientDraft(key = 1, name = "basil"),
+        ),
         steps = listOf("Simmer.", "Blend."),
     )
 
@@ -106,24 +125,32 @@ class NewRecipeScreenTest : ScreenTest() {
         val typed = mutableListOf<String>()
         setContent {
             // Keeps what's typed, as the ViewModel does, so each field reports only its own text.
-            var state by remember { mutableStateOf(filled.copy(title = "", ingredients = listOf("", ""), steps = listOf(""))) }
+            var state by remember {
+                mutableStateOf(filled.copy(title = "", ingredients = listOf(IngredientDraft(key = 0), IngredientDraft(key = 7)), steps = listOf("")))
+            }
+            fun change(key: Long, change: IngredientDraft.() -> IngredientDraft) {
+                state = state.copy(ingredients = state.ingredients.map { if (it.key == key) it.change() else it })
+            }
             NewRecipeScreen(
                 state,
                 onBack = {},
                 onTitleChange = { typed += "title:$it"; state = state.copy(title = it) },
-                onIngredientChange = { row, name ->
-                    typed += "ingredient$row:$name"
-                    state = state.copy(ingredients = state.ingredients.mapIndexed { i, old -> if (i == row) name else old })
-                },
+                ingredientCallbacks = IngredientEditorCallbacks(
+                    onNameChange = { key, name -> typed += "name$key:$name"; change(key) { copy(name = name) } },
+                    onQuantityChange = { key, amount -> typed += "amount$key:$amount"; change(key) { copy(quantity = amount) } },
+                    onNoteChange = { key, note -> typed += "note$key:$note"; change(key) { copy(note = note) } },
+                ),
                 onStepChange = { row, text -> typed += "step$row:$text"; state = state.copy(steps = listOf(text)) },
             )
         }
 
         onNode(hasSetTextAction() and hasText(getString(Res.string.new_recipe_field_title))).performTextInput("Soup")
         onNode(hasSetTextAction() and hasText(getString(Res.string.new_recipe_ingredient_label, "2"))).performScrollTo().performTextInput("salt")
+        onNodeWithContentDescription(getString(Res.string.new_recipe_ingredient_amount_spoken, "2")).performScrollTo().performTextInput("1 1/2")
+        onNodeWithContentDescription(getString(Res.string.new_recipe_ingredient_note_spoken, "2")).performScrollTo().performTextInput("flaky")
         onNode(hasSetTextAction() and hasText(getString(Res.string.new_recipe_step_label, "1"))).performScrollTo().performTextInput("Boil.")
 
-        assertEquals(listOf("title:Soup", "ingredient1:salt", "step0:Boil."), typed)
+        assertEquals(listOf("title:Soup", "name7:salt", "amount7:1 1/2", "note7:flaky", "step0:Boil."), typed)
     }
 
     @Test
@@ -153,7 +180,8 @@ class NewRecipeScreenTest : ScreenTest() {
         val state = filled.copy(
             serverErrors = mapOf(
                 FormField.Servings to "Servings must be at most 100.",
-                FormField.IngredientRow(1) to "Name is too long.",
+                FormField.Ingredient(1, IngredientPart.Name) to "Name is too long.",
+                FormField.Ingredient(0, IngredientPart.Unit) to "Unknown unit.",
             ),
             otherErrors = listOf("Yield can't be empty."),
         )
@@ -164,6 +192,76 @@ class NewRecipeScreenTest : ScreenTest() {
         onNodeWithText("Servings must be at most 100.").assertIsDisplayed()
         onNodeWithText("4").assertIsDisplayed()
         onNodeWithText("Name is too long.").performScrollTo().assertIsDisplayed()
+        onNodeWithText("Unknown unit.").performScrollTo().assertIsDisplayed()
+    }
+
+    @Test
+    fun content_unitPickerOpened_offersNoUnitAndEveryUnit() = runComposeUiTest {
+        setContent { NewRecipeScreen(filled, onBack = {}) }
+
+        onNodeWithContentDescription(getString(Res.string.new_recipe_ingredient_unit_spoken, "2")).performScrollTo().performClick()
+
+        val menu = hasAnyAncestor(isPopup())
+        onNode(hasText(getString(Res.string.new_recipe_unit_none)) and menu).assertIsDisplayed()
+        IngredientUnit.entries.forEach { unit ->
+            onNode(hasText(getPluralString(unit.spokenName(), 2)) and menu).assertExists()
+        }
+    }
+
+    @Test
+    fun content_unitPicked_reportsItsCode() = runComposeUiTest {
+        val picked = mutableListOf<Pair<Long, String?>>()
+        setContent { NewRecipeScreen(filled, onBack = {}, ingredientCallbacks = IngredientEditorCallbacks(onUnitChange = { key, unit -> picked += key to unit })) }
+        onNodeWithContentDescription(getString(Res.string.new_recipe_ingredient_unit_spoken, "2")).performScrollTo().performClick()
+
+        onNode(hasText(getPluralString(Res.plurals.unit_tbsp_spoken, 2)) and hasAnyAncestor(isPopup())).performClick()
+
+        assertEquals(listOf<Pair<Long, String?>>(1L to "tbsp"), picked)
+    }
+
+    @Test
+    fun content_ingredientWithAUnit_showsItsFullName() = runComposeUiTest {
+        setContent { NewRecipeScreen(filled, onBack = {}) }
+
+        onNodeWithText(getPluralString(Res.plurals.unit_cup_spoken, 2)).performScrollTo().assertIsDisplayed()
+        onNodeWithText(getString(Res.string.new_recipe_unit_none)).performScrollTo().assertIsDisplayed()
+    }
+
+    @Test
+    fun content_amountThatIsntOne_saysHowToWriteIt() = runComposeUiTest {
+        val state = filled.copy(ingredients = listOf(IngredientDraft(key = 0, name = "flour", quantity = "lots")))
+
+        setContent { NewRecipeScreen(state, onBack = {}) }
+
+        onNodeWithText(getString(Res.string.new_recipe_amount_invalid)).performScrollTo().assertIsDisplayed()
+        onNodeWithText(getString(Res.string.new_recipe_save)).assertIsNotEnabled()
+    }
+
+    @Test
+    fun content_removeTapped_reportsTheRow() = runComposeUiTest {
+        val removed = mutableListOf<Long>()
+        setContent { NewRecipeScreen(filled, onBack = {}, ingredientCallbacks = IngredientEditorCallbacks(onRemove = { removed += it })) }
+
+        onNodeWithContentDescription(getString(Res.string.new_recipe_ingredient_remove, "2")).performScrollTo().performClick()
+
+        assertEquals(listOf(1L), removed)
+    }
+
+    @Test
+    fun content_screenReaderMoveActions_reportTheMove() = runComposeUiTest {
+        val moves = mutableListOf<Pair<Int, Int>>()
+        setContent { NewRecipeScreen(filled, onBack = {}, ingredientCallbacks = IngredientEditorCallbacks(onMove = { from, to -> moves += from to to })) }
+        val moveUp = getString(Res.string.new_recipe_ingredient_move_up)
+        val moveDown = getString(Res.string.new_recipe_ingredient_move_down)
+        val first = onNode(hasSetTextAction() and hasText(getString(Res.string.new_recipe_ingredient_label, "1")))
+        val second = onNode(hasSetTextAction() and hasText(getString(Res.string.new_recipe_ingredient_label, "2")))
+
+        first.performCustomAccessibilityActionWithLabel(moveDown)
+        second.performCustomAccessibilityActionWithLabel(moveUp)
+
+        assertEquals(listOf(0 to 1, 1 to 0), moves)
+        assertEquals(listOf(moveDown), first.fetchSemanticsNode().config[SemanticsActions.CustomActions].map { it.label })
+        assertEquals(listOf(moveUp), second.fetchSemanticsNode().config[SemanticsActions.CustomActions].map { it.label })
     }
 
     @Test
@@ -190,6 +288,10 @@ class NewRecipeScreenTest : ScreenTest() {
                         servings = "",
                         serverErrors = mapOf(FormField.Title to "Title must be at most 120 characters."),
                         language = names.label("pt-BR"),
+                        ingredients = listOf(
+                            IngredientDraft(key = 0, name = "Ripe plum tomatoes", quantity = "1 3/4", unit = "tbsp", note = "peeled and roughly chopped"),
+                            IngredientDraft(key = 1, name = "Basil", quantity = "lots"),
+                        ),
                     ),
                     onBack = {},
                 )

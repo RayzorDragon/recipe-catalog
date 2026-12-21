@@ -73,6 +73,23 @@
     <string name="new_recipe_ingredient_label">Ingredient %1$s</string>
     <string name="new_recipe_step_label">Step %1$s</string>
     <string name="new_recipe_add_ingredient">Add ingredient</string>
+    <!-- Ingredient rows (RC-47). Fields show a short label; screen readers hear which row it is. %1$s is the row number. -->
+    <string name="new_recipe_ingredient_amount">Amount</string>
+    <string name="new_recipe_ingredient_amount_spoken">Amount, ingredient %1$s</string>
+    <string name="new_recipe_ingredient_amount_example">1 1/2, 1.5 or ½</string>
+    <string name="new_recipe_ingredient_unit">Unit</string>
+    <string name="new_recipe_ingredient_unit_spoken">Unit, ingredient %1$s</string>
+    <string name="new_recipe_ingredient_note">Note (optional)</string>
+    <string name="new_recipe_ingredient_note_spoken">Note, ingredient %1$s, optional</string>
+    <!-- The unit picker's choice for counted ingredients ("2 eggs") and ones with no amount. -->
+    <string name="new_recipe_unit_none">No unit</string>
+    <string name="new_recipe_ingredient_name_required">Add a name</string>
+    <string name="new_recipe_amount_invalid">Enter an amount like 1 1/2, 1.5 or ½</string>
+    <string name="new_recipe_unit_needs_amount">Add an amount for this unit</string>
+    <string name="new_recipe_ingredient_remove">Remove ingredient %1$s</string>
+    <!-- Screen-reader actions that move an ingredient row without dragging. -->
+    <string name="new_recipe_ingredient_move_up">Move up</string>
+    <string name="new_recipe_ingredient_move_down">Move down</string>
     <string name="new_recipe_add_step">Add step</string>
     <string name="new_recipe_required">Required</string>
     <string name="new_recipe_servings_not_a_number">Enter a whole number, 1 or more</string>
