@@ -195,7 +195,10 @@ jobs:
       # Debug builds point at http://localhost:8080, which the simulator shares
       # with the runner. The project has no shared scheme (the one Android
       # Studio uses lives in git-ignored xcuserdata), so build the target
-      # directly, for arm64 only to match the Kotlin framework.
+      # directly, for arm64 only to match the Kotlin framework. Signed ad hoc
+      # (no certificate needed) rather than unsigned: an unsigned app gets no
+      # Keychain access on the simulator, and Firebase Auth keeps the session
+      # there, so signing in with a test account (RC-122) fails with 17995.
       # google-services.json and GoogleService-Info.plist are git-ignored.
       - name: Write Firebase config
         run: .github/scripts/write-firebase-config.sh
@@ -207,7 +210,8 @@ jobs:
         run: |
           xcodebuild -project app/iosApp/iosApp.xcodeproj -target iosApp \
             -configuration Debug -sdk iphonesimulator -arch arm64 \
-            CODE_SIGNING_ALLOWED=NO COMPILER_INDEX_STORE_ENABLE=NO \
+            CODE_SIGN_IDENTITY=- CODE_SIGN_STYLE=Manual DEVELOPMENT_TEAM= \
+            PROVISIONING_PROFILE_SPECIFIER= COMPILER_INDEX_STORE_ENABLE=NO \
             SYMROOT="$PWD/build/ios-e2e" build -quiet
           xcrun simctl install "$SIMULATOR_UDID" build/ios-e2e/Debug-iphonesimulator/RecipeCatalog.app
 
