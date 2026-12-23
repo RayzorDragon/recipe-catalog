@@ -1,6 +1,7 @@
 package io.github.rayzordragon.recipecatalog.recipes
 
 import io.github.rayzordragon.recipecatalog.Ingredient
+import io.github.rayzordragon.recipecatalog.platform.NumberFormat
 import kotlinx.serialization.Serializable
 
 /** Why an ingredient row can't be saved yet (RC-47). */
@@ -58,9 +59,9 @@ data class IngredientDraft(
     )
 
     companion object {
-        /** A row for a stored [ingredient], its amount written as the recipe shows it ("1 ¾"), for editing (RC-46). */
-        fun from(key: Long, ingredient: Ingredient): IngredientDraft {
-            val loaded = ingredient.quantity?.let { LoadedQuantity(it, displayQuantity(it, ingredient.unit).text()) }
+        /** A row for a stored [ingredient], its amount written as the recipe shows it ("1 ¾", or by [numbers] "1.25"), for editing (RC-46). */
+        fun from(key: Long, ingredient: Ingredient, numbers: NumberFormat): IngredientDraft {
+            val loaded = ingredient.quantity?.let { LoadedQuantity(it, displayQuantity(it, ingredient.unit).text(numbers)) }
             return IngredientDraft(
                 key = key,
                 name = ingredient.name,

@@ -1,5 +1,6 @@
 package io.github.rayzordragon.recipecatalog.recipes
 
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -33,6 +34,8 @@ import io.github.rayzordragon.recipecatalog.assertNoTextCutOff
 import io.github.rayzordragon.recipecatalog.data.DataError
 import io.github.rayzordragon.recipecatalog.platform.FakeLanguageNames
 import io.github.rayzordragon.recipecatalog.platform.label
+import io.github.rayzordragon.recipecatalog.platform.FakeNumberFormat
+import io.github.rayzordragon.recipecatalog.platform.LocalNumberFormat
 import io.github.rayzordragon.recipecatalog.platform.recipeLanguages
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -282,8 +285,19 @@ class RecipeFormScreenTest : ScreenTest() {
 
         setContent { RecipeFormScreen(state, onBack = {}) }
 
-        onNodeWithText(getString(Res.string.new_recipe_amount_invalid)).performScrollTo().assertIsDisplayed()
+        onNodeWithText(getString(Res.string.new_recipe_amount_invalid, "1.5")).performScrollTo().assertIsDisplayed()
         onNodeWithText(getString(Res.string.new_recipe_save)).assertIsNotEnabled()
+    }
+
+    @Test
+    fun content_phoneThatWritesAComma_showsTheExampleWithIt() = runComposeUiTest {
+        val state = filled.copy(ingredients = listOf(IngredientDraft(key = 0, name = "flour", quantity = "lots")))
+
+        setContent {
+            CompositionLocalProvider(LocalNumberFormat provides FakeNumberFormat(',')) { RecipeFormScreen(state, onBack = {}) }
+        }
+
+        onNodeWithText(getString(Res.string.new_recipe_amount_invalid, "1,5")).performScrollTo().assertIsDisplayed()
     }
 
     @Test

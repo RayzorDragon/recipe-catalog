@@ -69,7 +69,7 @@ val recipesModule = module {
     viewModelOf(::RecipeListViewModel)
     viewModelOf(::RecipeDetailViewModel)
     // The recipe id comes from the destination: null for a new recipe.
-    viewModel { (recipeId: String?) -> RecipeFormViewModel(recipeId, get(), get(), get(), get()) }
+    viewModel { (recipeId: String?) -> RecipeFormViewModel(recipeId, get(), get(), get(), get(), get()) }
 }
 
 /** Connects the list screen to its ViewModel. */

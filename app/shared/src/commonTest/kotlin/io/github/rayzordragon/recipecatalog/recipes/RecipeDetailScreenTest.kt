@@ -29,7 +29,9 @@ import io.github.rayzordragon.recipecatalog.RecipeSource
 import io.github.rayzordragon.recipecatalog.ScreenTest
 import io.github.rayzordragon.recipecatalog.assertNoTextCutOff
 import io.github.rayzordragon.recipecatalog.data.DataError
+import io.github.rayzordragon.recipecatalog.platform.FakeNumberFormat
 import io.github.rayzordragon.recipecatalog.platform.LanguageLabel
+import io.github.rayzordragon.recipecatalog.platform.LocalNumberFormat
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -161,6 +163,21 @@ class RecipeDetailScreenTest : ScreenTest() {
         onNodeWithContentDescription("1 and three quarters cups flour").assertIsDisplayed()
         onNodeWithContentDescription("2 acorn squash").assertIsDisplayed()
         onNodeWithContentDescription("one half tablespoon butter, melted").assertIsDisplayed()
+    }
+
+    @Test
+    fun content_phoneThatWritesAComma_showsDecimalsWithItAndFractionsAsUsual() = runComposeUiTest {
+        val measured = squash.copy(ingredients = listOf(Ingredient("milk", 1.5, "l"), Ingredient("flour", 1.5, "cup")))
+
+        setContent {
+            CompositionLocalProvider(LocalNumberFormat provides FakeNumberFormat(',')) {
+                RecipeDetailScreen(RecipeDetailUiState.Success(measured), onBack = {})
+            }
+        }
+
+        onNodeWithText("1,5 l milk").assertIsDisplayed()
+        onNodeWithContentDescription("1,5 liters milk").assertIsDisplayed()
+        onNodeWithText("1 ½ cups flour").assertIsDisplayed()
     }
 
     @Test

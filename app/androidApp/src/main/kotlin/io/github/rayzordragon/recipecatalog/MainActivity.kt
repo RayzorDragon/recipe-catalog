@@ -10,6 +10,7 @@ import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.lifecycle.lifecycleScope
 import io.github.rayzordragon.recipecatalog.platform.AndroidLanguageNames
+import io.github.rayzordragon.recipecatalog.platform.AndroidNumberFormat
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 
@@ -60,6 +61,7 @@ class MainActivity : ComponentActivity() {
                 settingsPath = settingsPath,
                 languageNames = AndroidLanguageNames(),
                 appLanguage = (application as RecipeCatalogApplication).appLanguage,
+                numberFormat = AndroidNumberFormat(applicationContext),
             )
         }
     }

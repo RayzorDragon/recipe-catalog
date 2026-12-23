@@ -1,6 +1,7 @@
 package io.github.rayzordragon.recipecatalog.recipes
 
 import io.github.rayzordragon.recipecatalog.IngredientUnit
+import io.github.rayzordragon.recipecatalog.platform.NumberFormat
 import kotlin.math.abs
 import kotlin.math.floor
 import kotlin.math.roundToLong
@@ -26,7 +27,8 @@ sealed interface DisplayQuantity {
     /** [whole] is 0 only when there's a [fraction], as in "½". */
     data class Mixed(val whole: Int, val fraction: Fraction? = null) : DisplayQuantity
 
-    data class Decimal(val text: String) : DisplayQuantity
+    /** [value] is already rounded to two decimals. */
+    data class Decimal(val value: Double) : DisplayQuantity
 }
 
 /** How close a quantity must be to a [Fraction] to be shown as one: 0.33 reads as ⅓. */
@@ -38,7 +40,7 @@ private const val TOLERANCE = 0.01
  * numbers, as metric recipes write them: 1.25 kg, not 1 ¼ kg (RC-26).
  */
 fun displayQuantity(quantity: Double, unit: String? = null): DisplayQuantity {
-    if (isMetric(unit)) return DisplayQuantity.Decimal(decimalText(quantity))
+    if (isMetric(unit)) return DisplayQuantity.Decimal(roundToHundredths(quantity))
     val whole = floor(quantity).toInt()
     val rest = quantity - whole
     return when {
@@ -46,13 +48,16 @@ fun displayQuantity(quantity: Double, unit: String? = null): DisplayQuantity {
         rest > 1 - TOLERANCE -> DisplayQuantity.Mixed(whole + 1)
         else -> Fraction.entries.firstOrNull { abs(rest - it.value) < TOLERANCE }
             ?.let { DisplayQuantity.Mixed(whole, it) }
-            ?: DisplayQuantity.Decimal(decimalText(quantity))
+            ?: DisplayQuantity.Decimal(roundToHundredths(quantity))
     }
 }
 
-/** The visible text: "1 ¾", "½", "2" or "0.3". */
-fun DisplayQuantity.text(): String = when (this) {
-    is DisplayQuantity.Decimal -> text
+/**
+ * The visible text: "1 ¾", "½", "2" or "0.3". Fractions look the same
+ * everywhere; [numbers] writes the decimals as the phone does (RC-67).
+ */
+fun DisplayQuantity.text(numbers: NumberFormat): String = when (this) {
+    is DisplayQuantity.Decimal -> numbers.format(value)
     is DisplayQuantity.Mixed -> when {
         fraction == null -> whole.toString()
         whole == 0 -> fraction.glyph
@@ -61,21 +66,24 @@ fun DisplayQuantity.text(): String = when (this) {
 }
 
 /**
- * Whether a unit after [quantity] takes its plural form: "½ cup", "1 cup",
- * "1 ¾ cups". This is the English rule; RC-67 formats by locale.
+ * The count that picks a plural form for [quantity], since plural resources
+ * take whole numbers only: a whole amount is itself, a part of one counts as 1
+ * and anything between as 2. So "½ cup", "1 cup", "1 ¾ cups", and in Spanish
+ * "½ taza", "1 ¾ tazas".
  */
-fun takesPluralUnit(quantity: Double, unit: String? = null): Boolean = when (val shown = displayQuantity(quantity, unit)) {
-    is DisplayQuantity.Mixed -> shown.whole > 1 || (shown.whole == 1 && shown.fraction != null)
-    is DisplayQuantity.Decimal -> quantity > 1
+fun pluralCount(quantity: Double, unit: String? = null): Int = when (val shown = displayQuantity(quantity, unit)) {
+    is DisplayQuantity.Mixed -> when {
+        shown.fraction == null -> shown.whole
+        shown.whole == 0 -> 1
+        else -> maxOf(shown.whole, 2)
+    }
+    is DisplayQuantity.Decimal -> when {
+        shown.value <= 1 -> 1
+        else -> maxOf(shown.value.toInt(), 2)
+    }
 }
 
-/** Up to two decimals, without trailing zeros. RC-67 adds the locale's separator. */
-private fun decimalText(quantity: Double): String {
-    val hundredths = (quantity * 100).roundToLong()
-    val whole = hundredths / 100
-    val decimals = (hundredths % 100).toString().padStart(2, '0').trimEnd('0')
-    return if (decimals.isEmpty()) whole.toString() else "$whole.$decimals"
-}
+private fun roundToHundredths(quantity: Double): Double = (quantity * 100).roundToLong() / 100.0
 
 /** Whether [unit] (an [IngredientUnit.code]) is grams, kilograms, millilitres or litres. */
 internal fun isMetric(unit: String?): Boolean = unit != null && IngredientUnit.fromCode(unit) in METRIC_UNITS
