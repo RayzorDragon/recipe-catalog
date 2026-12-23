@@ -15,6 +15,8 @@ class MainActivity : ComponentActivity() {
         registerForActivityResult(ActivityResultContracts.RequestPermission()) { showApp() }
 
     override fun onCreate(savedInstanceState: Bundle?) {
+        // The launch screen has done its job; it stays up until the app's first frame.
+        setTheme(R.style.Theme_RecipeCatalog)
         enableEdgeToEdge()
         super.onCreate(savedInstanceState)
 
