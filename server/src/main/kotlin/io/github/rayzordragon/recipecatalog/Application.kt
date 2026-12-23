@@ -42,6 +42,7 @@ fun Application.module(
         json()
     }
     installRequestLogging()
+    installErrorResponses()
     installRateLimits(rateLimits)
     installFirebaseAuth(auth)
     routing {
@@ -81,7 +82,7 @@ fun Application.module(
                 val recipe = call.receiveValidRecipe()?.copy(id = UUID.randomUUID().toString()) ?: return@post
                 val loop = findLinkLoop(recipe) { recipes.linksOf(it) }
                 if (loop != null) {
-                    call.respond(HttpStatusCode.BadRequest, ValidationErrors(listOf(loop)))
+                    call.respondInvalid(listOf(loop))
                     return@post
                 }
                 recipes.save(recipe, ownerId = call.firebaseUser.uid)
@@ -94,13 +95,13 @@ fun Application.module(
                 val recipe = call.receiveValidRecipe()?.copy(id = id) ?: return@put
                 val loop = findLinkLoop(recipe) { recipes.linksOf(it) }
                 if (loop != null) {
-                    call.respond(HttpStatusCode.BadRequest, ValidationErrors(listOf(loop)))
+                    call.respondInvalid(listOf(loop))
                     return@put
                 }
                 when (recipes.update(recipe)) {
                     UpdateResult.Saved -> call.respond(checkNotNull(recipes.byId(id)).copy(canEdit = true))
                     // Saved since the app read it: send what's stored now, so the app can reload or overwrite.
-                    UpdateResult.Stale -> call.respond(HttpStatusCode.Conflict, checkNotNull(recipes.byId(id)).copy(canEdit = true))
+                    UpdateResult.Stale -> call.respondConflict(checkNotNull(recipes.byId(id)).copy(canEdit = true))
                     // Deleted between the owner check and the update.
                     UpdateResult.Missing -> call.respond(HttpStatusCode.NotFound)
                 }

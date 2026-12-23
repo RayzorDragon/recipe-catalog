@@ -1,6 +1,7 @@
 package io.github.rayzordragon.recipecatalog.data
 
 import io.github.rayzordragon.recipecatalog.FieldError
+import io.github.rayzordragon.recipecatalog.FieldErrorCode
 import io.github.rayzordragon.recipecatalog.Ingredient
 import io.github.rayzordragon.recipecatalog.Recipe
 import io.github.rayzordragon.recipecatalog.RecipeSource
@@ -396,7 +397,8 @@ class KtorRecipeRepositoryTest {
     @Test
     fun updateRecipe_serverReturns409_failsWithConflictHoldingTheStoredRecipe() = runTest {
         val stored = """{"id":"a/b","title":"Soup edited elsewhere","steps":["Simmer."],"servings":4,"version":4,"canEdit":true}"""
-        val server = Server { respond(stored, HttpStatusCode.Conflict, jsonHeaders) }
+        val body = """{"code":"EDIT_CONFLICT","message":"Saved somewhere else.","current":$stored}"""
+        val server = Server { respond(body, HttpStatusCode.Conflict, jsonHeaders) }
         val repository = KtorRecipeRepository(createHttpClient(server.engine), "http://test-server", signedIn)
 
         val error = assertFailsWith<DataException> { repository.updateRecipe(storedSoup) }.error
@@ -435,5 +437,49 @@ class KtorRecipeRepositoryTest {
 
         assertEquals(DataError.Unauthorized, error)
         assertEquals(emptyList(), server.requests)
+    }
+
+    @Test
+    fun createRecipe_fieldErrorHasACode_keepsIt() = runTest {
+        val body = """{"code":"INVALID_RECIPE","message":"Invalid.","errors":[""" +
+            """{"field":"servings","message":"Servings is required.","code":"SERVINGS_REQUIRED"}]}"""
+        val server = Server { respond(body, HttpStatusCode.BadRequest, jsonHeaders) }
+        val repository = KtorRecipeRepository(createHttpClient(server.engine), "http://test-server", signedIn)
+
+        val error = assertFailsWith<DataException> { repository.createRecipe(soup) }.error
+
+        val expected = FieldError("servings", FieldErrorCode.SERVINGS_REQUIRED, "Servings is required.")
+        assertEquals(DataError.Invalid(listOf(expected)), error)
+    }
+
+    @Test
+    fun createRecipe_serverCouldNotReadTheRequest_failsWithServer() = runTest {
+        val body = """{"code":"INVALID_REQUEST","message":"The request couldn't be read."}"""
+        val server = Server { respond(body, HttpStatusCode.BadRequest, jsonHeaders) }
+        val repository = KtorRecipeRepository(createHttpClient(server.engine), "http://test-server", signedIn)
+
+        val error = assertFailsWith<DataException> { repository.createRecipe(soup) }.error
+
+        assertEquals(DataError.Server, error)
+    }
+
+    @Test
+    fun getRecipes_tooManyRequestsCode_failsWithTooManyRequests() = runTest {
+        val body = """{"code":"TOO_MANY_REQUESTS","message":"Too many requests."}"""
+        val repository = repositoryRespondingWith(body, status = HttpStatusCode.TooManyRequests)
+
+        val error = errorOf(repository)
+
+        assertEquals(DataError.TooManyRequests, error)
+    }
+
+    @Test
+    fun getRecipes_codeTheAppDoesNotKnow_failsWithTheServersText() = runTest {
+        val body = """{"code":"DAILY_LIMIT","message":"You've reached today's limit."}"""
+        val repository = repositoryRespondingWith(body, status = HttpStatusCode.TooManyRequests)
+
+        val error = errorOf(repository)
+
+        assertEquals(DataError.Rejected("You've reached today's limit."), error)
     }
 }

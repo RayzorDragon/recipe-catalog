@@ -78,7 +78,10 @@ class CreateRecipeTest {
         val response = json.create(soup.copy(servings = null, steps = emptyList()))
 
         assertEquals(HttpStatusCode.BadRequest, response.status)
-        assertEquals(listOf("steps", "servings"), response.body<ValidationErrors>().errors.map { it.field })
+        val error = response.body<ApiError>()
+        assertEquals("INVALID_RECIPE", error.code)
+        assertEquals(listOf("steps", "servings"), error.errors.map { it.field })
+        assertEquals(listOf<String?>("STEP_REQUIRED", "SERVINGS_REQUIRED"), error.errors.map { it.code })
         assertEquals(sampleRecipes.size, runBlocking { recipes.all() }.size)
     }
 

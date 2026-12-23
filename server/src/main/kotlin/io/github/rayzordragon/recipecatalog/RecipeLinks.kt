@@ -24,6 +24,7 @@ suspend fun findLinkLoop(recipe: Recipe, linksOf: suspend (recipeId: String) -> 
             if (id == recipe.id) {
                 return FieldError(
                     "ingredients[$index].recipeId",
+                    FieldErrorCode.LINK_LOOP,
                     "\"${ingredient.name}\" links back to this recipe, which would make a loop.",
                 )
             }

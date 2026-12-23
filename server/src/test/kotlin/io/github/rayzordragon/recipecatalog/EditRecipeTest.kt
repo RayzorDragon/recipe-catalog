@@ -64,7 +64,8 @@ class EditRecipeTest {
         val response = json.edit(edited)
 
         assertEquals(HttpStatusCode.Conflict, response.status)
-        assertEquals(soup.copy(title = "Edited on a phone", version = 2, canEdit = true), response.body<Recipe>())
+        val stored = soup.copy(title = "Edited on a phone", version = 2, canEdit = true)
+        assertEquals(ApiError(ApiErrorCode.EDIT_CONFLICT, current = stored), response.body<ApiError>())
         assertEquals("Edited on a phone", runBlocking { recipes.byId(soup.id) }?.title)
     }
 
@@ -103,7 +104,7 @@ class EditRecipeTest {
         val response = json.edit(edited.copy(steps = emptyList()))
 
         assertEquals(HttpStatusCode.BadRequest, response.status)
-        assertEquals(listOf("steps"), response.body<ValidationErrors>().errors.map { it.field })
+        assertEquals(listOf("steps"), response.body<ApiError>().errors.map { it.field })
     }
 
     @Test
@@ -113,6 +114,7 @@ class EditRecipeTest {
         val response = json.edit(loop)
 
         assertEquals(HttpStatusCode.BadRequest, response.status)
+        assertEquals(listOf<String?>("LINK_LOOP"), response.body<ApiError>().errors.map { it.code })
         assertEquals(soup.title, runBlocking { recipes.byId(soup.id) }?.title)
     }
 

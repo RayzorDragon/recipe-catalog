@@ -42,8 +42,8 @@ enum class MissingField { Title, Servings, ServingsNotANumber, Ingredient, Step 
  *
  * @param language the recipe's language by name, or null when the phone has no name for it.
  * @param languages the languages to pick from, by name.
- * @param serverErrors the server's message for each field it rejected, keyed by [FormField].
- * @param otherErrors server messages for fields the form doesn't show.
+ * @param serverErrors what the server says is wrong with each field it rejected; the screen puts it into words.
+ * @param otherErrors the same, for fields the form doesn't show.
  * @param error why saving failed, when it wasn't the fields (offline, signed out).
  * @param editing true when changing a stored recipe, false for a new one.
  * @param loading true while an edit loads the recipe to fill the form with.
@@ -83,8 +83,8 @@ data class RecipeFormUiState(
     val details: RecipeDetailsDraft = RecipeDetailsDraft(),
     val detailsExpanded: Boolean = false,
     val knownTags: List<String> = emptyList(),
-    val serverErrors: Map<FormField, String> = emptyMap(),
-    val otherErrors: List<String> = emptyList(),
+    val serverErrors: Map<FormField, FieldError> = emptyMap(),
+    val otherErrors: List<FieldError> = emptyList(),
     val saving: Boolean = false,
     val error: DataError? = null,
     val editing: Boolean = false,
@@ -534,11 +534,11 @@ class RecipeFormViewModel(
                         val ingredientKeys = sentIngredients.map(IngredientDraft::key)
                         val keys = RowKeys(ingredientKeys, sentSteps.map(StepDraft::key), sentEquipment.map(EquipmentDraft::key))
                         val (onForm, other) = error.errors.partition { fieldOf(it, keys) != null }
-                        val serverErrors = onForm.associate { fieldError -> fieldOf(fieldError, keys)!! to fieldError.message }
+                        val serverErrors = onForm.associateBy { fieldError -> fieldOf(fieldError, keys)!! }
                         it.copy(
                             saving = false,
                             serverErrors = serverErrors,
-                            otherErrors = other.map(FieldError::message),
+                            otherErrors = other,
                             detailsExpanded = it.detailsExpanded || serverErrors.keys.any { field -> field.isDetail() },
                         )
                     } else {

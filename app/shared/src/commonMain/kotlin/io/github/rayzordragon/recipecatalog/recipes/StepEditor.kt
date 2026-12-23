@@ -26,6 +26,7 @@ import androidx.compose.ui.semantics.customActions
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.KeyboardCapitalization
+import io.github.rayzordragon.recipecatalog.FieldError
 import io.github.rayzordragon.recipecatalog.designsystem.spacing
 import org.jetbrains.compose.resources.painterResource
 import org.jetbrains.compose.resources.pluralStringResource
@@ -64,7 +65,7 @@ class StepEditorCallbacks(
 @Composable
 fun StepEditor(
     steps: List<StepDraft>,
-    serverErrors: Map<FormField, String>,
+    serverErrors: Map<FormField, FieldError>,
     splitOffer: Long?,
     showRequired: Boolean,
     callbacks: StepEditorCallbacks,
@@ -92,7 +93,7 @@ fun StepEditor(
                                 step = step,
                                 index = index,
                                 count = steps.size,
-                                serverError = serverErrors[FormField.Step(step.key)],
+                                serverError = serverErrors[FormField.Step(step.key)]?.text(),
                                 showRequired = showRequired && index == 0,
                                 callbacks = callbacks,
                             )
