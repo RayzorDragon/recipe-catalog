@@ -4,6 +4,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
+import androidx.compose.ui.text.intl.Locale
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation3.runtime.EntryProviderScope
 import androidx.navigation3.runtime.NavKey
@@ -109,6 +110,8 @@ fun RecipeDetailRoute(
 ) {
     val viewModel = koinViewModel<RecipeDetailViewModel> { parametersOf(recipeId) }
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
+    // The ViewModel outlives a change of the app's language; its language names don't.
+    LaunchedEffect(Locale.current) { viewModel.refreshLanguageNames() }
     RecipeDetailScreen(
         uiState = uiState,
         onBack = onBack,
@@ -129,6 +132,8 @@ fun RecipeDetailRoute(
 fun RecipeFormRoute(recipeId: String?, onSaved: (recipeId: String) -> Unit, onBack: () -> Unit) {
     val viewModel = koinViewModel<RecipeFormViewModel> { parametersOf(recipeId) }
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
+    // The ViewModel outlives a change of the app's language; its language names don't.
+    LaunchedEffect(Locale.current) { viewModel.refreshLanguageNames() }
     LaunchedEffect(uiState.savedRecipeId) {
         uiState.savedRecipeId?.let { id ->
             viewModel.savedRecipeOpened()

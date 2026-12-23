@@ -68,6 +68,18 @@ class RecipeDetailViewModelTest {
     }
 
     @Test
+    fun refreshLanguageNames_appLanguageChanged_namesTheLanguageAgain() = runTest(dispatcher) {
+        val names = FakeLanguageNames(appLanguage = "en-US")
+        val viewModel = RecipeDetailViewModel("a", FakeRepository { pancakes }, names)
+        advanceUntilIdle()
+        names.appLanguage = "es"
+
+        viewModel.refreshLanguageNames()
+
+        assertEquals(LanguageLabel("en", "English", "Inglés"), (viewModel.uiState.value as RecipeDetailUiState.Success).language)
+    }
+
+    @Test
     fun init_spanishRecipe_namesItsLanguageInSpanishAndInTheAppLanguage() = runTest(dispatcher) {
         val sopa = Recipe("s", "Sopa de tortilla", language = "es")
 

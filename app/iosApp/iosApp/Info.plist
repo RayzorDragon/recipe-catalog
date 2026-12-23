@@ -4,9 +4,15 @@
 <dict>
 	<key>ApiBaseUrl</key>
 	<string>$(API_BASE_URL)</string>
+	<key>CFBundleLocalizations</key>
+	<array>
+		<string>en</string>
+	</array>
 	<key>CFBundleDisplayName</key>
 	<string>Recipe Catalog</string>
 	<key>CADisableMinimumFrameDurationOnPhone</key>
+	<true/>
+	<key>UIPrefersShowingLanguageSettings</key>
 	<true/>
 	<key>UILaunchScreen</key>
 	<dict>

@@ -28,6 +28,14 @@
     <string name="settings_theme_system">System</string>
     <string name="settings_theme_light">Light</string>
     <string name="settings_theme_dark">Dark</string>
+    <!-- Shown once the app has a second language (RC-66). iOS and Android 13+ open the phone's settings. -->
+    <string name="settings_language">Language</string>
+    <string name="settings_language_open">Change the app’s language</string>
+    <string name="settings_language_open_hint">Opens your phone’s settings</string>
+    <!-- iOS: "Apps" and "Language" are named as in the Settings app. -->
+    <string name="settings_language_open_steps">Opens your phone’s settings. Look under Apps, then Recipe Catalog, then Language.</string>
+    <!-- Older Android: the first choice; the others are the languages by their own names. -->
+    <string name="settings_language_phone">Same as phone</string>
     <string name="account_signed_out">Sign in to add and manage your own recipes.</string>
     <string name="account_signed_in_as">Signed in as %1$s</string>
     <string name="account_signed_in">You’re signed in.</string>
