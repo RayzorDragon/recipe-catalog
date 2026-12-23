@@ -43,7 +43,7 @@ Each ADR is marked **Accepted** with the date it was agreed. Parts marked *(plan
 
 ## ADR 1. Platform-specific views
 
-**Status:** Accepted, 2026-12-15
+**Status:** Accepted, 2026-12-15; launch screen color exception added 2026-12-22 (RC-61)
 
 ### Context
 
@@ -65,6 +65,8 @@ The UI is shared Compose Multiplatform code, but some things must be native to w
 **ViewModels and their UiState use no UI types:** no Compose UI, foundation or material types (`Color`, `Painter`, `Modifier`, …) and no Compose resource lookups. Screens turn state into UI. This keeps every ViewModel usable from Compose, a wrapped UIKit view or SwiftUI. *Checked by `ArchitectureTest`.*
 
 **Native views follow the shared conventions.** Their text comes from the shared Compose resources and their colours and type from the shared theme, passed in as parameters, so localization and theming have one source. They only display; logic stays in shared Kotlin and is tested in `commonTest`.
+
+**One exception: the launch screen's background.** The system draws the launch screen before any of our code runs, so it can't take a color as a parameter. Each platform therefore keeps one copy of the theme's `background` color, light and dark, and nothing else: Android's `launch_background` in `app/androidApp/src/main/res/values/launch_colors.xml` and `values-night/launch_colors.xml`, and iOS's `LaunchBackground` color set in `Assets.xcassets`. The theme stays the source; a test fails when a copy differs from it. *`ArchitectureTest` checks that no other native color is defined.*
 
 **Where the code lives:**
 
@@ -153,7 +155,7 @@ Everything app-side is in one module, `:app:shared`. Feature modules give enforc
    io.github.rayzordragon.recipecatalog
    ├── App.kt, navigation/   the only place that knows every feature
    ├── data/                 repositories, HTTP client, DataError
-   ├── designsystem/         theme (the only place colors and sizes are written) and shared components
+   ├── designsystem/         theme (the only place colors and sizes are written, except ADR 1's launch color) and shared components
    ├── platform/             Tier 1 services and Tier 2 expect composables (ADR 1)
    └── recipes/              feature: list and detail (later editor/, auth/, …)
    ```

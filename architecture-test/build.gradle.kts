@@ -18,6 +18,9 @@ tasks.test {
         rootProject.fileTree(rootDir) {
             include("**/src/**/*.kt")
             include("**/composeResources/**/*.xml")
+            include("app/androidApp/src/*/res/values*/*.xml")
+            include("app/iosApp/**/*.swift")
+            include("app/iosApp/**/*.colorset/Contents.json")
             exclude("**/build/**", "architecture-test/**")
         },
     ).withPropertyName("checkedSources").withPathSensitivity(PathSensitivity.RELATIVE)
