@@ -361,6 +361,11 @@ class RecipeFormViewModel(
 
     fun setServings(servings: String) = edit(FormField.Servings) { copy(servings = servings) }
 
+    /** Names the languages again, after the app's language changed while the form was open (RC-66). */
+    fun refreshLanguageNames() = _uiState.update {
+        it.copy(language = languageNames.label(it.languageTag), languages = languageNames.recipeLanguages())
+    }
+
     /** [tag] is the picked language's code, from the language picker. */
     fun setLanguage(tag: String) = edit(FormField.Language) {
         copy(languageTag = tag, language = languageNames.label(tag))

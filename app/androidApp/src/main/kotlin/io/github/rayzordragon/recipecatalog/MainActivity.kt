@@ -1,5 +1,6 @@
 package io.github.rayzordragon.recipecatalog
 
+import android.content.Context
 import android.content.pm.PackageManager
 import android.os.Build
 import android.os.Bundle
@@ -7,18 +8,35 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.lifecycle.lifecycleScope
 import io.github.rayzordragon.recipecatalog.platform.AndroidLanguageNames
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
 
 class MainActivity : ComponentActivity() {
 
     private val requestLocalNetwork =
         registerForActivityResult(ActivityResultContracts.RequestPermission()) { showApp() }
 
+    override fun attachBaseContext(newBase: Context) {
+        super.attachBaseContext(newBase)
+        // Android 12 and older only: shows this activity in the language chosen in the app (RC-66).
+        (newBase.applicationContext as RecipeCatalogApplication).appLanguage.applyTo(this)
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         // The launch screen has done its job; it stays up until the app's first frame.
         setTheme(R.style.Theme_RecipeCatalog)
         enableEdgeToEdge()
         super.onCreate(savedInstanceState)
+
+        // A new choice shows once the activity is created again, as a phone setting would do it.
+        val appLanguage = (application as RecipeCatalogApplication).appLanguage
+        val shown = appLanguage.chosen.value
+        lifecycleScope.launch {
+            appLanguage.chosen.first { it != shown }
+            recreate()
+        }
 
         // Ask once, before the first request goes out. On recreation (rotation
         // while the dialog is open) the pending result still calls showApp().
@@ -41,6 +59,7 @@ class MainActivity : ComponentActivity() {
                 authService = authService,
                 settingsPath = settingsPath,
                 languageNames = AndroidLanguageNames(),
+                appLanguage = (application as RecipeCatalogApplication).appLanguage,
             )
         }
     }

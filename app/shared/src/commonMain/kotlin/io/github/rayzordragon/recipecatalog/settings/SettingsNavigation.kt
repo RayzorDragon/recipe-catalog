@@ -36,5 +36,11 @@ val settingsModule = module {
 fun SettingsRoute(onBack: () -> Unit) {
     val viewModel = koinViewModel<SettingsViewModel>()
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
-    SettingsScreen(uiState = uiState, onBack = onBack, onThemeModeSelect = viewModel::selectThemeMode)
+    SettingsScreen(
+        uiState = uiState,
+        onBack = onBack,
+        onThemeModeSelect = viewModel::selectThemeMode,
+        onLanguageSelect = viewModel::selectLanguage,
+        onOpenLanguageSettings = viewModel::openLanguageSettings,
+    )
 }

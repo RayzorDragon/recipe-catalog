@@ -2,6 +2,7 @@ package io.github.rayzordragon.recipecatalog
 
 import androidx.compose.ui.window.ComposeUIViewController
 import io.github.rayzordragon.recipecatalog.platform.AuthService
+import io.github.rayzordragon.recipecatalog.platform.IosAppLanguage
 import io.github.rayzordragon.recipecatalog.platform.IosLanguageNames
 import kotlinx.cinterop.ExperimentalForeignApi
 import platform.Foundation.NSApplicationSupportDirectory
@@ -23,6 +24,7 @@ fun MainViewController(authService: AuthService) =
             authService = authService,
             settingsPath = settingsPath(),
             languageNames = IosLanguageNames(),
+            appLanguage = IosAppLanguage(),
         )
     }
 

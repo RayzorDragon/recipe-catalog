@@ -4,7 +4,8 @@ import org.koin.core.module.Module
 import org.koin.dsl.module
 
 /** The services each platform's entry point passes in (ADR 1, ADR 4). */
-fun platformModule(authService: AuthService, languageNames: LanguageNames): Module = module {
+fun platformModule(authService: AuthService, languageNames: LanguageNames, appLanguage: AppLanguage): Module = module {
     single { authService }
     single { languageNames }
+    single { appLanguage }
 }

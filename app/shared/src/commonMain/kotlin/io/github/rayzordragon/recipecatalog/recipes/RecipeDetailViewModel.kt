@@ -68,6 +68,13 @@ class RecipeDetailViewModel(
         _uiState.update { state -> if (state is RecipeDetailUiState.Success) state.copy(scale = scale) else state }
     }
 
+    /** Names the recipe's language again, after the app's language changed while this was open (RC-66). */
+    fun refreshLanguageNames() {
+        _uiState.update { state ->
+            if (state is RecipeDetailUiState.Success) state.copy(language = languageNames.label(state.recipe.language)) else state
+        }
+    }
+
     /** Loads the recipe again without a loading screen, keeping the scale. On failure it keeps what it shows. */
     private suspend fun refresh() {
         if (_uiState.value !is RecipeDetailUiState.Success) {

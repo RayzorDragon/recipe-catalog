@@ -1,9 +1,12 @@
 package io.github.rayzordragon.recipecatalog.settings
 
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
@@ -32,18 +35,29 @@ import recipecatalog.app.shared.generated.resources.Res
 import recipecatalog.app.shared.generated.resources.ic_arrow_back
 import recipecatalog.app.shared.generated.resources.navigate_back
 import recipecatalog.app.shared.generated.resources.settings_appearance
+import recipecatalog.app.shared.generated.resources.settings_language
+import recipecatalog.app.shared.generated.resources.settings_language_open
+import recipecatalog.app.shared.generated.resources.settings_language_open_hint
+import recipecatalog.app.shared.generated.resources.settings_language_open_steps
+import recipecatalog.app.shared.generated.resources.settings_language_phone
 import recipecatalog.app.shared.generated.resources.settings_theme_dark
 import recipecatalog.app.shared.generated.resources.settings_theme_light
 import recipecatalog.app.shared.generated.resources.settings_theme_system
 import recipecatalog.app.shared.generated.resources.settings_title
 
-/** App settings. For now, Appearance: follow the phone, or always light or dark (RC-57). */
+/**
+ * App settings. Appearance: follow the phone, or always light or dark
+ * (RC-57). Language, once the app has more than one: opens the phone's
+ * setting, or offers the languages on older Android (RC-66).
+ */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun SettingsScreen(
     uiState: SettingsUiState,
     onBack: () -> Unit,
     onThemeModeSelect: (ThemeMode) -> Unit = {},
+    onLanguageSelect: (tag: String?) -> Unit = {},
+    onOpenLanguageSettings: () -> Unit = {},
 ) {
     Scaffold(
         topBar = {
@@ -67,26 +81,78 @@ fun SettingsScreen(
                 .verticalScroll(rememberScrollState())
                 .padding(vertical = MaterialTheme.spacing.medium),
         ) {
-            Text(
-                stringResource(Res.string.settings_appearance),
-                modifier = Modifier
-                    .padding(horizontal = MaterialTheme.spacing.medium)
-                    .semantics { heading() },
-                style = MaterialTheme.typography.titleMedium,
-                color = MaterialTheme.colorScheme.primary,
-            )
+            SectionHeading(Res.string.settings_appearance)
             Column(Modifier.selectableGroup()) {
                 ThemeMode.entries.forEach { mode ->
-                    ThemeOption(mode.label(), selected = uiState.themeMode == mode, onClick = { onThemeModeSelect(mode) })
+                    RadioOption(
+                        stringResource(mode.label()),
+                        selected = uiState.themeMode == mode,
+                        onClick = { onThemeModeSelect(mode) },
+                    )
+                }
+            }
+            uiState.language?.let { language ->
+                Spacer(Modifier.height(MaterialTheme.spacing.medium))
+                SectionHeading(Res.string.settings_language)
+                when (language) {
+                    is LanguageSetting.InPhoneSettings -> PhoneLanguageSetting(language.opensLanguagePage, onOpenLanguageSettings)
+                    is LanguageSetting.Picker -> LanguageOptions(language, onLanguageSelect)
                 }
             }
         }
     }
 }
 
+@Composable
+private fun SectionHeading(title: StringResource) {
+    Text(
+        stringResource(title),
+        modifier = Modifier
+            .padding(horizontal = MaterialTheme.spacing.medium)
+            .semantics { heading() },
+        style = MaterialTheme.typography.titleMedium,
+        color = MaterialTheme.colorScheme.primary,
+    )
+}
+
+/** Opens the phone's setting for the app's language, saying where to look unless that opens right away. */
+@Composable
+private fun PhoneLanguageSetting(opensLanguagePage: Boolean, onClick: () -> Unit) {
+    Column(
+        Modifier
+            .fillMaxWidth()
+            .clickable(onClick = onClick, role = Role.Button)
+            .padding(horizontal = MaterialTheme.spacing.medium, vertical = MaterialTheme.spacing.small),
+    ) {
+        Text(stringResource(Res.string.settings_language_open), style = MaterialTheme.typography.bodyLarge)
+        Text(
+            stringResource(
+                if (opensLanguagePage) Res.string.settings_language_open_hint else Res.string.settings_language_open_steps,
+            ),
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+    }
+}
+
+/** The phone's language, then each language by its own name, so people find theirs in any language. */
+@Composable
+private fun LanguageOptions(picker: LanguageSetting.Picker, onSelect: (tag: String?) -> Unit) {
+    Column(Modifier.selectableGroup()) {
+        RadioOption(
+            stringResource(Res.string.settings_language_phone),
+            selected = picker.chosen == null,
+            onClick = { onSelect(null) },
+        )
+        picker.languages.forEach { language ->
+            RadioOption(language.name, selected = picker.chosen == language.tag, onClick = { onSelect(language.tag) })
+        }
+    }
+}
+
 /** One radio row; the whole row is the touch target and reads as a radio button. */
 @Composable
-private fun ThemeOption(label: StringResource, selected: Boolean, onClick: () -> Unit) {
+private fun RadioOption(label: String, selected: Boolean, onClick: () -> Unit) {
     Row(
         Modifier
             .fillMaxWidth()
@@ -96,7 +162,7 @@ private fun ThemeOption(label: StringResource, selected: Boolean, onClick: () ->
     ) {
         RadioButton(selected = selected, onClick = null)
         Text(
-            stringResource(label),
+            label,
             modifier = Modifier.padding(start = MaterialTheme.spacing.medium),
             style = MaterialTheme.typography.bodyLarge,
         )

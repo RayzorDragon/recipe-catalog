@@ -94,6 +94,21 @@ class RecipeFormViewModelTest {
     }
 
     @Test
+    fun refreshLanguageNames_appLanguageChanged_keepsWhatWasTyped() {
+        val names = FakeLanguageNames(appLanguage = "en-US")
+        val viewModel = RecipeFormViewModel(null, FakeRepository(), names, drafts, cook)
+        viewModel.setTitle("Sopa")
+        names.appLanguage = "es"
+
+        viewModel.refreshLanguageNames()
+
+        val state = viewModel.uiState.value
+        assertEquals("Sopa", state.title)
+        assertEquals(LanguageLabel("en", "English", "Inglés"), state.language)
+        assertEquals("Francés", state.languages.first { it.tag == "fr" }.nameInAppLanguage)
+    }
+
+    @Test
     fun init_appInSpanish_startsInSpanishWithEveryOfferedLanguage() {
         val names = FakeLanguageNames(appLanguage = "es-MX")
 

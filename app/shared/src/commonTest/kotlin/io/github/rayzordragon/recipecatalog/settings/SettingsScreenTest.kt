@@ -10,10 +10,16 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.runComposeUiTest
 import io.github.rayzordragon.recipecatalog.ScreenTest
 import io.github.rayzordragon.recipecatalog.data.ThemeMode
+import io.github.rayzordragon.recipecatalog.platform.LanguageLabel
 import org.jetbrains.compose.resources.getString
 import recipecatalog.app.shared.generated.resources.Res
 import recipecatalog.app.shared.generated.resources.navigate_back
 import recipecatalog.app.shared.generated.resources.settings_appearance
+import recipecatalog.app.shared.generated.resources.settings_language
+import recipecatalog.app.shared.generated.resources.settings_language_open
+import recipecatalog.app.shared.generated.resources.settings_language_open_hint
+import recipecatalog.app.shared.generated.resources.settings_language_open_steps
+import recipecatalog.app.shared.generated.resources.settings_language_phone
 import recipecatalog.app.shared.generated.resources.settings_theme_dark
 import recipecatalog.app.shared.generated.resources.settings_theme_light
 import recipecatalog.app.shared.generated.resources.settings_theme_system
@@ -26,6 +32,8 @@ import kotlin.test.assertEquals
 
 @OptIn(ExperimentalTestApi::class)
 class SettingsScreenTest : ScreenTest() {
+
+    private val languages = listOf(LanguageLabel("en", "English"), LanguageLabel("es", "Español", "Spanish"))
 
     @Test
     fun content_anyState_showsAppearanceWithThreeChoices() = runComposeUiTest {
@@ -74,6 +82,87 @@ class SettingsScreenTest : ScreenTest() {
         onNodeWithContentDescription(getString(Res.string.navigate_back)).performClick()
 
         assertEquals(1, backs)
+    }
+
+    @Test
+    fun content_oneLanguage_showsNoLanguageSetting() = runComposeUiTest {
+        setContent { SettingsScreen(SettingsUiState(ThemeMode.SYSTEM, language = null), onBack = {}) }
+
+        onNodeWithText(getString(Res.string.settings_language)).assertDoesNotExist()
+    }
+
+    @Test
+    fun languageRow_tapped_opensThePhonesSettings() = runComposeUiTest {
+        var opened = 0
+        setContent {
+            SettingsScreen(
+                SettingsUiState(ThemeMode.SYSTEM, LanguageSetting.InPhoneSettings(opensLanguagePage = true)),
+                onBack = {},
+                onOpenLanguageSettings = { opened++ },
+            )
+        }
+
+        onNodeWithText(getString(Res.string.settings_language_open)).performClick()
+
+        assertEquals(1, opened)
+        onNodeWithText(getString(Res.string.settings_language_open_hint)).assertIsDisplayed()
+    }
+
+    @Test
+    fun languageRow_linkOpensElsewhere_saysWhereToLook() = runComposeUiTest {
+        setContent { SettingsScreen(SettingsUiState(ThemeMode.SYSTEM, LanguageSetting.InPhoneSettings(opensLanguagePage = false)), onBack = {}) }
+
+        onNodeWithText(getString(Res.string.settings_language_open_steps)).assertIsDisplayed()
+    }
+
+    @Test
+    fun languagePicker_noChoice_selectsThePhonesLanguage() = runComposeUiTest {
+        setContent {
+            SettingsScreen(SettingsUiState(ThemeMode.LIGHT, LanguageSetting.Picker(languages, chosen = null)), onBack = {})
+        }
+
+        onNodeWithText(getString(Res.string.settings_language_phone)).assertIsSelected()
+        onNodeWithText("English").assertIsNotSelected()
+        onNodeWithText("Español").assertIsNotSelected()
+    }
+
+    @Test
+    fun languagePicker_languagesTapped_selectsEachAndThePhones() = runComposeUiTest {
+        val selected = mutableListOf<String?>()
+        setContent {
+            SettingsScreen(
+                SettingsUiState(ThemeMode.LIGHT, LanguageSetting.Picker(languages, chosen = "en")),
+                onBack = {},
+                onLanguageSelect = { selected += it },
+            )
+        }
+
+        onNodeWithText("Español").performClick()
+        onNodeWithText(getString(Res.string.settings_language_phone)).performClick()
+
+        assertEquals(listOf("es", null), selected)
+    }
+
+    @Test
+    fun languageRow_textAt200Percent_cutsNoTextOff() = runComposeUiTest {
+        setContent {
+            AtTextScale(LARGEST_SUPPORTED_TEXT_SCALE) {
+                SettingsScreen(SettingsUiState(ThemeMode.SYSTEM, LanguageSetting.InPhoneSettings(opensLanguagePage = false)), onBack = {})
+            }
+        }
+
+        assertNoTextCutOff()
+    }
+
+    @Test
+    fun languagePicker_textAt200Percent_cutsNoTextOff() = runComposeUiTest {
+        setContent {
+            AtTextScale(LARGEST_SUPPORTED_TEXT_SCALE) {
+                SettingsScreen(SettingsUiState(ThemeMode.SYSTEM, LanguageSetting.Picker(languages, "es")), onBack = {})
+            }
+        }
+
+        assertNoTextCutOff()
     }
 
     @Test
