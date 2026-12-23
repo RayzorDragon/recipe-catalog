@@ -34,6 +34,7 @@ import io.github.rayzordragon.recipecatalog.designsystem.LoadingState
 import io.github.rayzordragon.recipecatalog.designsystem.languageText
 import io.github.rayzordragon.recipecatalog.designsystem.spacing
 import io.github.rayzordragon.recipecatalog.platform.LanguageLabel
+import io.github.rayzordragon.recipecatalog.platform.LocalNumberFormat
 import io.github.rayzordragon.recipecatalog.totalTimeMinutes
 import org.jetbrains.compose.resources.painterResource
 import org.jetbrains.compose.resources.pluralStringResource
@@ -131,7 +132,7 @@ private fun RecipeContent(
             .padding(horizontal = MaterialTheme.spacing.medium, vertical = MaterialTheme.spacing.small),
     ) {
         val servings = recipe.servings?.let { scaleQuantity(it.toDouble(), unit = null, scale) }
-        val yieldLabel = scaleYield(recipe.yieldLabel, scale)
+        val yieldLabel = scaleYield(recipe.yieldLabel, scale, LocalNumberFormat.current)
         val servingsLine = servingsLine(servings, yieldLabel, spoken = false)
         if (servingsLine != null) {
             val spokenLine = servingsLine(servings, yieldLabel, spoken = true).orEmpty()
@@ -275,8 +276,7 @@ private fun SourceCredit(credit: String?, url: String?) {
 @Composable
 private fun servingsLine(servings: Double?, yieldLabel: String?, spoken: Boolean): String? {
     val serves = servings?.let {
-        val count = if (it == 1.0) 1 else 2
-        pluralStringResource(Res.plurals.recipe_serves, count, quantityText(it, unit = null, spoken))
+        pluralStringResource(Res.plurals.recipe_serves, pluralCount(it), quantityText(it, unit = null, spoken))
     }
     val made = yieldLabel?.takeIf { it.isNotBlank() }
     return when {

@@ -13,6 +13,7 @@ import io.github.rayzordragon.recipecatalog.data.RecipeRepository
 import io.github.rayzordragon.recipecatalog.platform.AuthService
 import io.github.rayzordragon.recipecatalog.platform.LanguageLabel
 import io.github.rayzordragon.recipecatalog.platform.LanguageNames
+import io.github.rayzordragon.recipecatalog.platform.NumberFormat
 import io.github.rayzordragon.recipecatalog.platform.label
 import io.github.rayzordragon.recipecatalog.platform.newRecipeLanguage
 import io.github.rayzordragon.recipecatalog.platform.recipeLanguages
@@ -183,6 +184,7 @@ class RecipeFormViewModel(
     private val languageNames: LanguageNames,
     private val drafts: DraftRepository,
     authService: AuthService,
+    private val numbers: NumberFormat,
 ) : ViewModel() {
 
     private val _uiState = MutableStateFlow(
@@ -328,7 +330,7 @@ class RecipeFormViewModel(
     /** Puts [recipe] in the form, replacing whatever was typed; that's now the unchanged form. */
     private fun fill(recipe: Recipe) {
         stored = recipe
-        val ingredients = recipe.ingredients.mapIndexed { index, ingredient -> IngredientDraft.from(index.toLong(), ingredient) }
+        val ingredients = recipe.ingredients.mapIndexed { index, ingredient -> IngredientDraft.from(index.toLong(), ingredient, numbers) }
         nextKey = ingredients.size.toLong().coerceAtLeast(1)
         val steps = recipe.steps.mapIndexed { index, text -> StepDraft(index.toLong(), text) }
         nextStepKey = steps.size.toLong().coerceAtLeast(1)

@@ -12,6 +12,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextDecoration
 import io.github.rayzordragon.recipecatalog.Ingredient
 import io.github.rayzordragon.recipecatalog.IngredientUnit
+import io.github.rayzordragon.recipecatalog.platform.LocalNumberFormat
 import org.jetbrains.compose.resources.PluralStringResource
 import org.jetbrains.compose.resources.pluralStringResource
 import org.jetbrains.compose.resources.stringResource
@@ -81,7 +82,7 @@ private fun ingredientText(ingredient: Ingredient, spoken: Boolean): String {
 @Composable
 internal fun quantityText(quantity: Double, unit: String?, spoken: Boolean): String {
     val shown = displayQuantity(quantity, unit)
-    if (!spoken || shown !is DisplayQuantity.Mixed || shown.fraction == null) return shown.text()
+    if (!spoken || shown !is DisplayQuantity.Mixed || shown.fraction == null) return shown.text(LocalNumberFormat.current)
     val words = stringResource(shown.fraction.words())
     return if (shown.whole == 0) words else stringResource(Res.string.quantity_spoken_mixed, shown.whole.toString(), words)
 }
@@ -91,8 +92,7 @@ internal fun quantityText(quantity: Double, unit: String?, spoken: Boolean): Str
 private fun unitText(code: String, quantity: Double, spoken: Boolean): String {
     // A unit added on the server after this app was built: show its code.
     val unit = IngredientUnit.fromCode(code) ?: return code
-    val count = if (takesPluralUnit(quantity, code)) 2 else 1
-    return pluralStringResource(if (spoken) unit.spokenName() else unit.shortName(), count)
+    return pluralStringResource(if (spoken) unit.spokenName() else unit.shortName(), pluralCount(quantity, code))
 }
 
 private fun Fraction.words() = when (this) {

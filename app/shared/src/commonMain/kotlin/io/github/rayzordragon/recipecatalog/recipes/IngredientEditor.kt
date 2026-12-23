@@ -40,6 +40,7 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import io.github.rayzordragon.recipecatalog.IngredientUnit
 import io.github.rayzordragon.recipecatalog.designsystem.spacing
+import io.github.rayzordragon.recipecatalog.platform.LocalNumberFormat
 import org.jetbrains.compose.resources.painterResource
 import org.jetbrains.compose.resources.pluralStringResource
 import org.jetbrains.compose.resources.stringResource
@@ -219,7 +220,7 @@ private fun AmountField(
 ) {
     val spoken = stringResource(Res.string.new_recipe_ingredient_amount_spoken, number)
     val hint = when (draft.problem) {
-        IngredientProblem.BadQuantity -> stringResource(Res.string.new_recipe_amount_invalid)
+        IngredientProblem.BadQuantity -> stringResource(Res.string.new_recipe_amount_invalid, LocalNumberFormat.current.format(1.5))
         IngredientProblem.UnitWithoutQuantity -> stringResource(Res.string.new_recipe_unit_needs_amount)
         else -> null
     }
@@ -227,7 +228,7 @@ private fun AmountField(
         value = draft.quantity,
         onValueChange = { callbacks.onQuantityChange(draft.key, it) },
         label = { SpokenLabel(stringResource(Res.string.new_recipe_ingredient_amount), spoken) },
-        placeholder = { Text(stringResource(Res.string.new_recipe_ingredient_amount_example)) },
+        placeholder = { Text(stringResource(Res.string.new_recipe_ingredient_amount_example, LocalNumberFormat.current.format(1.5))) },
         supportingText = (serverError ?: hint)?.let { { Text(it) } },
         isError = serverError != null,
         singleLine = true,

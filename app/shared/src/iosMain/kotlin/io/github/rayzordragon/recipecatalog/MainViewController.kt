@@ -4,6 +4,7 @@ import androidx.compose.ui.window.ComposeUIViewController
 import io.github.rayzordragon.recipecatalog.platform.AuthService
 import io.github.rayzordragon.recipecatalog.platform.IosAppLanguage
 import io.github.rayzordragon.recipecatalog.platform.IosLanguageNames
+import io.github.rayzordragon.recipecatalog.platform.IosNumberFormat
 import kotlinx.cinterop.ExperimentalForeignApi
 import platform.Foundation.NSApplicationSupportDirectory
 import platform.Foundation.NSBundle
@@ -25,6 +26,7 @@ fun MainViewController(authService: AuthService) =
             settingsPath = settingsPath(),
             languageNames = IosLanguageNames(),
             appLanguage = IosAppLanguage(),
+            numberFormat = IosNumberFormat(),
         )
     }
 

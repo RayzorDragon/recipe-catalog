@@ -5,6 +5,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -18,6 +19,8 @@ import io.github.rayzordragon.recipecatalog.navigation.AppNavigation
 import io.github.rayzordragon.recipecatalog.platform.AppLanguage
 import io.github.rayzordragon.recipecatalog.platform.AuthService
 import io.github.rayzordragon.recipecatalog.platform.LanguageNames
+import io.github.rayzordragon.recipecatalog.platform.LocalNumberFormat
+import io.github.rayzordragon.recipecatalog.platform.NumberFormat
 import io.github.rayzordragon.recipecatalog.platform.platformModule
 import io.github.rayzordragon.recipecatalog.recipes.recipesModule
 import io.github.rayzordragon.recipecatalog.settings.settingsModule
@@ -35,10 +38,11 @@ fun appModules(
     settingsPath: String,
     languageNames: LanguageNames,
     appLanguage: AppLanguage,
+    numberFormat: NumberFormat,
 ): List<Module> =
     listOf(
         dataModule(apiBaseUrl, settingsPath),
-        platformModule(authService, languageNames, appLanguage),
+        platformModule(authService, languageNames, appLanguage, numberFormat),
         recipesModule,
         accountModule,
         settingsModule,
@@ -55,6 +59,7 @@ fun appModules(
  * absolute path in the app's private storage, ending in `.preferences_pb`.
  * @param languageNames the platform's names for languages (RC-108).
  * @param appLanguage the platform's setting for the app's language (RC-66), created once per process.
+ * @param numberFormat how the phone writes decimals (RC-67).
  */
 @Composable
 fun App(
@@ -63,14 +68,17 @@ fun App(
     settingsPath: String,
     languageNames: LanguageNames,
     appLanguage: AppLanguage,
+    numberFormat: NumberFormat,
 ) {
-    KoinApplication(application = { modules(appModules(apiBaseUrl, authService, settingsPath, languageNames, appLanguage)) }) {
+    KoinApplication(application = { modules(appModules(apiBaseUrl, authService, settingsPath, languageNames, appLanguage, numberFormat)) }) {
         // The app root may read a repository directly: it knows every package (ADR 3).
         // Null until the settings file is read, a moment after launch.
         val themeMode by koinInject<SettingsRepository>().themeMode.collectAsStateWithLifecycle(null)
         val darkTheme = isDarkTheme(themeMode ?: ThemeMode.SYSTEM, systemDark = isSystemInDarkTheme())
         themeMode?.let { SystemBarsAppearance(darkTheme = darkTheme, followSystem = it == ThemeMode.SYSTEM) }
-        AppContent(darkTheme, themeKnown = themeMode != null) { AppNavigation() }
+        AppContent(darkTheme, themeKnown = themeMode != null) {
+            CompositionLocalProvider(LocalNumberFormat provides numberFormat) { AppNavigation() }
+        }
     }
 }
 

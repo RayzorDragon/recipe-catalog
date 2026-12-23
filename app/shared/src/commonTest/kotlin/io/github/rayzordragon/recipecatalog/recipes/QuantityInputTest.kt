@@ -1,5 +1,6 @@
 package io.github.rayzordragon.recipecatalog.recipes
 
+import io.github.rayzordragon.recipecatalog.platform.FakeNumberFormat
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNull
@@ -47,7 +48,7 @@ class QuantityInputTest {
 
     @Test
     fun parseQuantity_shownQuantity_readsBackTheSameValue() {
-        val shown = displayQuantity(1.75).text()
+        val shown = displayQuantity(1.75).text(FakeNumberFormat())
 
         val quantity = parseQuantity(shown)
 
@@ -66,5 +67,14 @@ class QuantityInputTest {
         val quantity = parseQuantity("about 2")
 
         assertNull(quantity)
+    }
+
+    @Test
+    fun parseQuantity_shownWithAComma_readsBackTheSameValue() {
+        val shown = displayQuantity(1.25, "kg").text(FakeNumberFormat(','))
+
+        val quantity = parseQuantity(shown)
+
+        assertEquals(1.25, quantity)
     }
 }

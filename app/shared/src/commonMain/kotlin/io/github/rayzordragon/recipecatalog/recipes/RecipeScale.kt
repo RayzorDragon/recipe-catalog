@@ -1,6 +1,7 @@
 package io.github.rayzordragon.recipecatalog.recipes
 
 import io.github.rayzordragon.recipecatalog.IngredientUnit
+import io.github.rayzordragon.recipecatalog.platform.NumberFormat
 import kotlin.math.abs
 import kotlin.math.roundToLong
 
@@ -38,18 +39,19 @@ fun scaleQuantity(quantity: Double, unit: String?, scale: RecipeScale): Double {
  * double is "48 cookies", "1 pie" at half is "½ pie". The rest is free text,
  * so it isn't changed ("2 loaf"). Null when there's no label, or when the
  * recipe is scaled and the label doesn't start with a number ("2-3 dozen",
- * "one loaf"), so the screen never shows a yield that's wrong.
+ * "one loaf") or starts with one that may have a thousands mark ("1,000
+ * cookies"), so the screen never shows a yield that's wrong.
  */
-fun scaleYield(yieldLabel: String?, scale: RecipeScale): String? {
+fun scaleYield(yieldLabel: String?, scale: RecipeScale, numbers: NumberFormat): String? {
     val label = yieldLabel?.trim()?.takeIf { it.isNotEmpty() } ?: return null
     if (scale == RecipeScale.ONE) return label
     val match = LEADING_NUMBER.matchEntire(label) ?: return null
-    val scaled = roundToCookingFraction(match.groupValues[1].toDouble() * scale.factor)
-    return displayQuantity(scaled).text() + match.groupValues[2]
+    val scaled = roundToCookingFraction(match.groupValues[1].replace(',', '.').toDouble() * scale.factor)
+    return displayQuantity(scaled).text(numbers) + match.groupValues[2]
 }
 
-/** A whole or decimal number, then either nothing or a space and text that isn't a range ("2-3"). */
-private val LEADING_NUMBER = Regex("""(\d+(?:\.\d+)?)(\s+\S.*)?""")
+/** A whole number or one with one or two decimals ("1.5", "1,5"), then either nothing or a space and text that isn't a range ("2-3"). */
+private val LEADING_NUMBER = Regex("""(\d+(?:[.,]\d{1,2})?)(\s+\S.*)?""")
 
 private fun roundToStep(value: Double, step: Double): Double {
     val steps = (value / step).roundToLong()

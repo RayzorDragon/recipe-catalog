@@ -1,5 +1,6 @@
 package io.github.rayzordragon.recipecatalog.recipes
 
+import io.github.rayzordragon.recipecatalog.platform.FakeNumberFormat
 import kotlin.test.Test
 import kotlin.test.assertEquals
 
@@ -45,7 +46,7 @@ class RecipeScaleTest {
             scaleQuantity(0.22, null, RecipeScale.TRIPLE),
         )
 
-        val shown = scaled.map { displayQuantity(it).text() }
+        val shown = scaled.map { displayQuantity(it).text(FakeNumberFormat()) }
 
         assertEquals(listOf("⅝", "3 ½", "⅔"), shown)
     }
@@ -54,7 +55,7 @@ class RecipeScaleTest {
     fun scaleQuantity_gramsAndMillilitres_roundsToWholeNumbers() {
         val scaled = listOf(scaleQuantity(333.0, "g", RecipeScale.HALF), scaleQuantity(125.0, "ml", RecipeScale.TRIPLE))
 
-        val shown = scaled.mapIndexed { i, it -> displayQuantity(it, listOf("g", "ml")[i]).text() }
+        val shown = scaled.mapIndexed { i, it -> displayQuantity(it, listOf("g", "ml")[i]).text(FakeNumberFormat()) }
 
         assertEquals(listOf("167", "375"), shown)
     }
@@ -63,7 +64,7 @@ class RecipeScaleTest {
     fun scaleQuantity_kilogramsAndLitres_roundsToHundredths() {
         val scaled = listOf(scaleQuantity(1.333, "kg", RecipeScale.DOUBLE), scaleQuantity(1.5, "l", RecipeScale.HALF))
 
-        val shown = scaled.mapIndexed { i, it -> displayQuantity(it, listOf("kg", "l")[i]).text() }
+        val shown = scaled.mapIndexed { i, it -> displayQuantity(it, listOf("kg", "l")[i]).text(FakeNumberFormat()) }
 
         assertEquals(listOf("2.67", "0.75"), shown)
     }
@@ -72,7 +73,7 @@ class RecipeScaleTest {
     fun scaleQuantity_tinyAmountHalved_neverRoundsToZero() {
         val scaled = listOf(scaleQuantity(0.1, "tsp", RecipeScale.HALF), scaleQuantity(0.8, "g", RecipeScale.HALF))
 
-        val shown = scaled.mapIndexed { i, it -> displayQuantity(it, listOf("tsp", "g")[i]).text() }
+        val shown = scaled.mapIndexed { i, it -> displayQuantity(it, listOf("tsp", "g")[i]).text(FakeNumberFormat()) }
 
         assertEquals(listOf("⅛", "1"), shown)
     }
@@ -81,7 +82,7 @@ class RecipeScaleTest {
     fun scaleYield_leadingNumber_scalesIt() {
         val yields = listOf("24 cookies" to RecipeScale.DOUBLE, "1 pie" to RecipeScale.HALF, "12" to RecipeScale.TRIPLE)
 
-        val scaled = yields.map { (label, scale) -> scaleYield(label, scale) }
+        val scaled = yields.map { (label, scale) -> scaleYield(label, scale, FakeNumberFormat()) }
 
         assertEquals(listOf("48 cookies", "½ pie", "36"), scaled)
     }
@@ -90,7 +91,7 @@ class RecipeScaleTest {
     fun scaleYield_noLeadingNumberWhenScaled_isNull() {
         val yields = listOf("one loaf", "2-3 dozen", "  ")
 
-        val scaled = yields.map { scaleYield(it, RecipeScale.DOUBLE) }
+        val scaled = yields.map { scaleYield(it, RecipeScale.DOUBLE, FakeNumberFormat()) }
 
         assertEquals(listOf(null, null, null), scaled)
     }
@@ -99,8 +100,26 @@ class RecipeScaleTest {
     fun scaleYield_atOne_returnsItAsWritten() {
         val yields = listOf("2-3 dozen", "1 loaf")
 
-        val scaled = yields.map { scaleYield(it, RecipeScale.ONE) }
+        val scaled = yields.map { scaleYield(it, RecipeScale.ONE, FakeNumberFormat()) }
 
         assertEquals(listOf("2-3 dozen", "1 loaf"), scaled)
+    }
+
+    @Test
+    fun scaleYield_decimalWithEitherMark_scalesIt() {
+        val yields = listOf("1,5 l", "1.5 l", "0,55 l")
+
+        val scaled = yields.map { scaleYield(it, RecipeScale.DOUBLE, FakeNumberFormat(',')) }
+
+        assertEquals(listOf("3 l", "3 l", "1 ⅛ l"), scaled)
+    }
+
+    @Test
+    fun scaleYield_thousandsMark_isNull() {
+        val yields = listOf("1,000 cookies", "1.000 galletas")
+
+        val scaled = yields.map { scaleYield(it, RecipeScale.DOUBLE, FakeNumberFormat()) }
+
+        assertEquals(listOf(null, null), scaled)
     }
 }
