@@ -1,8 +1,12 @@
 package io.github.rayzordragon.recipecatalog
 
 import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.ui.Modifier
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.rayzordragon.recipecatalog.account.accountModule
 import io.github.rayzordragon.recipecatalog.data.SettingsRepository
@@ -47,11 +51,26 @@ fun appModules(
 fun App(apiBaseUrl: String, authService: AuthService, settingsPath: String, languageNames: LanguageNames) {
     KoinApplication(application = { modules(appModules(apiBaseUrl, authService, settingsPath, languageNames)) }) {
         // The app root may read a repository directly: it knows every package (ADR 3).
-        val themeMode by koinInject<SettingsRepository>().themeMode.collectAsStateWithLifecycle(ThemeMode.SYSTEM)
-        val darkTheme = isDarkTheme(themeMode, systemDark = isSystemInDarkTheme())
-        SystemBarsAppearance(darkTheme = darkTheme, followSystem = themeMode == ThemeMode.SYSTEM)
-        RecipeCatalogTheme(darkTheme = darkTheme) {
-            AppNavigation()
+        // Null until the settings file is read, a moment after launch.
+        val themeMode by koinInject<SettingsRepository>().themeMode.collectAsStateWithLifecycle(null)
+        val darkTheme = isDarkTheme(themeMode ?: ThemeMode.SYSTEM, systemDark = isSystemInDarkTheme())
+        themeMode?.let { SystemBarsAppearance(darkTheme = darkTheme, followSystem = it == ThemeMode.SYSTEM) }
+        AppContent(darkTheme, themeKnown = themeMode != null) { AppNavigation() }
+    }
+}
+
+/**
+ * [content] in the app's theme. Until the user's choice is known
+ * ([themeKnown]) it shows only the background, like the launch screen before
+ * it, so the app never draws its first screen in the wrong theme (RC-61).
+ */
+@Composable
+internal fun AppContent(darkTheme: Boolean, themeKnown: Boolean, content: @Composable () -> Unit) {
+    RecipeCatalogTheme(darkTheme = darkTheme) {
+        if (themeKnown) {
+            content()
+        } else {
+            Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {}
         }
     }
 }

@@ -98,6 +98,16 @@ kotlin {
     }
 }
 
+// LaunchBackgroundTest reads the apps' launch screen colors, which Gradle doesn't see as inputs.
+tasks.withType<Test>().configureEach {
+    inputs.files(
+        rootProject.fileTree("app") {
+            include("androidApp/src/main/res/values*/launch_colors.xml")
+            include("iosApp/iosApp/Assets.xcassets/LaunchBackground.colorset/Contents.json")
+        },
+    ).withPropertyName("launchColors").withPathSensitivity(PathSensitivity.RELATIVE)
+}
+
 dependencies {
     androidRuntimeClasspath(libs.compose.uiTooling)
 }

@@ -13,6 +13,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[2]
 RES = ROOT / "app/androidApp/src/main/res"
 SVG_DIR = ROOT / "design/app-icon/svg"
+IOS_LAUNCH_DIR = ROOT / "app/iosApp/iosApp/Assets.xcassets/LaunchIcon.imageset"
 
 # Palettes. "bg" is the icon background; the rest are the parts of the box.
 LIGHT = dict(bg="#EADDFF", lid="#9A82DB", inside="#21005D", card="#FFFFFF", card2="#F3EDF7", edge="#21005D",
@@ -145,6 +146,15 @@ def svg(p, view_box, shape=None):
             f'<g transform="translate({DX} {DY}) scale({SCALE})">\n{svg_paths(p)}\n</g>{close_g}\n</svg>\n')
 
 
+def launch_svg(p, view_box, size=128):
+    """The icon on iOS's launch screen, size points wide. It rounds its own corners, with a plain
+    rounded rectangle, because iOS masks only the app icon."""
+    x, y, w, h = view_box
+    return (f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="{x} {y} {w} {h}" width="{size}" height="{size}">\n'
+            f'<rect x="{x}" y="{y}" width="{w}" height="{h}" rx="{w * 0.225}" fill="{p["bg"]}"/>\n'
+            f'<g transform="translate({DX} {DY}) scale({SCALE})">\n{svg_paths(p)}\n</g>\n</svg>\n')
+
+
 def main():
     (RES / "drawable").mkdir(parents=True, exist_ok=True)
     (RES / "drawable/ic_launcher_foreground.xml").write_text(android_foreground())
@@ -156,6 +166,9 @@ def main():
     (SVG_DIR / "ios-light.svg").write_text(svg(LIGHT, ios))
     (SVG_DIR / "ios-dark.svg").write_text(svg(DARK, ios))
     (SVG_DIR / "ios-tinted.svg").write_text(svg(TINTED, ios))
+    IOS_LAUNCH_DIR.mkdir(parents=True, exist_ok=True)
+    (IOS_LAUNCH_DIR / "launch-icon.svg").write_text(launch_svg(LIGHT, ios))
+    (IOS_LAUNCH_DIR / "launch-icon-dark.svg").write_text(launch_svg(DARK, ios))
     (SVG_DIR / "android-legacy.svg").write_text(svg(LIGHT, legacy, "squircle"))
     (SVG_DIR / "android-legacy-round.svg").write_text(svg(LIGHT, legacy, "circle"))
 

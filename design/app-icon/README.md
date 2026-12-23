@@ -9,6 +9,9 @@ version:
 | Themed icon (Android 13+) | `app/androidApp/src/main/res/drawable/ic_launcher_monochrome.xml` | One-colour layer; parts are separated by real gaps, since only its alpha is used |
 | Legacy icons (Android 7) | `app/androidApp/src/main/res/mipmap-*/ic_launcher{,_round}.png` | 48–192 px PNGs |
 | iOS icon | `app/iosApp/iosApp/Assets.xcassets/AppIcon.appiconset/` | 1024 px light, dark and tinted PNGs, no alpha channel |
+| iOS launch screen icon (RC-61) | `app/iosApp/iosApp/Assets.xcassets/LaunchIcon.imageset/` | Light and dark SVGs with their own rounded corners; Xcode turns them into images |
+
+Android's launch screen shows the launcher icon itself, so it needs no file of its own.
 
 Colours are Material 3's baseline purple until brand colours are chosen (RC-109).
 
@@ -20,7 +23,8 @@ Colours are Material 3's baseline purple until brand colours are chosen (RC-109)
    python3 design/app-icon/generate.py
    ```
 
-   This rewrites the Android vector layers and the SVG masters in `svg/`.
+   This rewrites the Android vector layers, the iOS launch screen icons and the SVG masters in
+   `svg/`.
 
 2. Serve the repository root (for example `python3 -m http.server`), open
    `design/app-icon/render.html`, and save each PNG at the path shown under it.
