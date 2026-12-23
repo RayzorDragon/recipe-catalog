@@ -160,21 +160,36 @@ class ArchitectureTest {
     }
 
     @Test
-    fun iosAndAndroidResources_anyFile_defineNoColors() {
+    fun iosAndAndroidResources_exceptTheLaunchBackground_defineNoColors() {
         val swiftFiles = File(projectRoot, "app/iosApp").walkTopDown().filter { it.extension == "swift" }.toList()
         val androidValues = File(projectRoot, "app/androidApp/src").walkTopDown()
             .filter { it.extension == "xml" && it.parentFile.name.startsWith("values") }
             .toList()
+        val iosColorSets = File(projectRoot, "app/iosApp").walkTopDown()
+            .filter { it.name == "Contents.json" && it.parentFile.extension == "colorset" }
+            .toList()
         if (swiftFiles.isEmpty()) fail("Found no Swift files in app/iosApp; update ArchitectureTest if the code moved")
+        if (iosColorSets.isEmpty()) fail("Found no color sets in app/iosApp; update ArchitectureTest if they moved")
 
         val violations = swiftFiles.flatMap { file ->
             hardCodedThemeValues(file.readText(), SWIFT_COLORS).map { "${file.relativeTo(projectRoot).path}:$it" }
         } + androidValues.flatMap { file ->
-            hardCodedThemeValues(file.readText(), ANDROID_COLOR_RESOURCE).map { "${file.relativeTo(projectRoot).path}:$it" }
+            val path = file.relativeTo(projectRoot).invariantSeparatorsPath
+            hardCodedThemeValues(file.readText(), ANDROID_COLOR_RESOURCE)
+                .filterNot { path in ANDROID_LAUNCH_COLORS && "name=\"launch_background\"" in it }
+                .map { "$path:$it" }
+        } + iosColorSets.flatMap { file ->
+            val path = file.relativeTo(projectRoot).invariantSeparatorsPath
+            if (path == IOS_LAUNCH_COLOR) {
+                emptyList()
+            } else {
+                hardCodedThemeValues(file.readText(), IOS_COLOR_SET_VALUE).map { "$path:$it" }
+            }
         }
         assertNone(
             rule = "Native code and Android resources define no colors (ADR 1 and RC-56): native views " +
-                "get colors from the shared theme as parameters",
+                "get colors from the shared theme as parameters. Only the launch screen's background is " +
+                "copied, in launch_colors.xml and LaunchBackground.colorset",
             violations = violations,
         )
     }
@@ -383,6 +398,19 @@ class ArchitectureTest {
 
         /** A `<color>` entry in an Android values resource. */
         val ANDROID_COLOR_RESOURCE = listOf(Regex("""<color\b"""))
+
+        /** A color value in an iOS color set; an empty set, like AccentColor's, has none. */
+        val IOS_COLOR_SET_VALUE = listOf(Regex(""""color"\s*:"""))
+
+        /**
+         * The launch screen's background, the one color native resources may
+         * copy from the theme: it shows before shared code runs (ADR 1).
+         */
+        val ANDROID_LAUNCH_COLORS = setOf(
+            "app/androidApp/src/main/res/values/launch_colors.xml",
+            "app/androidApp/src/main/res/values-night/launch_colors.xml",
+        )
+        const val IOS_LAUNCH_COLOR = "app/iosApp/iosApp/Assets.xcassets/LaunchBackground.colorset/Contents.json"
 
         val CORE_FORBIDDEN_DEPENDENCY = Regex("""^(compose|ktor|androidx)\b""")
 
