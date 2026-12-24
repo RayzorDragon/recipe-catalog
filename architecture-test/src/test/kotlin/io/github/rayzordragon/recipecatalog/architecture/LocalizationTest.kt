@@ -107,19 +107,21 @@ class LocalizationTest {
     @Test
     fun appLanguages_everyList_matchesTheTranslations() {
         // values-pt-rBR holds pt-BR; plain values holds English.
-        val translated = stringFiles().map { it.language.replace("-r", "-").ifEmpty { "en" } }.toSet()
+        val byModule = stringFiles().groupBy({ it.path.substringBeforeLast("/values") }) { it.language.replace("-r", "-").ifEmpty { "en" } }
+            .mapValues { (_, languages) -> languages.toSet() }
+        val translated = byModule.values.flatten().toSet()
 
         val lists = mapOf(
-            "app/shared/src/commonMain/kotlin/io/github/rayzordragon/recipecatalog/platform/AppLanguage.kt" to
+            "app/platform/src/commonMain/kotlin/io/github/rayzordragon/recipecatalog/platform/AppLanguage.kt" to
                 languagesIn(Regex("""APP_LANGUAGES = listOf\(([^)]*)\)"""), Regex(""""([^"]+)"""")),
             "app/androidApp/src/main/res/xml/locales_config.xml" to
                 languagesIn(Regex("""<locale-config([\s\S]*)</locale-config>"""), Regex("""<locale android:name="([^"]+)"""")),
             "app/iosApp/iosApp/Info.plist" to
                 languagesIn(Regex("""<key>CFBundleLocalizations</key>\s*<array>([\s\S]*?)</array>"""), Regex("""<string>([^<]+)</string>""")),
-        ).mapValues { (path, read) -> read(File(projectRoot, path).readText()) }
+        ).mapValues { (path, read) -> read(File(projectRoot, path).readText()) } + byModule
 
         assertNone(
-            rule = "The app's languages are listed the same everywhere: the composeResources/values folders, " +
+            rule = "The app's languages are listed the same everywhere: every module's composeResources/values folders, " +
                 "APP_LANGUAGES, Android's locales_config.xml and iOS's CFBundleLocalizations",
             violations = lists.filterValues { it != translated }.map { (path, found) -> "$path lists $found, but the app has $translated" },
         )
@@ -219,8 +221,8 @@ class LocalizationTest {
     }
 
     /**
-     * Each composeResources folder's English strings with its translations;
-     * one folder now, one per module after the module split (ADR 3).
+     * Each composeResources folder's English strings with its translations.
+     * There is one per module that shows text (ADR 3).
      */
     private fun resourceGroups(): List<Pair<StringResourceFile, List<StringResourceFile>>> =
         stringFiles().groupBy { it.path.substringBeforeLast("/values") }.map { (folder, files) ->

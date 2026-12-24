@@ -7,7 +7,8 @@ import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.runComposeUiTest
-import io.github.rayzordragon.recipecatalog.designsystem.DarkColors
+import io.github.rayzordragon.recipecatalog.designsystem.RecipeCatalogTheme
+import io.github.rayzordragon.recipecatalog.testing.ScreenTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
 
@@ -26,8 +27,10 @@ class AppContentTest : ScreenTest() {
     @Test
     fun appContent_darkThemeKnown_showsTheContentInDarkColors() = runComposeUiTest {
         var background: Color? = null
+        var darkBackground: Color? = null
 
         setContent {
+            RecipeCatalogTheme(darkTheme = true) { darkBackground = MaterialTheme.colorScheme.background }
             AppContent(darkTheme = true, themeKnown = true) {
                 background = MaterialTheme.colorScheme.background
                 Text("Recipes")
@@ -35,6 +38,6 @@ class AppContentTest : ScreenTest() {
         }
 
         onNodeWithText("Recipes").assertIsDisplayed()
-        assertEquals(DarkColors.background, background)
+        assertEquals(darkBackground, background)
     }
 }

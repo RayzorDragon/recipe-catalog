@@ -17,6 +17,7 @@ tasks.test {
     inputs.files(
         rootProject.fileTree(rootDir) {
             include("**/src/**/*.kt")
+            include("app/**/build.gradle.kts", "build-logic/src/**/*.gradle.kts", "core/build.gradle.kts")
             include("**/composeResources/**/*.xml")
             include("app/androidApp/src/*/res/values*/*.xml")
             include("app/androidApp/src/main/res/xml/locales_config.xml")

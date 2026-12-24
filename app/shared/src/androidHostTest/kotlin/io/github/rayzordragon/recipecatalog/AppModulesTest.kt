@@ -1,9 +1,9 @@
 package io.github.rayzordragon.recipecatalog
 
-import io.github.rayzordragon.recipecatalog.platform.FakeAppLanguage
-import io.github.rayzordragon.recipecatalog.platform.FakeAuthService
-import io.github.rayzordragon.recipecatalog.platform.FakeLanguageNames
-import io.github.rayzordragon.recipecatalog.platform.FakeNumberFormat
+import io.github.rayzordragon.recipecatalog.testing.FakeAppLanguage
+import io.github.rayzordragon.recipecatalog.testing.FakeAuthService
+import io.github.rayzordragon.recipecatalog.testing.FakeLanguageNames
+import io.github.rayzordragon.recipecatalog.testing.FakeNumberFormat
 import io.github.rayzordragon.recipecatalog.recipes.RecipeDetailViewModel
 import io.github.rayzordragon.recipecatalog.recipes.RecipeFormViewModel
 import io.ktor.client.HttpClientConfig

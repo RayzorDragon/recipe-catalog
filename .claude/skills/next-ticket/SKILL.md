@@ -59,8 +59,8 @@ Before building, tell the user in one line which ticket you're starting and why 
 3. Verify each acceptance criterion. Run whichever of these checks the change touches:
    - `./gradlew :architecture-test:test`
    - `./gradlew :server:test` (needs Docker)
-   - `./gradlew :app:shared:testAndroidHostTest`
-   - `./gradlew :app:shared:iosSimulatorArm64Test`
+   - `./gradlew testAndroidHostTest` (every app module)
+   - `./gradlew iosSimulatorArm64Test` (every app module)
    - `./gradlew :app:androidApp:assembleDebug`
    - `./gradlew :app:shared:linkDebugFrameworkIosSimulatorArm64`
 

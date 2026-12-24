@@ -40,14 +40,14 @@ jobs:
           GOOGLE_SERVICES_JSON: ${{ secrets.GOOGLE_SERVICES_JSON }}
           GOOGLE_SERVICE_INFO_PLIST: ${{ secrets.GOOGLE_SERVICE_INFO_PLIST }}
 
+      # A task name without a module runs it in every module that has it, new ones included.
       - name: Test and build
         run: >-
           ./gradlew
           :server:test
           :architecture-test:test
           :core:jvmTest
-          :core:testAndroidHostTest
-          :app:shared:testAndroidHostTest
+          testAndroidHostTest
           :app:androidApp:assembleDebug
 
       # LocalizationTest lists strings each language lacks (they show in
@@ -92,8 +92,7 @@ jobs:
       - name: Test and link
         run: >-
           ./gradlew
-          :core:iosSimulatorArm64Test
-          :app:shared:iosSimulatorArm64Test
+          iosSimulatorArm64Test
           :app:shared:linkDebugFrameworkIosSimulatorArm64
 
       - name: Upload test reports

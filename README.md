@@ -24,16 +24,22 @@ A recipe catalog app for **Android and iOS**, built with **Kotlin Multiplatform*
 flowchart LR
     android["app/androidApp<br/>Android entry point"] --> shared
     ios["app/iosApp<br/>iOS entry point (Xcode)"] --> shared
-    shared["app/shared<br/>Compose UI + ViewModels"] --> core
+    shared["app/shared<br/>App root + navigation"] --> features["app/feature/…<br/>recipes, account, settings"]
+    features --> layers["app/data, app/designsystem, app/platform<br/>shared layers"]
+    layers --> core
     server["server<br/>Ktor backend"] --> core
     core["core<br/>Shared models"]
-    shared -. "HTTP / JSON" .-> server
+    layers -. "HTTP / JSON" .-> server
 ```
 
 | Module | Purpose |
 | --- | --- |
 | [`core`](./core/src/commonMain/kotlin) | Code shared by the app and the server, such as the API models. Compiles for Android, iOS and the JVM. |
-| [`app/shared`](./app/shared/src) | The shared Compose UI and app logic for Android and iOS. Platform-specific code goes in `androidMain` and `iosMain`. |
+| [`app/shared`](./app/shared/src) | Puts the shared app together for Android and iOS: the app root, navigation and the one iOS framework. |
+| [`app/feature`](./app/feature) | One module per feature (`recipes`, `account`, `settings`): Compose screens, ViewModels and strings. |
+| [`app/data`](./app/data/src), [`app/designsystem`](./app/designsystem/src), [`app/platform`](./app/platform/src) | What features share: repositories and the HTTP client, the theme and components, and platform services. |
+| [`app/testing`](./app/testing/src) | Fakes and screen-test helpers for the modules' tests. |
+| [`build-logic`](./build-logic/src/main/kotlin) | Gradle convention plugins with the build settings the app modules share. |
 | [`app/androidApp`](./app/androidApp) | Android application entry point. |
 | [`app/iosApp`](./app/iosApp) | Xcode project and iOS entry point that hosts the shared UI. |
 | [`server`](./server/src/main/kotlin) | Ktor server that serves the recipe API. |
@@ -114,8 +120,8 @@ Debug builds of the apps talk to the local dev server. Release builds use the pu
 ```bash
 ./gradlew :server:test                         # server (needs Docker for its Postgres tests)
 ./gradlew :architecture-test:test             # architecture rules
-./gradlew :app:shared:testAndroidHostTest      # shared code on the JVM
-./gradlew :app:shared:iosSimulatorArm64Test    # shared code on the iOS simulator
+./gradlew testAndroidHostTest                  # shared code on the JVM, every module
+./gradlew iosSimulatorArm64Test                # shared code on the iOS simulator, every module
 ```
 
 The shared tests include Compose UI tests of every screen ([ADR 7](docs/architecture.md#adr-7-ui-testing)).
