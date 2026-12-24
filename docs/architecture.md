@@ -11,27 +11,27 @@ Android (MainActivity)        iOS (iosApp, SwiftUI host)
         │  apiBaseUrl               │  apiBaseUrl, native view factory
         └──────────────┬────────────┘
                        ▼
-:app:shared   App root ─ navigation ─ features (recipes, …)
+:app:shared   App root ─ navigation ─ :app:feature:… (recipes, account, settings)
                                          │
               Route ─► Screen (stateless Compose)
                 │
               ViewModel ── StateFlow<UiState> ──► Screen
                 │  (use case, only when needed)
-              Repository interface (data) ─► Ktor client
+              Repository interface (:app:data) ─► Ktor client
                        │ HTTP + JSON (:core models)
                        ▼
 :server       routes ─► (service, when needed) ─► repository ─► PostgreSQL
 ```
 
 - `:core` is the contract between app and server: the serializable API models and pure logic both sides need.
-- `:app:shared` holds the shared Compose UI, ViewModels and data layer for both apps, and builds the one `Shared` iOS framework.
+- The `:app:…` modules hold the shared Compose UI, ViewModels and data layer for both apps, one per feature or shared layer (ADR 3). `:app:shared` puts them together and builds the one `Shared` iOS framework.
 - The platform apps only start the shared app and pass in what differs per platform: the server address, and later native views and services (ADR 1).
 
 | ADR | Decision |
 | --- | --- |
 | [1. Platform-specific views](#adr-1-platform-specific-views) | Compose first; four tiers when something must be native; ViewModels have no UI types |
 | [2. Layering and presentation](#adr-2-layering-and-presentation) | Screen/Route → ViewModel → optional use case → repository; one `StateFlow<UiState>` per screen; typed `DataError` |
-| [3. Modules and packages](#adr-3-modules-and-packages) | Feature packages now, feature modules once there's a second feature; features never import each other |
+| [3. Modules and packages](#adr-3-modules-and-packages) | A Gradle module per feature and per shared layer, under one umbrella; features never depend on each other |
 | [4. Dependency injection](#adr-4-dependency-injection) | Constructor injection always; Koin's runtime DSL with a `verify()` test, from the second ViewModel; manual wiring on the server |
 | [5. Navigation](#adr-5-navigation) | Navigation 3 (Navigation Compose 2.10 as fallback); typed routes that carry ids; one back stack owned by the app root |
 | [6. Testing](#adr-6-testing) | Names are `subject_situation_expectedResult`; arrange/act/assert; hand-written fakes, no mocking library; shared logic tested in `commonTest` |
@@ -70,8 +70,8 @@ The UI is shared Compose Multiplatform code, but some things must be native to w
 
 **Where the code lives:**
 
-- `app/shared/src/commonMain/.../platform/`: service interfaces and `expect` composables
-- `app/shared/src/androidMain/.../platform/` and `iosMain/.../platform/`: the `actual`s
+- `app/platform/src/commonMain/.../platform/`: service interfaces and `expect` composables
+- `app/platform/src/androidMain/.../platform/` and `iosMain/.../platform/`: the `actual`s
 - `app/iosApp/iosApp/Platform/`: Swift implementations of `NativeViewFactory` and services
 
 There is never a second, native navigation stack (ADR 5).
@@ -141,40 +141,60 @@ Screen (stateless composable)  ◄── Route (gets the ViewModel, collects sta
 
 ## ADR 3. Modules and packages
 
-**Status:** Accepted, 2026-12-15; rule 3 amended 2026-12-16 (RC-113)
+**Status:** Accepted, 2026-12-15; rule 3 amended 2026-12-16 (RC-113); split into modules 2026-12-24 (RC-114)
 
 ### Context
 
-Everything app-side is in one module, `:app:shared`. Feature modules give enforced boundaries and faster incremental builds but cost setup. One Kotlin/Native constraint shapes the choice: iOS should embed **one** Kotlin framework, since two frameworks each carry the Kotlin runtime and Swift sees their shared types as different types.
+Everything app-side was in one module, `:app:shared`, until a second feature existed. Feature modules give enforced boundaries and faster incremental builds but cost setup. One Kotlin/Native constraint shapes the choice: iOS should embed **one** Kotlin framework, since two frameworks each carry the Kotlin runtime and Swift sees their shared types as different types.
 
 ### Decision
 
-1. **Feature packages now**, inside `:app:shared`. Each top-level package is a future module:
+1. **One Gradle module per feature and per shared layer** (since RC-114). Each holds one package, named like the module:
 
    ```
-   io.github.rayzordragon.recipecatalog
-   ├── App.kt, navigation/   the only place that knows every feature
-   ├── data/                 repositories, HTTP client, DataError
-   ├── designsystem/         theme (the only place colors and sizes are written, except ADR 1's launch color) and shared components
-   ├── platform/             Tier 1 services and Tier 2 expect composables (ADR 1)
-   └── recipes/              feature: list and detail (later editor/, auth/, …)
+   app/
+   ├── shared/         :app:shared            App.kt, navigation/: the only place that knows every feature;
+   │                                         builds and exports the one iOS framework
+   ├── feature/
+   │   ├── recipes/    :app:feature:recipes   list, detail and form
+   │   ├── account/    :app:feature:account   sign in and out
+   │   └── settings/   :app:feature:settings  theme and app language
+   ├── data/           :app:data              repositories, HTTP client, DataError
+   ├── designsystem/   :app:designsystem      theme (the only place colors and sizes are written, except
+   │                                         ADR 1's launch color) and shared components
+   ├── platform/       :app:platform          Tier 1 services and Tier 2 expect composables (ADR 1)
+   └── testing/        :app:testing           fakes and screen-test helpers, for tests only
    ```
 
-2. **Dependency rules.** A feature may use `data`, `designsystem`, `platform` and `:core`, never another feature; moving between features goes through navigation (ADR 5). `data` uses no UI. *Checked by `ArchitectureTest`.* Any new top-level package is treated as a feature unless it is added to the shared list in the test.
-3. **Split into feature modules** (`:app:feature:recipes`, `:app:data`, `:app:designsystem`, …) once a second feature package exists, in a ticket of its own (RC-114, after `account` arrives with RC-33). `:app:shared` stays the umbrella that builds and exports the one iOS framework. Each module then owns its Compose resources. *Amended 2026-12-16:* the trigger was the start of the add/edit (RC-13) or login (RC-14) epic, but login work began while `recipes` was still the only feature, so a split would have made modules with nothing to separate.
+   Each module owns its Compose resources and its Koin module (ADR 4). The settings they share are convention plugins in `build-logic/`: `recipecatalog.app-library`, `recipecatalog.app-compose` and `recipecatalog.app-feature`.
+
+2. **Dependency rules.** Gradle enforces them, since code can't use a module its own doesn't depend on; `ArchitectureTest` checks the build files, so nobody can add a dependency that breaks them.
+
+   | Module | May depend on |
+   | --- | --- |
+   | `:app:feature:…` | `:app:data`, `:app:designsystem`, `:app:platform`, `:core`; never another feature |
+   | `:app:data`, `:app:designsystem` | `:app:platform`, `:core` |
+   | `:app:platform` | `:core` |
+   | `:app:shared` | all of them |
+   | any module's tests | also `:app:testing` |
+
+   Moving between features goes through navigation (ADR 5). `data` uses no UI. *Checked by `ArchitectureTest`.*
+3. **A new feature is a new module** under `app/feature/`: a build file that applies `recipecatalog.app-feature`, a line in `settings.gradle.kts`, and its keys, entries and Koin module added in `:app:shared`. The iOS framework exports only `:app:platform`, whose types Swift uses by name; export another module only when Swift needs it. *History:* features were packages inside `:app:shared` until a second one existed (RC-113 chose that trigger; RC-114 did the split).
 4. **`:core` is the contract.** It holds the serializable API models and pure logic both sides need, such as validation rules for add/edit, so app and server reject the same input. It never holds Compose, Ktor, database or platform code. *Checked by `ArchitectureTest`, both imports and `core/build.gradle.kts` dependencies.*
 5. **The server stays one module**, with packages `routes/`, `service/` (when needed) and `data/`. Its files move into those packages the next time a server ticket touches them.
 
 ### Alternatives considered
 
-- **Feature modules now.** Real enforcement, but setup cost before there's a second feature. The architecture tests give most of the enforcement today.
+- **Staying with packages in one module.** No setup cost, but only the architecture tests kept features apart, and any change rebuilt everything. Right until there was a second feature.
 - **Modules by layer** (`:app:data`, `:app:ui`, `:app:domain`). Every feature touches every module, so changes ripple everywhere.
 - **Several iOS frameworks.** Duplicated Kotlin runtime and incompatible types in Swift.
 
 ### Consequences
 
-- Moving to modules later is mostly moving folders, because the package boundaries already hold.
-- When modules arrive, the string-resource rule in CLAUDE.md changes: each module has its own `composeResources`.
+- A forbidden import doesn't compile, and a change to one feature doesn't recompile the others.
+- Each module that shows text has its own `composeResources`; `LocalizationTest` checks every one, and that they all have the same languages. Text that several features show, like the Back button's, lives in `:app:designsystem` as part of a shared component.
+- `internal` now means one module. What several modules share has to be public.
+- Each module links its own iOS test program, so the iOS tests take longer to build from scratch.
 
 ---
 
@@ -189,7 +209,7 @@ Everything app-side is in one module, `:app:shared`. Feature modules give enforc
 ### Decision
 
 1. **Constructor injection, always.** Classes get dependencies as constructor parameters and never call `get()`, `inject()` or a global. Only the composition root and Routes resolve objects. ViewModels and repositories stay plain Kotlin, tests build them with fakes, and the DI library can be swapped without touching feature code.
-2. **App: Koin's runtime DSL**, one Koin module per package (`dataModule`, `platformModule`, `recipesModule`), which become each Gradle module's Koin module after the split (ADR 3). A JVM test runs Koin's `verify()` over the whole graph so a missing binding fails CI, not the app.
+2. **App: Koin's runtime DSL**, one Koin module per package (`dataModule`, `platformModule`, `recipesModule`), defined in the Gradle module of the same name (ADR 3). A JVM test runs Koin's `verify()` over the whole graph so a missing binding fails CI, not the app.
 3. **When:** at the first ticket that needs a second ViewModel, which is likely the detail screen loading a recipe by id (ADR 5). Until then the manual wiring in `App.kt` stays.
 4. **The platform boundary stays plain parameters.** Swift never touches Koin: `MainViewController(authService)` and `MainActivity` pass values in (later a `nativeViewFactory` too), and Kotlin starts Koin with them.
 5. **Server: manual wiring** in `main`. When services appear, group them in one `ServerDependencies` class that `module(…)` receives. Revisit Ktor's DI plugin or Koin-Ktor only if that gets unwieldy.
@@ -257,15 +277,15 @@ Test names were free-form sentences (`startsLoadingThenShowsTheRecipes`, `` `fea
 
    Example: `formatText_noTextProvided_returnsEmptyString`. A test report then reads `TextFormatterTest > formatText_noTextProvided_returnsEmptyString`. *Checked by `ArchitectureTest`.*
 2. **Arrange / act / assert.** A test body has three blocks separated by blank lines: setup, one action, then the checks. When the behaviour is a sequence of states (Loading, then Success), the assert block may advance the test clock between checks. A block may be empty, such as no setup beyond the class's fields. *Checked in code review: the layout can't be read reliably from imports.*
-3. **Hand-written fakes, no mocking library.** Replace a dependency with a small class that implements our own interface: `FakeRecipeRepository`, named `FakeX`. It is private to the test class until a second test class needs it, then it moves to its own file in the same test source set. Fakes of other libraries' types are fine when the library ships them for testing, such as Ktor's `MockEngine` (a fake HTTP engine, despite its name) and `testApplication`. *No MockK, Mockito, Mokkery or Mockative import: checked by `ArchitectureTest`.*
+3. **Hand-written fakes, no mocking library.** Replace a dependency with a small class that implements our own interface: `FakeRecipeRepository`, named `FakeX`. It is private to the test class until a second test class needs it, then it moves to its own file in the same test source set, or to `:app:testing` when tests in another app module need it. Fakes of other libraries' types are fine when the library ships them for testing, such as Ktor's `MockEngine` (a fake HTTP engine, despite its name) and `testApplication`. *No MockK, Mockito, Mokkery or Mockative import: checked by `ArchitectureTest`.*
 4. **What is tested where:**
 
    | Code | Test source set | How |
    | --- | --- | --- |
    | `:core` models and logic | `core/src/commonTest` | Plain tests; they run on JVM, Android and iOS. |
-   | ViewModels, use cases | `app/shared/src/commonTest` | Against fake repositories, with `StandardTestDispatcher` as `Dispatchers.Main`. |
-   | App data layer | `app/shared/src/commonTest` | The real Ktor client on a `MockEngine`. |
-   | Screens | `app/shared/src/commonTest` | Compose UI tests (ADR 7). |
+   | ViewModels, use cases | `app/feature/<name>/src/commonTest` | Against fake repositories, with `StandardTestDispatcher` as `Dispatchers.Main`. |
+   | App data layer | `app/data/src/commonTest` | The real Ktor client on a `MockEngine`. |
+   | Screens | `app/feature/<name>/src/commonTest` | Compose UI tests (ADR 7). |
    | Server routes | `server/src/test` | `testApplication` with `FakeRecipeRepository`. |
    | Server repositories, migrations | `server/src/test` | A real Postgres 18 in Docker (Testcontainers), one empty database per test. |
    | Architecture rules | `architecture-test` | Konsist reading the whole repo. |
@@ -298,11 +318,11 @@ ViewModels and the data layer have tests (ADR 6), but nothing checked what the s
 
 **Two layers.**
 
-1. **Compose UI tests for every screen, in `app/shared/src/commonTest`.**
+1. **Compose UI tests for every screen, in its module's `commonTest`.**
    - They test the stateless `XScreen`: set a UiState, check what is shown, tap, and check which callback fired and with what. No ViewModel, repository or fake is involved; ViewModels have their own tests (ADR 2, ADR 6).
    - Each test class extends `ScreenTest` and uses `runComposeUiTest` (`@OptIn(ExperimentalTestApi::class)`). `ScreenTest` is an `expect` class: on Android it runs the class with Robolectric (through `AndroidJUnit4`), which supplies the Android runtime Compose needs in a host test, in native graphics mode so text is measured and wraps as on a device; on iOS it does nothing.
    - Find nodes by the text the user sees, read from the shared string resources with `getString(Res.string.…)`, or by content description for icons. Add a `testTag` only where text is not unique or not stable (user-entered or translated content). Names follow ADR 6, with the subject being what is shown or tapped: `content_error_showsErrorMessageAndRetry`, `retryButton_tapped_callsOnRetryOnce`.
-   - They run in the existing `:app:shared:testAndroidHostTest` and `:app:shared:iosSimulatorArm64Test` tasks, so CI runs them on both platforms with no extra job.
+   - They run in each module's `testAndroidHostTest` and `iosSimulatorArm64Test` tasks. CI runs those by name in every module (`./gradlew testAndroidHostTest`), so a new module's tests run on both platforms with no change to the workflow.
 2. **A few Maestro end-to-end flows**, one per user journey (browse, later add/edit and sign in), in `app/maestro/`, named like tests (`recipeList_serverHasRecipes_opensRecipeDetail.yaml`). They drive the installed debug apps on an Android emulator and an iOS simulator against the real server and Postgres. They are slow, so the `End-to-end` workflow (`.github/workflows/e2e.yml`) runs them nightly, on demand, and on pull requests that change the flows or the workflow; it isn't a required check, so a failure turns the run red without blocking a merge.
    - Android runs on a Linux runner (emulators need KVM) with Postgres 18 as a service container; iOS runs on a macOS runner with Postgres 18 from Homebrew, because macOS runners have no Docker. Both start the server's fat jar and upload Maestro's JUnit report, screenshots and the server log.
    - The apps have different IDs, so a flow names its app in `launchApp`: Android by default, iOS with `-e APP_ID=io.github.rayzordragon.recipecatalog.RecipeCatalog`. `launchApp` grants runtime permissions up front (`permissions: all: allow`), which covers Android 17's local network prompt.

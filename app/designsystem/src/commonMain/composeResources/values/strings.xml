@@ -1,0 +1,12 @@
+<resources>
+    <string name="navigate_back">Back</string>
+    <!-- Languages (RC-108). People see names, never codes like pt-BR. -->
+    <string name="language_with_app_name">%1$s / %2$s</string>
+    <string name="language_with_app_name_spoken">%1$s, %2$s</string>
+    <string name="language_unknown">Unknown language</string>
+    <string name="language_field_label">Language</string>
+    <string name="language_change_action">Change language</string>
+    <string name="language_picker_title">Choose a language</string>
+    <string name="language_search_label">Search languages</string>
+    <string name="language_search_no_results">No languages match “%1$s”</string>
+</resources>

@@ -19,13 +19,13 @@ import kotlin.test.fail
 class ArchitectureTest {
 
     @Test
-    fun viewModels_inAppShared_importNoUiTypes() {
+    fun viewModels_inAppModules_importNoUiTypes() {
         val viewModelFiles = appProductionFiles.filter { file ->
             file.classes().any { cls ->
                 cls.name.endsWith("ViewModel") || cls.parents().any { it.name == "ViewModel" }
             }
         }
-        requireFound(viewModelFiles, "ViewModel files in app/shared")
+        requireFound(viewModelFiles, "ViewModel files in app/")
 
         assertNoImports(
             rule = "ViewModels and their UiState use no UI types (ADR 1 and 2): " +
@@ -36,9 +36,9 @@ class ArchitectureTest {
     }
 
     @Test
-    fun dataPackage_inAppShared_importsNoUiOrFeatureCode() {
+    fun dataPackage_inAppModules_importsNoUiOrFeatureCode() {
         val dataFiles = appProductionFiles.filter { it.appSubpackage() == DATA }
-        requireFound(dataFiles, "files in the app's data package")
+        requireFound(dataFiles, "files in :app:data")
 
         val violations = dataFiles.flatMap { file ->
             file.imports.map { it.name }
@@ -56,11 +56,11 @@ class ArchitectureTest {
     }
 
     @Test
-    fun featurePackages_inAppShared_importNoOtherFeature() {
+    fun featurePackages_inAppModules_importNoOtherFeature() {
         val featureFiles = appProductionFiles.filter { file ->
             file.appSubpackage().let { it != null && it !in NON_FEATURE_PACKAGES }
         }
-        requireFound(featureFiles, "feature package files in app/shared")
+        requireFound(featureFiles, "feature package files in app/feature")
 
         val violations = featureFiles.flatMap { file ->
             val ownFeature = file.appSubpackage()
@@ -75,6 +75,64 @@ class ArchitectureTest {
             rule = "A feature never imports another feature; navigation at the app root connects them (ADR 3 and 5)",
             violations = violations,
         )
+    }
+
+    @Test
+    fun appModules_buildFiles_dependOnlyOnTheModulesTheyMay() {
+        val buildFiles = appModuleBuildFiles()
+        if (buildFiles.none { (module, _) -> module.startsWith(FEATURE_MODULE) }) fail("Found no feature modules; update ArchitectureTest if they moved")
+
+        val violations = buildFiles.flatMap { (module, file) ->
+            moduleDependencies(file.readText())
+                .filterNot { (sourceSet, dependency) -> mayDependOn(module, sourceSet, dependency) }
+                .map { (sourceSet, dependency) -> "${file.relativeTo(projectRoot).invariantSeparatorsPath}: $sourceSet depends on $dependency" }
+        }
+        assertNone(
+            rule = "App modules depend only on the modules below them (ADR 3): features on :app:data, " +
+                ":app:designsystem, :app:platform and :core, never on each other, and :app:testing only from tests",
+            violations = violations,
+        )
+    }
+
+    @Test
+    fun appModules_everyFile_isInItsModulesPackage() {
+        val moduleFiles = (appProductionFiles + testFiles).mapNotNull { file ->
+            APP_MODULE_SOURCE.find(file.relativePath())?.let { file to it.groupValues[1].substringAfterLast('/') }
+        }.filter { (_, module) -> module != "shared" }
+        requireFound(moduleFiles.map { it.first }, "files in the app's modules")
+
+        val violations = moduleFiles
+            .filter { (file, module) -> file.appSubpackage() != module }
+            .map { (file, module) -> "${file.relativePath()} is in package ${file.packagee?.name}, not $ROOT_PACKAGE.$module" }
+        assertNone(
+            rule = "Each app module holds one package, named like the module (ADR 3), which the other rules here go by",
+            violations = violations,
+        )
+    }
+
+    @Test
+    fun moduleDependencies_mainAndTestSourceSets_readsEachWithItsSourceSet() {
+        val buildFile = """
+            commonMain.dependencies {
+                implementation(project(":app:data"))
+            }
+            getByName("androidHostTest").dependencies {
+                implementation(project(":app:testing"))
+            }
+        """.trimIndent()
+
+        val found = moduleDependencies(buildFile)
+
+        assertEquals(listOf("commonMain" to ":app:data", "androidHostTest" to ":app:testing"), found)
+    }
+
+    @Test
+    fun mayDependOn_featureModule_allowsOnlySharedModules() {
+        val dependencies = listOf(":core", ":app:data", ":app:feature:account", ":app:shared", ":app:testing")
+
+        val allowed = dependencies.filter { mayDependOn(":app:feature:recipes", "commonMain", it) }
+
+        assertEquals(listOf(":core", ":app:data"), allowed)
     }
 
     @Test
@@ -290,6 +348,34 @@ class ArchitectureTest {
             if (patterns.any { it.containsMatchIn(code) }) "${index + 1}: $trimmed" else null
         }
 
+    /** Each app module's path with its build file, and the convention plugins with the module kind they set up. */
+    private fun appModuleBuildFiles(): List<Pair<String, File>> =
+        File(projectRoot, "app").walkTopDown()
+            .onEnter { it.name != "build" && it.name != "src" && it.name != "iosApp" && !it.name.startsWith(".") }
+            .filter { it.name == "build.gradle.kts" }
+            .map { ":" + it.parentFile.relativeTo(projectRoot).invariantSeparatorsPath.replace('/', ':') to it }
+            .toList() + CONVENTION_PLUGINS.map { (plugin, module) ->
+            module to File(projectRoot, "build-logic/src/main/kotlin/$plugin.gradle.kts")
+        }
+
+    /** The `project(":…")` dependencies in [buildFile], each with the source set whose block it is in. */
+    private fun moduleDependencies(buildFile: String): List<Pair<String, String>> {
+        var sourceSet = "main"
+        return buildFile.lines().mapNotNull { line ->
+            SOURCE_SET_BLOCK.find(line)?.let { sourceSet = it.groupValues[1] }
+            PROJECT_DEPENDENCY.find(line.substringBefore("//"))?.let { sourceSet to it.groupValues[1] }
+        }
+    }
+
+    private fun mayDependOn(module: String, sourceSet: String, dependency: String): Boolean = when {
+        dependency == ":app:testing" -> sourceSet.endsWith("Test")
+        module == ":app:shared" -> dependency != ":app:androidApp"
+        module == ":app:androidApp" -> dependency == ":app:shared"
+        module == ":app:platform" -> dependency == ":core"
+        module == ":app:data" || module == ":app:designsystem" -> dependency in setOf(":core", ":app:platform")
+        else -> dependency in setOf(":core", ":app:data", ":app:designsystem", ":app:platform")
+    }
+
     private fun assertNoImports(rule: String, files: List<KoFileDeclaration>, forbidden: List<Regex>) {
         val violations = files.flatMap { file ->
             file.imports.map { it.name }
@@ -342,7 +428,25 @@ class ArchitectureTest {
 
         /** Defines `useEmulator`, which only the debug build calls (RC-122). */
         const val ANDROID_AUTH_SERVICE =
-            "app/shared/src/androidMain/kotlin/io/github/rayzordragon/recipecatalog/platform/FirebaseAuthService.kt"
+            "app/platform/src/androidMain/kotlin/io/github/rayzordragon/recipecatalog/platform/FirebaseAuthService.kt"
+
+        const val FEATURE_MODULE = ":app:feature:"
+
+        /** Convention plugins that add module dependencies, with a module they apply to. */
+        val CONVENTION_PLUGINS = mapOf(
+            "recipecatalog.app-library" to ":app:platform",
+            "recipecatalog.app-compose" to ":app:designsystem",
+            "recipecatalog.app-feature" to ":app:feature:any",
+        )
+        val SOURCE_SET_BLOCK = Regex("""(\w+)"?\)?\.dependencies\s*\{""")
+        val PROJECT_DEPENDENCY = Regex("""project\("(:[^"]+)"\)""")
+
+        /** A source file of an app module: `app/data/src/…` or `app/feature/recipes/src/…`. */
+        val APP_MODULE_SOURCE = Regex("""^app/((?:feature/)?(?!androidApp/|iosApp/)\w+)/src/""")
+
+        /** Fakes and test helpers; test code, although it's in main source sets so other modules can use it. */
+        const val TESTING_FOLDER = "app/testing/"
+
         const val DATA = "data"
         const val DESIGNSYSTEM = "designsystem"
 
@@ -420,15 +524,17 @@ class ArchitectureTest {
         }
 
         val productionFiles: List<KoFileDeclaration> by lazy {
-            Konsist.scopeFromProduction().files.filterNot { it.path.contains("/build/") }
+            Konsist.scopeFromProduction().files
+                .filterNot { it.path.contains("/build/") || it.relativePath().startsWith(TESTING_FOLDER) }
         }
 
         val testFiles: List<KoFileDeclaration> by lazy {
-            Konsist.scopeFromTest().files.filterNot { it.path.contains("/build/") }
+            (Konsist.scopeFromTest().files + Konsist.scopeFromProduction().files.filter { it.relativePath().startsWith(TESTING_FOLDER) })
+                .filterNot { it.path.contains("/build/") }
         }
 
         val appProductionFiles: List<KoFileDeclaration> by lazy {
-            productionFiles.filter { it.relativePath().startsWith("app/shared/") }
+            productionFiles.filter { APP_MODULE_SOURCE.containsMatchIn(it.relativePath()) }
         }
 
         fun KoFileDeclaration.relativePath(): String =
