@@ -276,7 +276,10 @@ internal fun ErrorText(text: String) {
 internal fun SectionHeading(text: StringResource) {
     Text(
         stringResource(text),
-        modifier = Modifier.padding(top = MaterialTheme.spacing.medium).semantics { heading() },
+        // Room below too: at 200% text the next field's label sticks out above the field.
+        modifier = Modifier
+            .padding(top = MaterialTheme.spacing.medium, bottom = MaterialTheme.spacing.small)
+            .semantics { heading() },
         style = MaterialTheme.typography.titleMedium,
     )
 }

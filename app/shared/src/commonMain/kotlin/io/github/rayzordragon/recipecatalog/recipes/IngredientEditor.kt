@@ -29,17 +29,20 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.semantics.CustomAccessibilityAction
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.customActions
+import androidx.compose.ui.semantics.getTextLayoutResult
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import io.github.rayzordragon.recipecatalog.FieldError
 import io.github.rayzordragon.recipecatalog.IngredientUnit
+import io.github.rayzordragon.recipecatalog.designsystem.FieldPair
+import io.github.rayzordragon.recipecatalog.designsystem.PairedField
 import io.github.rayzordragon.recipecatalog.designsystem.spacing
 import io.github.rayzordragon.recipecatalog.platform.LocalNumberFormat
 import org.jetbrains.compose.resources.painterResource
@@ -75,16 +78,6 @@ class IngredientEditorCallbacks(
     val onRemove: (key: Long) -> Unit = {},
     val onMove: (from: Int, to: Int) -> Unit = { _, _ -> },
 )
-
-/**
- * At this text scale and above, the amount and unit fields stack instead of
- * sharing a line, so the longest unit name ("tablespoons") isn't cut off.
- */
-private const val STACK_FIELDS_TEXT_SCALE = 1.15f
-
-/** How the amount and unit fields share a line. */
-private const val AMOUNT_WEIGHT = 1f
-private const val UNIT_WEIGHT = 2f
 
 /**
  * The ingredient rows of the recipe form (RC-47). Each row has a name, an
@@ -180,23 +173,19 @@ private fun IngredientFields(
                 Icon(painterResource(Res.drawable.ic_delete), contentDescription = stringResource(Res.string.new_recipe_ingredient_remove, number))
             }
         }
-        val stack = LocalDensity.current.fontScale >= STACK_FIELDS_TEXT_SCALE
-        val amount = @Composable { fieldModifier: Modifier ->
-            AmountField(draft, number, error(IngredientPart.Quantity), callbacks, fieldModifier)
-        }
-        val unit = @Composable { fieldModifier: Modifier ->
-            UnitField(draft, number, error(IngredientPart.Unit), callbacks, fieldModifier)
-        }
-        if (stack) {
-            amount(Modifier.fillMaxWidth())
-            unit(Modifier.fillMaxWidth())
-        } else {
-            Row(horizontalArrangement = Arrangement.spacedBy(MaterialTheme.spacing.small)) {
-                // The unit gets more room: "tablespoons" is longer than any amount.
-                amount(Modifier.weight(AMOUNT_WEIGHT))
-                unit(Modifier.weight(UNIT_WEIGHT))
-            }
-        }
+        FieldPair(
+            PairedField(listOf(stringResource(Res.string.new_recipe_ingredient_amount))) { fieldModifier ->
+                AmountField(draft, number, error(IngredientPart.Quantity), callbacks, fieldModifier)
+            },
+            // Every unit, not just the picked one, so the fields don't move when another is picked.
+            PairedField(
+                IngredientUnit.entries.map { unitName(it) } +
+                    listOf(stringResource(Res.string.new_recipe_unit_none), stringResource(Res.string.new_recipe_ingredient_unit)),
+                isDropdown = true,
+            ) { fieldModifier ->
+                UnitField(draft, number, error(IngredientPart.Unit), callbacks, fieldModifier)
+            },
+        )
         val noteSpoken = stringResource(Res.string.new_recipe_ingredient_note_spoken, number)
         val noteError = error(IngredientPart.Note)
         OutlinedTextField(
@@ -270,7 +259,7 @@ private fun UnitField(
             trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded) },
             supportingText = serverError?.let { { Text(it) } },
             isError = serverError != null,
-            singleLine = true,
+            // Not singleLine: a name too long for even the full width at 200% text wraps instead of being cut off.
             modifier = Modifier
                 .fillMaxWidth()
                 .menuAnchor(ExposedDropdownMenuAnchorType.PrimaryNotEditable),
@@ -293,10 +282,19 @@ private fun UnitField(
 /**
  * A field label that shows [text] ("Amount") and tells screen readers [spoken]
  * ("Amount, ingredient 2") instead, so each row's fields say which row they're in.
+ * It still gives its layout, which tests use to see whether it's cut off.
  */
 @Composable
 internal fun SpokenLabel(text: String, spoken: String) {
-    Text(text, Modifier.clearAndSetSemantics { contentDescription = spoken })
+    var layout by remember { mutableStateOf<TextLayoutResult?>(null) }
+    Text(
+        text,
+        Modifier.clearAndSetSemantics {
+            contentDescription = spoken
+            getTextLayoutResult { results -> layout?.let(results::add) ?: false }
+        },
+        onTextLayout = { layout = it },
+    )
 }
 
 /** The unit's full name as the picker lists it: "grams", "tablespoons". */

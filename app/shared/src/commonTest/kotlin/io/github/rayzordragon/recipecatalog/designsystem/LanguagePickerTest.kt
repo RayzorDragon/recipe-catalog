@@ -1,5 +1,8 @@
 package io.github.rayzordragon.recipecatalog.designsystem
 
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.ComposeUiTest
 import androidx.compose.ui.test.ExperimentalTestApi
@@ -22,12 +25,14 @@ import io.github.rayzordragon.recipecatalog.platform.FakeLanguageNames
 import io.github.rayzordragon.recipecatalog.platform.LanguageLabel
 import io.github.rayzordragon.recipecatalog.platform.label
 import io.github.rayzordragon.recipecatalog.platform.recipeLanguages
+import io.github.rayzordragon.recipecatalog.setContentInLongerText
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 import org.jetbrains.compose.resources.getString
 import recipecatalog.app.shared.generated.resources.Res
 import recipecatalog.app.shared.generated.resources.language_field_label
+import recipecatalog.app.shared.generated.resources.language_search_label
 import recipecatalog.app.shared.generated.resources.language_search_no_results
 import recipecatalog.app.shared.generated.resources.language_unknown
 
@@ -162,5 +167,28 @@ class LanguagePickerTest : ScreenTest() {
             }
         val words = shown.flatMap { it.split(' ', '/', ',', '(', ')') }.filter { it.isNotBlank() }
         assertTrue(words.none { it in codes }, "a language code is shown or spoken: $shown")
+    }
+
+    // Longer text, as in a translation (RC-70).
+
+    @Test
+    fun languageField_longerText_textFits() = runComposeUiTest {
+        var selected by mutableStateOf<LanguageLabel?>(names.label("pt-BR"))
+
+        val screen = setContentInLongerText { LanguageField(selected, languages = languages, onSelect = {}) }
+
+        listOf(names.label("pt-BR"), null).forEach {
+            selected = it
+            screen.assertTextFits()
+        }
+    }
+
+    @Test
+    fun languageList_nothingFoundInLongerText_textFits() = runComposeUiTest {
+        val screen = setContentInLongerText { LanguageList(languages = languages, selectedTag = "fr", onSelect = {}) }
+
+        onNodeWithText(getString(Res.string.language_search_label)).performTextInput("Klingon")
+
+        screen.assertTextFits()
     }
 }

@@ -1,5 +1,8 @@
 package io.github.rayzordragon.recipecatalog.recipes
 
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.semantics.ProgressBarRangeInfo
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.assertIsDisplayed
@@ -20,6 +23,7 @@ import io.github.rayzordragon.recipecatalog.Recipe
 import io.github.rayzordragon.recipecatalog.ScreenTest
 import io.github.rayzordragon.recipecatalog.assertNoTextCutOff
 import io.github.rayzordragon.recipecatalog.data.DataError
+import io.github.rayzordragon.recipecatalog.setContentInLongerText
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import org.jetbrains.compose.resources.getString
@@ -354,5 +358,77 @@ class RecipeListScreenTest : ScreenTest() {
 
         onNodeWithText("Closed for maintenance until noon.").assertIsDisplayed()
         onNodeWithText(getString(Res.string.retry)).assertIsDisplayed()
+    }
+
+    // Longer text, as in a translation (RC-70).
+
+    @Test
+    fun content_recipesTagsAndDraftsInLongerText_textFits() = runComposeUiTest {
+        val state = RecipeListUiState.Success(
+            listOf(pancakes),
+            tags = listOf("breakfast", "soup"),
+            canCreateRecipe = true,
+            unsavedDrafts = listOf(UnsavedDraft(null, ""), UnsavedDraft("b", "Soup")),
+        )
+
+        val screen = setContentInLongerText { RecipeListScreen(state, onRetry = {}, onRecipeClick = {}) }
+
+        screen.assertTextFits()
+    }
+
+    @Test
+    fun content_noRecipesInLongerText_textFits() = runComposeUiTest {
+        val screen = setContentInLongerText { RecipeListScreen(RecipeListUiState.Success(emptyList()), onRetry = {}, onRecipeClick = {}) }
+
+        screen.assertTextFits()
+    }
+
+    @Test
+    fun content_noRecipesSignedInInLongerText_textFits() = runComposeUiTest {
+        val state = RecipeListUiState.Success(emptyList(), canCreateRecipe = true)
+
+        val screen = setContentInLongerText { RecipeListScreen(state, onRetry = {}, onRecipeClick = {}) }
+
+        screen.assertTextFits()
+    }
+
+    @Test
+    fun content_filterMatchesNothingInLongerText_textFits() = runComposeUiTest {
+        val state = RecipeListUiState.Success(emptyList(), tags = listOf("soup"), selectedTag = "soup")
+
+        val screen = setContentInLongerText { RecipeListScreen(state, onRetry = {}, onRecipeClick = {}) }
+
+        screen.assertTextFits()
+    }
+
+    @Test
+    fun content_loadingInLongerText_textFits() = runComposeUiTest {
+        mainClock.autoAdvance = false // The spinner never stops turning.
+
+        val screen = setContentInLongerText { RecipeListScreen(RecipeListUiState.Loading(), onRetry = {}, onRecipeClick = {}) }
+
+        screen.assertTextFits()
+    }
+
+    @Test
+    fun content_loadErrorsInLongerText_textFits() = runComposeUiTest {
+        var error: DataError by mutableStateOf(DataError.Network)
+
+        val screen = setContentInLongerText { RecipeListScreen(RecipeListUiState.Error(error), onRetry = {}, onRecipeClick = {}) }
+
+        listOf(DataError.Network, DataError.Server, DataError.TooManyRequests).forEach {
+            error = it
+            screen.assertTextFits()
+        }
+    }
+
+    @Test
+    fun content_discardDraftInLongerText_textFits() = runComposeUiTest {
+        val state = RecipeListUiState.Success(listOf(soup), unsavedDrafts = listOf(UnsavedDraft(null, "Bread")))
+        val screen = setContentInLongerText { RecipeListScreen(state, onRetry = {}, onRecipeClick = {}) }
+
+        onNodeWithText(getString(Res.string.recipe_list_draft_discard)).performClick()
+
+        screen.assertTextFits()
     }
 }

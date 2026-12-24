@@ -30,6 +30,8 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.KeyboardType
 import io.github.rayzordragon.recipecatalog.FieldError
+import io.github.rayzordragon.recipecatalog.designsystem.FieldPair
+import io.github.rayzordragon.recipecatalog.designsystem.PairedField
 import io.github.rayzordragon.recipecatalog.designsystem.spacing
 import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.painterResource
@@ -214,7 +216,7 @@ private fun DetailsHeader(expanded: Boolean, onToggle: () -> Unit) {
 private fun SubHeading(text: StringResource) {
     Text(
         stringResource(text),
-        modifier = Modifier.padding(top = MaterialTheme.spacing.small).semantics { heading() },
+        modifier = Modifier.padding(vertical = MaterialTheme.spacing.small).semantics { heading() },
         style = MaterialTheme.typography.titleSmall,
     )
 }
@@ -244,24 +246,30 @@ private fun TimeField(
     }
     Column {
         Text(name, style = MaterialTheme.typography.bodyLarge)
-        Row(horizontalArrangement = Arrangement.spacedBy(MaterialTheme.spacing.small)) {
-            NumberField(
-                value = time.hours,
-                onValueChange = { onChange(kind, time.copy(hours = it)) },
-                label = stringResource(Res.string.new_recipe_time_hours),
-                spoken = stringResource(Res.string.new_recipe_time_hours_spoken, name),
-                isError = problem != null,
-                modifier = Modifier.weight(1f),
-            )
-            NumberField(
-                value = time.minutes,
-                onValueChange = { onChange(kind, time.copy(minutes = it)) },
-                label = stringResource(Res.string.new_recipe_time_minutes),
-                spoken = stringResource(Res.string.new_recipe_time_minutes_spoken, name),
-                isError = problem != null,
-                modifier = Modifier.weight(1f),
-            )
-        }
+        val hours = stringResource(Res.string.new_recipe_time_hours)
+        val minutes = stringResource(Res.string.new_recipe_time_minutes)
+        FieldPair(
+            PairedField(listOf(hours)) { fieldModifier ->
+                NumberField(
+                    value = time.hours,
+                    onValueChange = { onChange(kind, time.copy(hours = it)) },
+                    label = hours,
+                    spoken = stringResource(Res.string.new_recipe_time_hours_spoken, name),
+                    isError = problem != null,
+                    modifier = fieldModifier,
+                )
+            },
+            PairedField(listOf(minutes)) { fieldModifier ->
+                NumberField(
+                    value = time.minutes,
+                    onValueChange = { onChange(kind, time.copy(minutes = it)) },
+                    label = minutes,
+                    spoken = stringResource(Res.string.new_recipe_time_minutes_spoken, name),
+                    isError = problem != null,
+                    modifier = fieldModifier,
+                )
+            },
+        )
         // Lined up with the supporting text under other fields.
         Column(Modifier.padding(start = MaterialTheme.spacing.medium)) {
             when {
