@@ -172,7 +172,7 @@ private fun FormContent(
             value = uiState.title,
             onValueChange = onTitleChange,
             label = Res.string.new_recipe_field_title,
-            serverError = uiState.serverErrors[FormField.Title],
+            serverError = uiState.serverErrors[FormField.Title]?.text(),
             hint = Res.string.new_recipe_required.takeIf { MissingField.Title in missing },
             capitalization = KeyboardCapitalization.Words,
         )
@@ -180,7 +180,7 @@ private fun FormContent(
             value = uiState.servings,
             onValueChange = onServingsChange,
             label = Res.string.new_recipe_field_servings,
-            serverError = uiState.serverErrors[FormField.Servings],
+            serverError = uiState.serverErrors[FormField.Servings]?.text(),
             hint = when {
                 MissingField.Servings in missing -> Res.string.new_recipe_required
                 MissingField.ServingsNotANumber in missing -> Res.string.new_recipe_servings_not_a_number
@@ -193,10 +193,10 @@ private fun FormContent(
             languages = uiState.languages,
             onSelect = onLanguageChange,
         )
-        uiState.serverErrors[FormField.Language]?.let { ErrorText(it) }
+        uiState.serverErrors[FormField.Language]?.let { ErrorText(it.text()) }
 
         SectionHeading(Res.string.recipe_ingredients_heading)
-        uiState.serverErrors[FormField.Ingredients]?.let { ErrorText(it) }
+        uiState.serverErrors[FormField.Ingredients]?.let { ErrorText(it.text()) }
         IngredientEditor(
             ingredients = uiState.ingredients,
             serverErrors = uiState.serverErrors,
@@ -206,7 +206,7 @@ private fun FormContent(
         AddRowButton(Res.string.new_recipe_add_ingredient, onAddIngredient)
 
         SectionHeading(Res.string.recipe_steps_heading)
-        uiState.serverErrors[FormField.Steps]?.let { ErrorText(it) }
+        uiState.serverErrors[FormField.Steps]?.let { ErrorText(it.text()) }
         StepEditor(
             steps = uiState.steps,
             serverErrors = uiState.serverErrors,
@@ -250,15 +250,16 @@ private fun ConflictDialog(onKeepMine: () -> Unit, onLoadSaved: () -> Unit, onDi
 /** Why saving failed when it wasn't one field: offline, signed out, or fields the form doesn't show. */
 @Composable
 private fun FormErrors(uiState: RecipeFormUiState) {
-    val message = when (uiState.error) {
+    val message = when (val error = uiState.error) {
         null -> null
-        DataError.Network -> Res.string.new_recipe_error_network
-        DataError.Unauthorized -> Res.string.new_recipe_error_signed_out
-        DataError.TooManyRequests -> Res.string.error_too_many_requests
-        else -> Res.string.new_recipe_error_failed
+        DataError.Network -> stringResource(Res.string.new_recipe_error_network)
+        DataError.Unauthorized -> stringResource(Res.string.new_recipe_error_signed_out)
+        DataError.TooManyRequests -> stringResource(Res.string.error_too_many_requests)
+        is DataError.Rejected -> error.message
+        else -> stringResource(Res.string.new_recipe_error_failed)
     }
-    message?.let { ErrorText(stringResource(it)) }
-    uiState.otherErrors.forEach { ErrorText(it) }
+    message?.let { ErrorText(it) }
+    uiState.otherErrors.forEach { ErrorText(it.text()) }
 }
 
 @Composable

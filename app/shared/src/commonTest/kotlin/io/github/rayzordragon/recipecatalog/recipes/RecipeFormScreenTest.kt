@@ -1,13 +1,18 @@
 package io.github.rayzordragon.recipecatalog.recipes
 
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.assert
+import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
@@ -18,6 +23,7 @@ import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isDialog
 import androidx.compose.ui.test.isPopup
+import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
@@ -26,6 +32,8 @@ import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.runComposeUiTest
 import io.github.rayzordragon.recipecatalog.AtTextScale
+import io.github.rayzordragon.recipecatalog.FieldError
+import io.github.rayzordragon.recipecatalog.FieldErrorCode
 import io.github.rayzordragon.recipecatalog.IngredientUnit
 import io.github.rayzordragon.recipecatalog.LARGEST_SUPPORTED_TEXT_SCALE
 import io.github.rayzordragon.recipecatalog.Recipe
@@ -58,6 +66,8 @@ import recipecatalog.app.shared.generated.resources.new_recipe_equipment_label
 import recipecatalog.app.shared.generated.resources.new_recipe_equipment_remove
 import recipecatalog.app.shared.generated.resources.new_recipe_error_network
 import recipecatalog.app.shared.generated.resources.new_recipe_error_signed_out
+import recipecatalog.app.shared.generated.resources.new_recipe_error_source_empty
+import recipecatalog.app.shared.generated.resources.new_recipe_error_unit
 import recipecatalog.app.shared.generated.resources.new_recipe_field_servings
 import recipecatalog.app.shared.generated.resources.new_recipe_field_title
 import recipecatalog.app.shared.generated.resources.new_recipe_field_yield
@@ -231,11 +241,11 @@ class RecipeFormScreenTest : ScreenTest() {
     fun content_serverRejectedFields_showsEachNextToItsField() = runComposeUiTest {
         val state = filled.copy(
             serverErrors = mapOf(
-                FormField.Servings to "Servings must be at most 100.",
-                FormField.Ingredient(1, IngredientPart.Name) to "Name is too long.",
-                FormField.Ingredient(0, IngredientPart.Unit) to "Unknown unit.",
+                FormField.Servings to FieldError("field", "Servings must be at most 100."),
+                FormField.Ingredient(1, IngredientPart.Name) to FieldError("field", "Name is too long."),
+                FormField.Ingredient(0, IngredientPart.Unit) to FieldError("field", "Unknown unit."),
             ),
-            otherErrors = listOf("Yield can't be empty."),
+            otherErrors = listOf(FieldError("field", "Yield can't be empty.")),
         )
 
         setContent { RecipeFormScreen(state, onBack = {}) }
@@ -423,8 +433,8 @@ class RecipeFormScreenTest : ScreenTest() {
                         steps = listOf(StepDraft(key = 0, text = "Preheat the oven to 200°C.\nRoast the tomatoes and peppers.")),
                         splitOffer = 0,
                         serverErrors = mapOf(
-                            FormField.Title to "Title must be at most 120 characters.",
-                            FormField.Step(0) to "A step must be at most 2000 characters.",
+                            FormField.Title to FieldError("field", "Title must be at most 120 characters."),
+                            FormField.Step(0) to FieldError("field", "A step must be at most 2000 characters."),
                         ),
                     ),
                     onBack = {},
@@ -626,7 +636,7 @@ class RecipeFormScreenTest : ScreenTest() {
                 total = DurationDraft(minutes = "20"),
                 cook = DurationDraft(hours = "1.5"),
             ),
-            serverErrors = mapOf(FormField.Equipment(0) to "Equipment must be at most 200 characters."),
+            serverErrors = mapOf(FormField.Equipment(0) to FieldError("field", "Equipment must be at most 200 characters.")),
         )
         setContent { AtTextScale(LARGEST_SUPPORTED_TEXT_SCALE) { RecipeFormScreen(state, onBack = {}) } }
 
@@ -747,6 +757,56 @@ class RecipeFormScreenTest : ScreenTest() {
         }
 
         onNodeWithText(getString(Res.string.recipe_form_restored)).assertIsDisplayed()
+        assertNoTextCutOff()
+    }
+
+    @Test
+    fun content_serverRejectedFieldsWithKnownCodes_showsTheAppsOwnText() = runComposeUiTest {
+        val state = filled.copy(
+            serverErrors = mapOf(
+                FormField.Servings to FieldError("servings", FieldErrorCode.INVALID_SERVINGS, "Server text 1"),
+                FormField.Ingredient(0, IngredientPart.Unit) to FieldError("ingredients[0].unit", FieldErrorCode.INVALID_UNIT, "Server text 2"),
+            ),
+            otherErrors = listOf(FieldError("source", FieldErrorCode.SOURCE_EMPTY, "Server text 3")),
+        )
+
+        setContent { RecipeFormScreen(state, onBack = {}) }
+
+        onNodeWithText(getString(Res.string.new_recipe_error_source_empty)).assertIsDisplayed()
+        onNodeWithText(getString(Res.string.new_recipe_servings_not_a_number)).performScrollTo().assertIsDisplayed()
+        onNodeWithText(getString(Res.string.new_recipe_error_unit)).performScrollTo().assertIsDisplayed()
+        onAllNodesWithText("Server text", substring = true).assertCountEquals(0)
+    }
+
+    @Test
+    fun content_serverRejectedAFieldWithAnUnknownCode_showsTheServersText() = runComposeUiTest {
+        val error = FieldError("title", "Title must be at most 120 characters.", code = "TITLE_TOO_LONG")
+
+        setContent { RecipeFormScreen(filled.copy(serverErrors = mapOf(FormField.Title to error)), onBack = {}) }
+
+        onNodeWithText("Title must be at most 120 characters.").assertIsDisplayed()
+    }
+
+    @Test
+    fun content_rejectedForAReasonTheAppDoesNotKnow_showsTheServersText() = runComposeUiTest {
+        val state = filled.copy(error = DataError.Rejected("You've reached today's limit."))
+
+        setContent { RecipeFormScreen(state, onBack = {}) }
+
+        onNodeWithText("You've reached today's limit.").assertIsDisplayed()
+    }
+
+    @Test
+    fun content_everyKnownCodeAt200Percent_cutsNoTextOff() = runComposeUiTest {
+        val errors = FieldErrorCode.entries.map { FieldError("field", it, "Server text") }
+
+        setContent {
+            AtTextScale(LARGEST_SUPPORTED_TEXT_SCALE) {
+                Column(Modifier.verticalScroll(rememberScrollState())) { errors.forEach { ErrorText(it.text()) } }
+            }
+        }
+
+        onAllNodesWithText("Server text").assertCountEquals(0)
         assertNoTextCutOff()
     }
 }

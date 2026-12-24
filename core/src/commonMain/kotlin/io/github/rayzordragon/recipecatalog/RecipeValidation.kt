@@ -1,15 +1,5 @@
 package io.github.rayzordragon.recipecatalog
 
-import kotlinx.serialization.Serializable
-
-/** A problem with one field of a recipe. [field] is its path, e.g. `ingredients[2].unit`. */
-@Serializable
-data class FieldError(val field: String, val message: String)
-
-/** The body of the API's 400 responses: every invalid field of the request. */
-@Serializable
-data class ValidationErrors(val errors: List<FieldError>)
-
 /**
  * Checks the recipe's structured fields. Returns every problem found, or an
  * empty list if it's valid. The server runs this before saving; the recipe
@@ -17,41 +7,43 @@ data class ValidationErrors(val errors: List<FieldError>)
  */
 fun Recipe.validate(): List<FieldError> = buildList {
     if (title.isBlank()) {
-        add(FieldError("title", "Title is required."))
+        add(FieldError("title", FieldErrorCode.TITLE_REQUIRED, "Title is required."))
     }
     if (ingredients.isEmpty()) {
-        add(FieldError("ingredients", "At least one ingredient is required."))
+        add(FieldError("ingredients", FieldErrorCode.INGREDIENT_REQUIRED, "At least one ingredient is required."))
     }
     ingredients.forEachIndexed { index, ingredient -> addAll(ingredient.validate("ingredients[$index]")) }
     if (steps.isEmpty()) {
-        add(FieldError("steps", "At least one step is required."))
+        add(FieldError("steps", FieldErrorCode.STEP_REQUIRED, "At least one step is required."))
     }
     steps.forEachIndexed { index, step ->
-        if (step.isBlank()) add(FieldError("steps[$index]", "A step can't be empty."))
+        if (step.isBlank()) add(FieldError("steps[$index]", FieldErrorCode.STEP_EMPTY, "A step can't be empty."))
     }
     when {
-        servings == null -> add(FieldError("servings", "Servings is required."))
-        servings < 1 -> add(FieldError("servings", "Servings must be a whole number of at least 1."))
+        servings == null -> add(FieldError("servings", FieldErrorCode.SERVINGS_REQUIRED, "Servings is required."))
+        servings < 1 -> add(FieldError("servings", FieldErrorCode.INVALID_SERVINGS, "Servings must be a whole number of at least 1."))
     }
     if (yieldLabel != null && yieldLabel.isBlank()) {
-        add(FieldError("yield", "Yield can't be empty. Leave it out instead."))
+        add(FieldError("yield", FieldErrorCode.YIELD_EMPTY, "Yield can't be empty. Leave it out instead."))
     }
     equipment.forEachIndexed { index, item ->
-        if (item.isBlank()) add(FieldError("equipment[$index]", "Equipment can't be empty."))
+        if (item.isBlank()) add(FieldError("equipment[$index]", FieldErrorCode.EQUIPMENT_EMPTY, "Equipment can't be empty."))
     }
     tags.forEachIndexed { index, tag ->
-        if (tag.isBlank()) add(FieldError("tags[$index]", "A tag can't be empty."))
+        if (tag.isBlank()) add(FieldError("tags[$index]", FieldErrorCode.TAG_EMPTY, "A tag can't be empty."))
     }
     listOf("prepMinutes" to prepMinutes, "cookMinutes" to cookMinutes, "totalMinutes" to totalMinutes)
         .forEach { (field, minutes) ->
-            if (minutes != null && minutes < 0) add(FieldError(field, "Time must be a whole number of minutes, 0 or more."))
+            if (minutes != null && minutes < 0) {
+                add(FieldError(field, FieldErrorCode.INVALID_TIME, "Time must be a whole number of minutes, 0 or more."))
+            }
         }
     val sum = (prepMinutes ?: 0) + (cookMinutes ?: 0)
     if (totalMinutes != null && totalMinutes >= 0 && totalMinutes < sum) {
-        add(FieldError("totalMinutes", "Total time can't be less than prep and cook time together ($sum minutes)."))
+        add(FieldError("totalMinutes", FieldErrorCode.TOTAL_TIME_TOO_SHORT, "Total time can't be less than prep and cook time together ($sum minutes)."))
     }
     if (!LANGUAGE_TAG.matches(language)) {
-        add(FieldError("language", "Language must be a code like \"en\" or \"pt-BR\"."))
+        add(FieldError("language", FieldErrorCode.INVALID_LANGUAGE, "Language must be a code like \"en\" or \"pt-BR\"."))
     }
     source?.let { addAll(it.validate("source")) }
 }
@@ -74,29 +66,29 @@ fun isWebUrl(url: String): Boolean = WEB_URL.matches(url)
 
 private fun RecipeSource.validate(path: String): List<FieldError> = buildList {
     if (name.isNullOrBlank() && author.isNullOrBlank() && url.isNullOrBlank()) {
-        add(FieldError(path, "A source needs a name, an author or a URL. Leave it out otherwise."))
+        add(FieldError(path, FieldErrorCode.SOURCE_EMPTY, "A source needs a name, an author or a URL. Leave it out otherwise."))
     }
     if (url != null && !isWebUrl(url)) {
-        add(FieldError("$path.url", "URL must be a web address starting with http:// or https://."))
+        add(FieldError("$path.url", FieldErrorCode.INVALID_SOURCE_URL, "URL must be a web address starting with http:// or https://."))
     }
 }
 
 private fun Ingredient.validate(path: String): List<FieldError> = buildList {
     if (name.isBlank()) {
-        add(FieldError("$path.name", "Name is required."))
+        add(FieldError("$path.name", FieldErrorCode.INGREDIENT_NAME_REQUIRED, "Name is required."))
     }
     if (quantity != null && !(quantity.isFinite() && quantity > 0)) {
-        add(FieldError("$path.quantity", "Quantity must be a number greater than 0."))
+        add(FieldError("$path.quantity", FieldErrorCode.INVALID_QUANTITY, "Quantity must be a number greater than 0."))
     }
     if (unit != null) {
         if (IngredientUnit.fromCode(unit) == null) {
             val codes = IngredientUnit.entries.joinToString { it.code }
-            add(FieldError("$path.unit", "Unknown unit \"$unit\". Use one of: $codes."))
+            add(FieldError("$path.unit", FieldErrorCode.INVALID_UNIT, "Unknown unit \"$unit\". Use one of: $codes."))
         } else if (quantity == null) {
-            add(FieldError("$path.unit", "A unit needs a quantity."))
+            add(FieldError("$path.unit", FieldErrorCode.UNIT_NEEDS_QUANTITY, "A unit needs a quantity."))
         }
     }
     if (recipeId != null && recipeId.isBlank()) {
-        add(FieldError("$path.recipeId", "A linked recipe needs an id. Leave it out for a plain ingredient."))
+        add(FieldError("$path.recipeId", FieldErrorCode.LINKED_RECIPE_ID_EMPTY, "A linked recipe needs an id. Leave it out for a plain ingredient."))
     }
 }

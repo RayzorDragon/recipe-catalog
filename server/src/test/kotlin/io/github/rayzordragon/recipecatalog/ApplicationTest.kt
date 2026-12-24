@@ -170,7 +170,7 @@ class ApplicationTest {
         }
 
         assertEquals(HttpStatusCode.BadRequest, response.status)
-        val errors = Json.decodeFromString<ValidationErrors>(response.bodyAsText()).errors
+        val errors = Json.decodeFromString<ApiError>(response.bodyAsText()).errors
         assertEquals(listOf("steps[1]"), errors.map { it.field })
     }
 
@@ -185,12 +185,12 @@ class ApplicationTest {
         }
 
         assertEquals(listOf(HttpStatusCode.BadRequest, HttpStatusCode.BadRequest), statuses.map { it.status })
-        val fields = statuses.map { Json.decodeFromString<ValidationErrors>(it.bodyAsText()).errors.map(FieldError::field) }
+        val fields = statuses.map { Json.decodeFromString<ApiError>(it.bodyAsText()).errors.map(FieldError::field) }
         assertEquals(listOf(listOf("servings"), listOf("servings")), fields)
     }
 
     @Test
-    fun receiveValidRecipe_servingsNotAWholeNumber_responds400() = testValidation {
+    fun receiveValidRecipe_servingsNotAWholeNumber_responds400WithACode() = testValidation {
         val body = """{"id":"a","title":"A","body":"","ingredients":[{"name":"milk"}],"steps":["Pour."],"servings":2.5}"""
 
         val response = client.post("/validate") {
@@ -199,6 +199,7 @@ class ApplicationTest {
         }
 
         assertEquals(HttpStatusCode.BadRequest, response.status)
+        assertEquals(ApiError(ApiErrorCode.INVALID_REQUEST), Json.decodeFromString<ApiError>(response.bodyAsText()))
     }
 
     @Test
@@ -211,7 +212,7 @@ class ApplicationTest {
         }
 
         assertEquals(HttpStatusCode.BadRequest, response.status)
-        val errors = Json.decodeFromString<ValidationErrors>(response.bodyAsText()).errors
+        val errors = Json.decodeFromString<ApiError>(response.bodyAsText()).errors
         assertEquals(listOf("language"), errors.map { it.field })
     }
 
@@ -237,8 +238,9 @@ class ApplicationTest {
         }
 
         assertEquals(HttpStatusCode.BadRequest, response.status)
-        val errors = Json.decodeFromString<ValidationErrors>(response.bodyAsText()).errors
+        val errors = Json.decodeFromString<ApiError>(response.bodyAsText()).errors
         assertEquals(listOf("ingredients[0].unit"), errors.map { it.field })
+        assertEquals(listOf<String?>("INVALID_UNIT"), errors.map { it.code })
     }
 
     @Test
@@ -276,7 +278,7 @@ class ApplicationTest {
         }
 
         assertEquals(HttpStatusCode.BadRequest, response.status)
-        assertEquals(listOf("totalMinutes"), Json.decodeFromString<ValidationErrors>(response.bodyAsText()).errors.map { it.field })
+        assertEquals(listOf("totalMinutes"), Json.decodeFromString<ApiError>(response.bodyAsText()).errors.map { it.field })
     }
 
     /** The app plus a stand-in route that only calls [receiveValidRecipe], as `POST /recipes` does. */

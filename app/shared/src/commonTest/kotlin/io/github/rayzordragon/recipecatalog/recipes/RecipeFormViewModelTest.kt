@@ -1,6 +1,7 @@
 package io.github.rayzordragon.recipecatalog.recipes
 
 import io.github.rayzordragon.recipecatalog.FieldError
+import io.github.rayzordragon.recipecatalog.FieldErrorCode
 import io.github.rayzordragon.recipecatalog.Ingredient
 import io.github.rayzordragon.recipecatalog.Recipe
 import io.github.rayzordragon.recipecatalog.RecipeSource
@@ -222,12 +223,27 @@ class RecipeFormViewModelTest {
                 FormField.Ingredient(2, IngredientPart.Quantity) to "Too much.",
                 FormField.Step(0) to "A step can't be empty.",
             ),
-            state.serverErrors,
+            state.serverErrors.mapValues { it.value.message },
         )
-        assertEquals(listOf("Body must be empty."), state.otherErrors)
+        assertEquals(listOf("Body must be empty."), state.otherErrors.map(FieldError::message))
         assertEquals(" Tomato Soup ", state.title)
         assertEquals(listOf("tomatoes", "", "basil"), state.ingredients.map(IngredientDraft::name))
         assertNull(state.savedRecipeId)
+    }
+
+    @Test
+    fun save_serverRejectsAFieldWithACode_keepsTheCodeForTheScreen() = runTest(dispatcher) {
+        val loop = FieldError("ingredients[0].recipeId", FieldErrorCode.LINK_LOOP, "Links back.")
+        val viewModel = RecipeFormViewModel(
+            null, failingWith(DataError.Invalid(listOf(loop))), FakeLanguageNames(), drafts, cook, FakeNumberFormat(),
+        )
+        viewModel.fillIn()
+
+        viewModel.save()
+
+        advanceUntilIdle()
+        val expected = mapOf<FormField, FieldError>(FormField.Ingredient(0, IngredientPart.Name) to loop)
+        assertEquals(expected, viewModel.uiState.value.serverErrors)
     }
 
     @Test
@@ -242,7 +258,7 @@ class RecipeFormViewModelTest {
 
         viewModel.setServings("6")
 
-        assertEquals(mapOf<FormField, String>(FormField.Title to "Too long."), viewModel.uiState.value.serverErrors)
+        assertEquals(mapOf<FormField, String>(FormField.Title to "Too long."), viewModel.uiState.value.serverErrors.mapValues { it.value.message })
     }
 
     @Test
@@ -399,7 +415,7 @@ class RecipeFormViewModelTest {
         advanceUntilIdle()
         assertEquals(
             mapOf<FormField, String>(FormField.Ingredient(1, IngredientPart.Unit) to "Unknown unit."),
-            viewModel.uiState.value.serverErrors,
+            viewModel.uiState.value.serverErrors.mapValues { it.value.message },
         )
     }
 
@@ -471,7 +487,7 @@ class RecipeFormViewModelTest {
         viewModel.save()
 
         advanceUntilIdle()
-        assertEquals(mapOf<FormField, String>(FormField.Step(2) to "Too long."), viewModel.uiState.value.serverErrors)
+        assertEquals(mapOf<FormField, String>(FormField.Step(2) to "Too long."), viewModel.uiState.value.serverErrors.mapValues { it.value.message })
     }
 
     @Test
@@ -956,7 +972,7 @@ class RecipeFormViewModelTest {
                 FormField.Equipment(1) to "Bad item.",
                 FormField.SourceUrl to "Bad URL.",
             ),
-            state.serverErrors,
+            state.serverErrors.mapValues { it.value.message },
         )
         assertEquals(emptyList(), state.otherErrors)
     }

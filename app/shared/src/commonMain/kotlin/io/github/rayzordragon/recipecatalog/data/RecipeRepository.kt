@@ -1,11 +1,9 @@
 package io.github.rayzordragon.recipecatalog.data
 
 import io.github.rayzordragon.recipecatalog.Recipe
-import io.github.rayzordragon.recipecatalog.ValidationErrors
 import io.github.rayzordragon.recipecatalog.platform.AuthService
 import io.ktor.client.HttpClient
 import io.ktor.client.call.body
-import io.ktor.client.plugins.ClientRequestException
 import io.ktor.client.request.HttpRequestBuilder
 import io.ktor.client.request.bearerAuth
 import io.ktor.client.request.get
@@ -14,7 +12,6 @@ import io.ktor.client.request.post
 import io.ktor.client.request.put
 import io.ktor.client.request.setBody
 import io.ktor.http.ContentType
-import io.ktor.http.HttpStatusCode
 import io.ktor.http.appendEncodedPathSegments
 import io.ktor.http.contentType
 import io.ktor.http.encodeURLParameter
@@ -103,36 +100,23 @@ class KtorRecipeRepository(
 
     override suspend fun createRecipe(recipe: Recipe): Recipe = runCatchingData {
         val token = authService.idToken() ?: throw DataException(DataError.Unauthorized)
-        val created: Recipe = try {
-            client.post("$baseUrl/recipes") {
-                bearerAuth(token)
-                contentType(ContentType.Application.Json)
-                setBody(recipe)
-            }.body()
-        } catch (e: ClientRequestException) {
-            if (e.response.status != HttpStatusCode.BadRequest) throw e
-            throw DataException(DataError.Invalid(e.response.body<ValidationErrors>().errors), e)
-        }
+        val created: Recipe = client.post("$baseUrl/recipes") {
+            bearerAuth(token)
+            contentType(ContentType.Application.Json)
+            setBody(recipe)
+        }.body()
         _changes.tryEmit(Unit)
         created
     }
 
     override suspend fun updateRecipe(recipe: Recipe): Recipe = runCatchingData {
         val token = authService.idToken() ?: throw DataException(DataError.Unauthorized)
-        val saved: Recipe = try {
-            client.put(baseUrl) {
-                recipeUrl(recipe.id)
-                bearerAuth(token)
-                contentType(ContentType.Application.Json)
-                setBody(recipe)
-            }.body()
-        } catch (e: ClientRequestException) {
-            when (e.response.status) {
-                HttpStatusCode.BadRequest -> throw DataException(DataError.Invalid(e.response.body<ValidationErrors>().errors), e)
-                HttpStatusCode.Conflict -> throw DataException(DataError.Conflict(e.response.body<Recipe>()), e)
-                else -> throw e
-            }
-        }
+        val saved: Recipe = client.put(baseUrl) {
+            recipeUrl(recipe.id)
+            bearerAuth(token)
+            contentType(ContentType.Application.Json)
+            setBody(recipe)
+        }.body()
         _changes.tryEmit(Unit)
         saved
     }

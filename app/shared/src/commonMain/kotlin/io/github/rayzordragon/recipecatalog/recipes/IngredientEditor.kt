@@ -38,6 +38,7 @@ import androidx.compose.ui.semantics.customActions
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
+import io.github.rayzordragon.recipecatalog.FieldError
 import io.github.rayzordragon.recipecatalog.IngredientUnit
 import io.github.rayzordragon.recipecatalog.designsystem.spacing
 import io.github.rayzordragon.recipecatalog.platform.LocalNumberFormat
@@ -97,7 +98,7 @@ private const val UNIT_WEIGHT = 2f
 @Composable
 fun IngredientEditor(
     ingredients: List<IngredientDraft>,
-    serverErrors: Map<FormField, String>,
+    serverErrors: Map<FormField, FieldError>,
     showRequired: Boolean,
     callbacks: IngredientEditorCallbacks,
 ) {
@@ -141,13 +142,14 @@ private fun IngredientFields(
     draft: IngredientDraft,
     index: Int,
     count: Int,
-    serverErrors: Map<FormField, String>,
+    serverErrors: Map<FormField, FieldError>,
     showRequired: Boolean,
     callbacks: IngredientEditorCallbacks,
     modifier: Modifier = Modifier,
 ) {
     val number = (index + 1).toString()
-    fun error(part: IngredientPart) = serverErrors[FormField.Ingredient(draft.key, part)]
+    @Composable
+    fun error(part: IngredientPart) = serverErrors[FormField.Ingredient(draft.key, part)]?.text()
     val moveUp = stringResource(Res.string.new_recipe_move_up)
     val moveDown = stringResource(Res.string.new_recipe_move_down)
     Column(modifier, verticalArrangement = Arrangement.spacedBy(MaterialTheme.spacing.small)) {

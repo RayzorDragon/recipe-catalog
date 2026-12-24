@@ -82,7 +82,7 @@ class RecipeValidationTest {
 
         val errors = recipe.validate()
 
-        assertEquals(listOf(FieldError("servings", "Servings is required.")), errors)
+        assertEquals(listOf(FieldError("servings", FieldErrorCode.SERVINGS_REQUIRED, "Servings is required.")), errors)
     }
 
     @Test
@@ -109,7 +109,7 @@ class RecipeValidationTest {
 
         val errors = recipe.validate()
 
-        assertEquals(listOf(FieldError("steps", "At least one step is required.")), errors)
+        assertEquals(listOf(FieldError("steps", FieldErrorCode.STEP_REQUIRED, "At least one step is required.")), errors)
     }
 
     @Test
@@ -182,7 +182,7 @@ class RecipeValidationTest {
 
         val errors = recipe.validate()
 
-        assertEquals(listOf(FieldError("ingredients[0].unit", "A unit needs a quantity.")), errors)
+        assertEquals(listOf(FieldError("ingredients[0].unit", FieldErrorCode.UNIT_NEEDS_QUANTITY, "A unit needs a quantity.")), errors)
     }
 
     @Test
@@ -236,7 +236,7 @@ class RecipeValidationTest {
 
         val errors = recipes.map { it.validate() }
 
-        assertEquals(List(2) { listOf(FieldError("title", "Title is required.")) }, errors)
+        assertEquals(List(2) { listOf(FieldError("title", FieldErrorCode.TITLE_REQUIRED, "Title is required.")) }, errors)
     }
 
     @Test
@@ -245,7 +245,7 @@ class RecipeValidationTest {
 
         val errors = recipe.validate()
 
-        assertEquals(listOf(FieldError("ingredients", "At least one ingredient is required.")), errors)
+        assertEquals(listOf(FieldError("ingredients", FieldErrorCode.INGREDIENT_REQUIRED, "At least one ingredient is required.")), errors)
     }
 
     @Test
@@ -264,5 +264,38 @@ class RecipeValidationTest {
         val results = urls.map(::isWebUrl)
 
         assertEquals(listOf(false, false, false, false, false), results)
+    }
+
+    @Test
+    fun validate_everyKindOfProblem_givesEachItsOwnCode() {
+        val recipes = listOf(
+            Recipe("a", "", language = "english", source = RecipeSource(url = "")),
+            valid.copy(
+                ingredients = listOf(Ingredient("", quantity = 0.0, unit = "cups", recipeId = ""), Ingredient("salt", unit = "pinch")),
+                steps = listOf(""),
+                servings = 0,
+                yieldLabel = "",
+                equipment = listOf(""),
+                tags = listOf(""),
+                prepMinutes = -1,
+                cookMinutes = 5,
+                totalMinutes = 1,
+            ),
+        )
+
+        val codes = recipes.flatMap { it.validate() }.map { it.code }
+
+        // Only the server can tell whether links make a loop.
+        val expected = FieldErrorCode.entries - FieldErrorCode.LINK_LOOP
+        assertEquals(expected.map { it.name }.sorted(), codes.map { it.orEmpty() }.sorted())
+    }
+
+    @Test
+    fun fromName_codeAddedLater_returnsNull() {
+        val names = listOf("INVALID_UNIT", "ADDED_LATER")
+
+        val codes = names.map { FieldErrorCode.fromName(it) }
+
+        assertEquals(listOf(FieldErrorCode.INVALID_UNIT, null), codes)
     }
 }

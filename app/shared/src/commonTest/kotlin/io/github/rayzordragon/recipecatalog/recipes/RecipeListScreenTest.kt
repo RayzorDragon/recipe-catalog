@@ -345,4 +345,14 @@ class RecipeListScreenTest : ScreenTest() {
 
         assertNoTextCutOff()
     }
+
+    @Test
+    fun content_rejectedForAReasonTheAppDoesNotKnow_showsTheServersTextAndOffersRetry() = runComposeUiTest {
+        val error = DataError.Rejected("Closed for maintenance until noon.")
+
+        setContent { RecipeListScreen(RecipeListUiState.Error(error), onRetry = {}, onRecipeClick = {}) }
+
+        onNodeWithText("Closed for maintenance until noon.").assertIsDisplayed()
+        onNodeWithText(getString(Res.string.retry)).assertIsDisplayed()
+    }
 }

@@ -2,6 +2,9 @@ package io.github.rayzordragon.recipecatalog.data
 
 import io.github.rayzordragon.recipecatalog.FieldError
 import io.github.rayzordragon.recipecatalog.Recipe
+import io.github.rayzordragon.recipecatalog.ApiError
+import io.github.rayzordragon.recipecatalog.ApiErrorCode
+import io.ktor.client.call.body
 import io.ktor.client.plugins.ResponseException
 import io.ktor.http.HttpStatusCode
 import kotlinx.serialization.SerializationException
@@ -38,6 +41,12 @@ sealed interface DataError {
      */
     data class Conflict(val current: Recipe) : DataError
 
+    /**
+     * The server turned the request down for a reason this version of the app
+     * doesn't know (RC-68). [message] is the server's own text, in English.
+     */
+    data class Rejected(val message: String) : DataError
+
     /** The server failed or answered with something the app can't read. */
     data object Server : DataError
 }
@@ -61,15 +70,41 @@ internal suspend fun <T> runCatchingData(block: suspend () -> T): T =
         throw DataException(e.toDataError(), e)
     }
 
-private fun Exception.toDataError(): DataError = when (this) {
-    is ResponseException -> when (response.status) {
-        HttpStatusCode.TooManyRequests -> DataError.TooManyRequests
-        HttpStatusCode.Unauthorized, HttpStatusCode.Forbidden -> DataError.Unauthorized
-        HttpStatusCode.NotFound -> DataError.NotFound
-        else -> DataError.Server
-    }
+private suspend fun Exception.toDataError(): DataError = when (this) {
+    is ResponseException -> toDataError(apiError())
     is SerializationException, is ContentConvertException -> DataError.Server
     // Engine errors differ by platform (OkHttp's IOException, Darwin's
     // NSError wrapper, timeouts); all mean the server wasn't reached.
     else -> DataError.Network
 }
+
+/**
+ * Sorts an error answer by what its [body] holds, then by its status. A code
+ * this app doesn't know wins over the status: the server's text says more
+ * than a guess.
+ */
+private fun ResponseException.toDataError(body: ApiError?): DataError {
+    val current = body?.current
+    val code = body?.code
+    return when {
+        body != null && body.errors.isNotEmpty() -> DataError.Invalid(body.errors)
+        current != null -> DataError.Conflict(current)
+        code != null && ApiErrorCode.fromName(code) == null && body.message.isNotBlank() -> DataError.Rejected(body.message)
+        else -> when (response.status) {
+            HttpStatusCode.TooManyRequests -> DataError.TooManyRequests
+            HttpStatusCode.Unauthorized, HttpStatusCode.Forbidden -> DataError.Unauthorized
+            HttpStatusCode.NotFound -> DataError.NotFound
+            else -> DataError.Server
+        }
+    }
+}
+
+/** The answer's [ApiError], or null when it has none, such as a proxy's error page. */
+private suspend fun ResponseException.apiError(): ApiError? =
+    try {
+        response.body<ApiError>()
+    } catch (e: CancellationException) {
+        throw e
+    } catch (_: Exception) {
+        null
+    }

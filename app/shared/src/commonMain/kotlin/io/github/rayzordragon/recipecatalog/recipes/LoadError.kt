@@ -22,14 +22,16 @@ internal enum class LoadSubject { Recipes, Recipe }
 /**
  * Why [subject] didn't load, with Retry. The message says whether the server
  * couldn't be reached or answered with an error (RC-62). A recipe that no
- * longer exists offers no retry. Retrying is always the user's choice;
+ * longer exists offers no retry. A reason this app doesn't know shows in the
+ * server's own words (RC-68). Retrying is always the user's choice;
  * screens never retry on their own (ADR 2).
  */
 @Composable
 internal fun LoadError(error: DataError, subject: LoadSubject, onRetry: () -> Unit, modifier: Modifier = Modifier) {
     val notFound = error == DataError.NotFound && subject == LoadSubject.Recipe
     val retry = if (notFound) null else StateAction(stringResource(Res.string.retry), onRetry)
-    MessageState(stringResource(loadErrorMessage(error, subject)), modifier, retry)
+    val message = if (error is DataError.Rejected) error.message else stringResource(loadErrorMessage(error, subject))
+    MessageState(message, modifier, retry)
 }
 
 internal fun loadErrorMessage(error: DataError, subject: LoadSubject): StringResource = when {

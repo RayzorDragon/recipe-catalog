@@ -6,6 +6,7 @@ import io.ktor.http.*
 import io.ktor.server.response.*
 import io.ktor.server.routing.*
 import io.ktor.server.testing.*
+import kotlinx.serialization.json.Json
 import kotlin.test.*
 
 class RateLimitsTest {
@@ -67,7 +68,7 @@ class RateLimitsTest {
     }
 
     @Test
-    fun write_oneWriteOverTheLimit_returnsTooManyRequestsWithRetryAfter() = testApp {
+    fun write_oneWriteOverTheLimit_returnsTooManyRequestsWithRetryAfterAndACode() = testApp {
         repeat(60) { assertEquals(HttpStatusCode.OK, write("203.0.113.1").status) }
 
         val response = write("203.0.113.1")
@@ -75,6 +76,7 @@ class RateLimitsTest {
         assertEquals(HttpStatusCode.TooManyRequests, response.status)
         val retryAfter = assertNotNull(response.headers[HttpHeaders.RetryAfter]?.toIntOrNull(), "Retry-After in seconds")
         assertTrue(retryAfter in 1..60, "Retry-After was $retryAfter")
+        assertEquals(ApiError(ApiErrorCode.TOO_MANY_REQUESTS), Json.decodeFromString<ApiError>(response.bodyAsText()))
     }
 
     @Test

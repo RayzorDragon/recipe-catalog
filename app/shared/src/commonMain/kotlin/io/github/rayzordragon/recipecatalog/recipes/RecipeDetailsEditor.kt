@@ -29,6 +29,7 @@ import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.KeyboardType
+import io.github.rayzordragon.recipecatalog.FieldError
 import io.github.rayzordragon.recipecatalog.designsystem.spacing
 import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.painterResource
@@ -101,7 +102,7 @@ internal fun RecipeDetailsSection(
     details: RecipeDetailsDraft,
     expanded: Boolean,
     tagSuggestions: List<String>,
-    serverErrors: Map<FormField, String>,
+    serverErrors: Map<FormField, FieldError>,
     callbacks: RecipeDetailsCallbacks,
 ) {
     DetailsHeader(expanded, callbacks.onToggle)
@@ -110,7 +111,7 @@ internal fun RecipeDetailsSection(
         return
     }
     Column(verticalArrangement = Arrangement.spacedBy(MaterialTheme.spacing.small)) {
-        val notesError = serverErrors[FormField.Notes]
+        val notesError = serverErrors[FormField.Notes]?.text()
         val notesLabel = stringResource(Res.string.recipe_notes_heading)
         OutlinedTextField(
             value = details.notes,
@@ -126,23 +127,23 @@ internal fun RecipeDetailsSection(
             value = details.yieldLabel,
             onValueChange = callbacks.onYieldChange,
             label = Res.string.new_recipe_field_yield,
-            serverError = serverErrors[FormField.Yield],
+            serverError = serverErrors[FormField.Yield]?.text(),
             hint = Res.string.new_recipe_yield_example,
         )
 
         SubHeading(Res.string.new_recipe_time_heading)
         TimeKind.entries.forEach { kind ->
-            TimeField(kind, details, serverErrors[FormField.Time(kind)], callbacks.onTimeChange)
+            TimeField(kind, details, serverErrors[FormField.Time(kind)]?.text(), callbacks.onTimeChange)
         }
 
         SubHeading(Res.string.recipe_equipment_heading)
         details.equipment.forEachIndexed { index, row ->
-            EquipmentRow(index + 1, row, serverErrors[FormField.Equipment(row.key)], callbacks)
+            EquipmentRow(index + 1, row, serverErrors[FormField.Equipment(row.key)]?.text(), callbacks)
         }
         AddRowButton(Res.string.new_recipe_add_equipment, callbacks.onAddEquipment)
 
         SubHeading(Res.string.recipe_source_heading)
-        serverErrors[FormField.Source]?.let { ErrorText(it) }
+        serverErrors[FormField.Source]?.let { ErrorText(it.text()) }
         FormTextField(
             value = details.sourceName,
             onValueChange = callbacks.onSourceNameChange,
@@ -163,7 +164,7 @@ internal fun RecipeDetailsSection(
             value = details.sourceUrl,
             onValueChange = callbacks.onSourceUrlChange,
             label = Res.string.new_recipe_source_url,
-            serverError = serverErrors[FormField.SourceUrl],
+            serverError = serverErrors[FormField.SourceUrl]?.text(),
             hint = Res.string.new_recipe_source_url_invalid.takeIf { DetailsProblem.SourceUrl in details.problems },
             keyboardType = KeyboardType.Uri,
             capitalization = KeyboardCapitalization.None,
@@ -171,7 +172,7 @@ internal fun RecipeDetailsSection(
         )
 
         SubHeading(Res.string.new_recipe_tags_heading)
-        TagEditor(details, tagSuggestions, serverErrors[FormField.Tags], callbacks)
+        TagEditor(details, tagSuggestions, serverErrors[FormField.Tags]?.text(), callbacks)
     }
 }
 
