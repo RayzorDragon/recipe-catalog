@@ -41,10 +41,11 @@ import io.github.rayzordragon.recipecatalog.ScreenTest
 import io.github.rayzordragon.recipecatalog.assertNoTextCutOff
 import io.github.rayzordragon.recipecatalog.data.DataError
 import io.github.rayzordragon.recipecatalog.platform.FakeLanguageNames
-import io.github.rayzordragon.recipecatalog.platform.label
 import io.github.rayzordragon.recipecatalog.platform.FakeNumberFormat
 import io.github.rayzordragon.recipecatalog.platform.LocalNumberFormat
+import io.github.rayzordragon.recipecatalog.platform.label
 import io.github.rayzordragon.recipecatalog.platform.recipeLanguages
+import io.github.rayzordragon.recipecatalog.setContentInLongerText
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import org.jetbrains.compose.resources.getPluralString
@@ -808,5 +809,99 @@ class RecipeFormScreenTest : ScreenTest() {
 
         onAllNodesWithText("Server text").assertCountEquals(0)
         assertNoTextCutOff()
+    }
+
+    // Longer text, as in a translation (RC-70).
+
+    @Test
+    fun content_emptyFormInLongerText_textFits() = runComposeUiTest {
+        val screen = setContentInLongerText { RecipeFormScreen(empty, onBack = {}) }
+
+        screen.assertTextFits()
+    }
+
+    @Test
+    fun content_everythingToFixInLongerText_textFits() = runComposeUiTest {
+        val state = withDetails.copy(
+            editing = true,
+            restored = true,
+            servings = "a few",
+            ingredients = listOf(
+                IngredientDraft(key = 0, name = "tomatoes", quantity = "lots"),
+                IngredientDraft(key = 1, name = "salt", unit = "tbsp"),
+                IngredientDraft(key = 2, quantity = "2"),
+            ),
+            steps = listOf(StepDraft(key = 0, text = "Preheat the oven.\nRoast the tomatoes.")),
+            splitOffer = 0,
+            details = withDetails.details.copy(
+                sourceUrl = "example.com",
+                total = DurationDraft(minutes = "20"),
+                cook = DurationDraft(hours = "1.5"),
+            ),
+            error = DataError.Network,
+        )
+
+        val screen = setContentInLongerText { RecipeFormScreen(state, onBack = {}) }
+
+        screen.assertTextFits()
+    }
+
+    @Test
+    fun content_detailsClosedWithAProblemInLongerText_textFits() = runComposeUiTest {
+        val state = filled.copy(details = RecipeDetailsDraft(sourceUrl = "example.com"))
+
+        val screen = setContentInLongerText { RecipeFormScreen(state, onBack = {}) }
+
+        screen.assertTextFits()
+    }
+
+    @Test
+    fun content_everyUnitInLongerText_nameFitsItsField() = runComposeUiTest {
+        val rows = IngredientUnit.entries.mapIndexed { index, unit -> IngredientDraft(key = index.toLong(), name = "x", quantity = "1", unit = unit.code) }
+
+        val screen = setContentInLongerText { RecipeFormScreen(filled.copy(ingredients = rows), onBack = {}) }
+
+        screen.assertTextFits()
+    }
+
+    @Test
+    fun content_unitMenuInLongerText_textFits() = runComposeUiTest {
+        val screen = setContentInLongerText { RecipeFormScreen(filled.copy(ingredients = filled.ingredients.take(1)), onBack = {}) }
+
+        onNodeWithContentDescription(getString(Res.string.new_recipe_ingredient_unit_spoken, "1")).performScrollTo().performClick()
+
+        screen.assertTextFits()
+    }
+
+    @Test
+    fun content_conflictInLongerText_textFits() = runComposeUiTest {
+        val state = filled.copy(editing = true, conflict = Recipe("soup", "Soup"))
+
+        val screen = setContentInLongerText { RecipeFormScreen(state, onBack = {}) }
+
+        screen.assertTextFits()
+    }
+
+    @Test
+    fun content_leavingInLongerText_textFits() = runComposeUiTest {
+        val screen = setContentInLongerText { RecipeFormScreen(filled.copy(leaving = true), onBack = {}) }
+
+        screen.assertTextFits()
+    }
+
+    @Test
+    fun content_leavingIncompleteInLongerText_textFits() = runComposeUiTest {
+        val screen = setContentInLongerText { RecipeFormScreen(empty.copy(title = "Soup", leaving = true), onBack = {}) }
+
+        screen.assertTextFits()
+    }
+
+    @Test
+    fun content_everyServerErrorInLongerText_textFits() = runComposeUiTest {
+        val state = filled.copy(otherErrors = FieldErrorCode.entries.map { FieldError("field", it, "Server text") })
+
+        val screen = setContentInLongerText { RecipeFormScreen(state, onBack = {}) }
+
+        screen.assertTextFits()
     }
 }

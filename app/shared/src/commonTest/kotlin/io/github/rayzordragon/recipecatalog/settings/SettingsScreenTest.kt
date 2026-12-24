@@ -1,5 +1,8 @@
 package io.github.rayzordragon.recipecatalog.settings
 
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsNotSelected
@@ -8,9 +11,15 @@ import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.runComposeUiTest
+import io.github.rayzordragon.recipecatalog.AtTextScale
+import io.github.rayzordragon.recipecatalog.LARGEST_SUPPORTED_TEXT_SCALE
 import io.github.rayzordragon.recipecatalog.ScreenTest
+import io.github.rayzordragon.recipecatalog.assertNoTextCutOff
 import io.github.rayzordragon.recipecatalog.data.ThemeMode
 import io.github.rayzordragon.recipecatalog.platform.LanguageLabel
+import io.github.rayzordragon.recipecatalog.setContentInLongerText
+import kotlin.test.Test
+import kotlin.test.assertEquals
 import org.jetbrains.compose.resources.getString
 import recipecatalog.app.shared.generated.resources.Res
 import recipecatalog.app.shared.generated.resources.navigate_back
@@ -24,11 +33,6 @@ import recipecatalog.app.shared.generated.resources.settings_theme_dark
 import recipecatalog.app.shared.generated.resources.settings_theme_light
 import recipecatalog.app.shared.generated.resources.settings_theme_system
 import recipecatalog.app.shared.generated.resources.settings_title
-import io.github.rayzordragon.recipecatalog.AtTextScale
-import io.github.rayzordragon.recipecatalog.LARGEST_SUPPORTED_TEXT_SCALE
-import io.github.rayzordragon.recipecatalog.assertNoTextCutOff
-import kotlin.test.Test
-import kotlin.test.assertEquals
 
 @OptIn(ExperimentalTestApi::class)
 class SettingsScreenTest : ScreenTest() {
@@ -174,5 +178,30 @@ class SettingsScreenTest : ScreenTest() {
         }
 
         assertNoTextCutOff()
+    }
+
+    // Longer text, as in a translation (RC-70).
+
+    @Test
+    fun content_languageInPhoneSettingsInLongerText_textFits() = runComposeUiTest {
+        var opensLanguagePage by mutableStateOf(false)
+
+        val screen = setContentInLongerText {
+            SettingsScreen(SettingsUiState(ThemeMode.SYSTEM, LanguageSetting.InPhoneSettings(opensLanguagePage)), onBack = {})
+        }
+
+        listOf(false, true).forEach {
+            opensLanguagePage = it
+            screen.assertTextFits()
+        }
+    }
+
+    @Test
+    fun languagePicker_longerText_textFits() = runComposeUiTest {
+        val screen = setContentInLongerText {
+            SettingsScreen(SettingsUiState(ThemeMode.SYSTEM, LanguageSetting.Picker(languages, "es")), onBack = {})
+        }
+
+        screen.assertTextFits()
     }
 }

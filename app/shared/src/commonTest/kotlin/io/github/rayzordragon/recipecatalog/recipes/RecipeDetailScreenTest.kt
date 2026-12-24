@@ -1,6 +1,9 @@
 package io.github.rayzordragon.recipecatalog.recipes
 
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.platform.UriHandler
@@ -22,6 +25,7 @@ import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.unit.Density
 import io.github.rayzordragon.recipecatalog.AtTextScale
 import io.github.rayzordragon.recipecatalog.Ingredient
+import io.github.rayzordragon.recipecatalog.IngredientUnit
 import io.github.rayzordragon.recipecatalog.LARGEST_SUPPORTED_TEXT_SCALE
 import io.github.rayzordragon.recipecatalog.Recipe
 import io.github.rayzordragon.recipecatalog.RecipeReference
@@ -32,6 +36,7 @@ import io.github.rayzordragon.recipecatalog.data.DataError
 import io.github.rayzordragon.recipecatalog.platform.FakeNumberFormat
 import io.github.rayzordragon.recipecatalog.platform.LanguageLabel
 import io.github.rayzordragon.recipecatalog.platform.LocalNumberFormat
+import io.github.rayzordragon.recipecatalog.setContentInLongerText
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -587,5 +592,42 @@ class RecipeDetailScreenTest : ScreenTest() {
         setContent { RecipeDetailScreen(RecipeDetailUiState.Success(recipe), onBack = {}) }
 
         onNodeWithContentDescription(getString(Res.string.recipe_detail_edit)).assertDoesNotExist()
+    }
+
+    // Longer text, as in a translation (RC-70).
+
+    @Test
+    fun content_everySectionInLongerText_textFits() = runComposeUiTest {
+        val full = recipe.copy(
+            servings = 6,
+            yieldLabel = "2 litres",
+            prepMinutes = 80,
+            cookMinutes = 95,
+            equipment = listOf("8-inch springform pan"),
+            ingredients = IngredientUnit.entries.map { Ingredient("flour", quantity = 1.75, unit = it.code) } +
+                Ingredient("Tomato sauce", quantity = 2.0, recipeId = "sauce", note = "warm"),
+            steps = listOf("Preheat the oven.", "Bake until golden."),
+            notes = "Better the next day.",
+            source = RecipeSource("Soups", "Ana Cruz", "https://example.com"),
+            usedIn = listOf(RecipeReference("b", "Lasagne")),
+            canEdit = true,
+        )
+        val state = RecipeDetailUiState.Success(full, language = LanguageLabel("pt-BR", "Português (Brasil)", "Portuguese (Brazil)"))
+
+        val screen = setContentInLongerText { RecipeDetailScreen(state, onBack = {}) }
+
+        screen.assertTextFits()
+    }
+
+    @Test
+    fun content_loadErrorsInLongerText_textFits() = runComposeUiTest {
+        var error: DataError by mutableStateOf(DataError.Network)
+
+        val screen = setContentInLongerText { RecipeDetailScreen(RecipeDetailUiState.Error(error), onBack = {}) }
+
+        listOf(DataError.Network, DataError.Server, DataError.NotFound).forEach {
+            error = it
+            screen.assertTextFits()
+        }
     }
 }

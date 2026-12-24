@@ -1,5 +1,8 @@
 package io.github.rayzordragon.recipecatalog.account
 
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsNotEnabled
@@ -15,6 +18,9 @@ import io.github.rayzordragon.recipecatalog.platform.AuthProvider
 import io.github.rayzordragon.recipecatalog.platform.AuthUser
 import io.github.rayzordragon.recipecatalog.platform.TEST_ACCOUNTS
 import io.github.rayzordragon.recipecatalog.platform.TestAccount
+import io.github.rayzordragon.recipecatalog.setContentInLongerText
+import kotlin.test.Test
+import kotlin.test.assertEquals
 import org.jetbrains.compose.resources.getString
 import recipecatalog.app.shared.generated.resources.Res
 import recipecatalog.app.shared.generated.resources.account_error_failed
@@ -30,8 +36,6 @@ import recipecatalog.app.shared.generated.resources.account_signing_in
 import recipecatalog.app.shared.generated.resources.account_test_accounts
 import recipecatalog.app.shared.generated.resources.account_title
 import recipecatalog.app.shared.generated.resources.navigate_back
-import kotlin.test.Test
-import kotlin.test.assertEquals
 
 @OptIn(ExperimentalTestApi::class)
 class AccountScreenTest : ScreenTest() {
@@ -168,5 +172,28 @@ class AccountScreenTest : ScreenTest() {
         }
 
         assertNoTextCutOff()
+    }
+
+    // Longer text, as in a translation (RC-70).
+
+    @Test
+    fun content_signedOutWithErrorInLongerText_textFits() = runComposeUiTest {
+        var error by mutableStateOf(SignInError.NoConnection)
+
+        val screen = setContentInLongerText { AccountScreen(AccountUiState(testAccounts = TEST_ACCOUNTS, error = error), onBack = {}) }
+
+        SignInError.entries.forEach {
+            error = it
+            screen.assertTextFits()
+        }
+    }
+
+    @Test
+    fun content_signedInInLongerText_textFits() = runComposeUiTest {
+        val state = AccountUiState(AuthUser("1", name = "Ana Cruz", email = "ana@example.com"))
+
+        val screen = setContentInLongerText { AccountScreen(state, onBack = {}) }
+
+        screen.assertTextFits()
     }
 }

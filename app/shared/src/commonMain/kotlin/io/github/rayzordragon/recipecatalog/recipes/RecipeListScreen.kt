@@ -3,14 +3,19 @@ package io.github.rayzordragon.recipecatalog.recipes
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExtendedFloatingActionButton
 import androidx.compose.material3.FilterChip
@@ -107,23 +112,32 @@ fun RecipeListScreen(
             )
         },
     ) { padding ->
-        Column(Modifier.fillMaxSize().padding(padding)) {
-            UnsavedDrafts(uiState.unsavedDrafts, onOpenDraft, onDiscardDraft)
-            Box(Modifier.fillMaxSize()) {
-                when (uiState) {
-                    is RecipeListUiState.Loading -> LoadingState(stringResource(Res.string.recipe_list_loading))
-                    is RecipeListUiState.Error -> LoadError(uiState.error, LoadSubject.Recipes, onRetry)
-                    is RecipeListUiState.Success -> Column(Modifier.fillMaxSize()) {
-                        if (uiState.tags.isNotEmpty()) {
-                            TagFilter(uiState.tags, uiState.selectedTag, onTagClick)
-                        }
-                        Box(Modifier.fillMaxSize()) {
-                            when {
-                                uiState.isFiltering -> LoadingState(stringResource(Res.string.recipe_list_loading))
-                                uiState.recipes.isNotEmpty() -> RecipeList(uiState.recipes, onRecipeClick)
-                                uiState.selectedTag != null ->
-                                    NoMatches(uiState.selectedTag, onClearFilter, Modifier.align(Alignment.Center))
-                                else -> NoRecipes(uiState.canCreateRecipe, onNewRecipeClick, onAccountClick)
+        BoxWithConstraints(Modifier.fillMaxSize().padding(padding)) {
+            val halfHeight = maxHeight / 2
+            Column(Modifier.fillMaxSize()) {
+                // Several drafts, or long text, scroll in the top half, so the recipes always have room below.
+                UnsavedDrafts(
+                    uiState.unsavedDrafts,
+                    onOpenDraft,
+                    onDiscardDraft,
+                    Modifier.heightIn(max = halfHeight).verticalScroll(rememberScrollState()),
+                )
+                Box(Modifier.fillMaxSize()) {
+                    when (uiState) {
+                        is RecipeListUiState.Loading -> LoadingState(stringResource(Res.string.recipe_list_loading))
+                        is RecipeListUiState.Error -> LoadError(uiState.error, LoadSubject.Recipes, onRetry)
+                        is RecipeListUiState.Success -> Column(Modifier.fillMaxSize()) {
+                            if (uiState.tags.isNotEmpty()) {
+                                TagFilter(uiState.tags, uiState.selectedTag, onTagClick)
+                            }
+                            Box(Modifier.fillMaxSize()) {
+                                when {
+                                    uiState.isFiltering -> LoadingState(stringResource(Res.string.recipe_list_loading))
+                                    uiState.recipes.isNotEmpty() -> RecipeList(uiState.recipes, onRecipeClick)
+                                    uiState.selectedTag != null ->
+                                        NoMatches(uiState.selectedTag, onClearFilter, Modifier.align(Alignment.Center))
+                                    else -> NoRecipes(uiState.canCreateRecipe, onNewRecipeClick, onAccountClick)
+                                }
                             }
                         }
                     }
@@ -176,6 +190,7 @@ private fun NoMatches(tag: String, onClearFilter: () -> Unit, modifier: Modifier
     ) {
         Text(
             stringResource(Res.string.recipe_list_filter_empty, tag),
+            Modifier.fillMaxWidth(), // As in LoadingState: iOS clips centred one-line text at its own width.
             style = MaterialTheme.typography.bodyLarge,
             textAlign = TextAlign.Center,
         )
