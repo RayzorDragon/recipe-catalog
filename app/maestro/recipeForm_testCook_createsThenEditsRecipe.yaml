@@ -36,6 +36,12 @@ name: Recipe form - test cook - creates then edits a recipe
 - inputText: ${output.title}
 - tapOn: "Servings"
 - inputText: "2"
+# CI's Android emulator has a 320 x 640 screen, where the keyboard covers this
+# field (RC-125).
+- scrollUntilVisible:
+    element:
+      text: "Ingredient 1"
+    direction: DOWN
 - tapOn: "Ingredient 1"
 - inputText: "Bread"
 - scrollUntilVisible:

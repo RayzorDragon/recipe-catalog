@@ -17,9 +17,11 @@ appId: io.github.rayzordragon.recipecatalog
 - tapOn:
     text: "Sign in as ${NAME}"
     label: "Sign in as ${NAME}"
+# Up to 60 s: the Auth Emulator can be slow to answer on a busy CI runner
+# (RC-125).
 - extendedWaitUntil:
     visible: "Signed in as ${NAME}"
-    timeout: 15000
+    timeout: 60000
     label: "Account shows ${NAME} signed in"
 - tapOn:
     text: "Back"
