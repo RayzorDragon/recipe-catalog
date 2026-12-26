@@ -27,7 +27,7 @@ class CreateRecipeTest {
     )
 
     private fun testApp(block: suspend ApplicationTestBuilder.(HttpClient) -> Unit) = testApplication {
-        application { module(recipes, auth = FirebaseAuthConfig(FakeFirebaseKeys.PROJECT_ID, keys)) }
+        application { module(recipes, FakeUserRepository(), auth = FirebaseAuthConfig(FakeFirebaseKeys.PROJECT_ID, keys)) }
         block(createClient { install(ContentNegotiation) { json() } })
     }
 

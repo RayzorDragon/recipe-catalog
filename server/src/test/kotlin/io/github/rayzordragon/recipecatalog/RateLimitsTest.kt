@@ -17,7 +17,7 @@ class RateLimitsTest {
     private fun testApp(config: RateLimitConfig = behindCloudflare, block: suspend ApplicationTestBuilder.() -> Unit) =
         testApplication {
             application {
-                module(FakeRecipeRepository(sampleRecipes), config)
+                module(FakeRecipeRepository(sampleRecipes), FakeUserRepository(), config)
                 routing {
                     rateLimitWrites {
                         post("/write") { call.respondText("saved") }

@@ -6,9 +6,13 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.repeatOnLifecycle
 import io.github.rayzordragon.recipecatalog.account.accountModule
 import io.github.rayzordragon.recipecatalog.data.SettingsRepository
 import io.github.rayzordragon.recipecatalog.data.ThemeMode
@@ -46,6 +50,7 @@ fun appModules(
         recipesModule,
         accountModule,
         settingsModule,
+        appModule,
     )
 
 /**
@@ -71,6 +76,7 @@ fun App(
     numberFormat: NumberFormat,
 ) {
     KoinApplication(application = { modules(appModules(apiBaseUrl, authService, settingsPath, languageNames, appLanguage, numberFormat)) }) {
+        SyncPreferredLanguage()
         // The app root may read a repository directly: it knows every package (ADR 3).
         // Null until the settings file is read, a moment after launch.
         val themeMode by koinInject<SettingsRepository>().themeMode.collectAsStateWithLifecycle(null)
@@ -79,6 +85,16 @@ fun App(
         AppContent(darkTheme, themeKnown = themeMode != null) {
             CompositionLocalProvider(LocalNumberFormat provides numberFormat) { AppNavigation() }
         }
+    }
+}
+
+/** Runs [PreferredLanguageSync] while the app is in the foreground. */
+@Composable
+private fun SyncPreferredLanguage() {
+    val sync = koinInject<PreferredLanguageSync>()
+    val lifecycleOwner = LocalLifecycleOwner.current
+    LaunchedEffect(sync, lifecycleOwner) {
+        lifecycleOwner.repeatOnLifecycle(Lifecycle.State.STARTED) { sync.run() }
     }
 }
 

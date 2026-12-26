@@ -66,6 +66,26 @@ class AndroidAppLanguageTest {
     }
 
     @Test
+    @Config(sdk = [30])
+    fun current_spanishChosen_isSpanish() {
+        val appLanguage = AndroidAppLanguage(application).apply { choose("es") }
+        appLanguage.applyTo(ContextThemeWrapper(application, 0))
+
+        val current = appLanguage.current()
+
+        assertEquals("es", current)
+    }
+
+    @Test
+    fun current_appHasNoTextInThePhonesFirstLanguage_isStillThatLanguage() {
+        LocaleList.setDefault(LocaleList.forLanguageTags("fr-CA,en-US"))
+
+        val current = AndroidAppLanguage(application).current()
+
+        assertEquals("fr-CA", current)
+    }
+
+    @Test
     @Config(sdk = [33])
     fun init_choiceFromOlderAndroid_movesToThePhonesSetting() {
         val preferences = application.getSharedPreferences("app_language", Context.MODE_PRIVATE)

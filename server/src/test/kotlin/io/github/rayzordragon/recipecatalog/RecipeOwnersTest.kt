@@ -22,7 +22,7 @@ class RecipeOwnersTest {
         val recipes = FakeRecipeRepository(sampleRecipes)
         recipes.save(adaRecipe, ownerId = "ada")
         application {
-            module(recipes, auth = FirebaseAuthConfig(FakeFirebaseKeys.PROJECT_ID, keys))
+            module(recipes, FakeUserRepository(), auth = FirebaseAuthConfig(FakeFirebaseKeys.PROJECT_ID, keys))
             routing {
                 requireSignIn {
                     post("/owner-only/{id}") {
