@@ -1,0 +1,1184 @@
+{
+  "strings": {
+    "designsystem/navigate_back": {
+      "english": "Back",
+      "text": "Atrás",
+      "status": "needs review"
+    },
+    "designsystem/language_with_app_name": {
+      "english": "%1$s / %2$s",
+      "text": "%1$s / %2$s",
+      "status": "needs review"
+    },
+    "designsystem/language_with_app_name_spoken": {
+      "english": "%1$s, %2$s",
+      "text": "%1$s, %2$s",
+      "status": "needs review"
+    },
+    "designsystem/language_unknown": {
+      "english": "Unknown language",
+      "text": "Idioma desconocido",
+      "status": "needs review"
+    },
+    "designsystem/language_field_label": {
+      "english": "Language",
+      "text": "Idioma",
+      "status": "needs review"
+    },
+    "designsystem/language_change_action": {
+      "english": "Change language",
+      "text": "Cambiar idioma",
+      "status": "needs review"
+    },
+    "designsystem/language_picker_title": {
+      "english": "Choose a language",
+      "text": "Elige un idioma",
+      "status": "needs review"
+    },
+    "designsystem/language_search_label": {
+      "english": "Search languages",
+      "text": "Buscar idiomas",
+      "status": "needs review"
+    },
+    "designsystem/language_search_no_results": {
+      "english": "No languages match “%1$s”",
+      "text": "Ningún idioma coincide con “%1$s”",
+      "status": "needs review"
+    },
+    "account/account_title": {
+      "english": "Account",
+      "text": "Cuenta",
+      "status": "needs review"
+    },
+    "account/account_signed_out": {
+      "english": "Sign in to add and manage your own recipes.",
+      "text": "Inicia sesión para añadir y administrar tus propias recetas.",
+      "status": "needs review"
+    },
+    "account/account_signed_in_as": {
+      "english": "Signed in as %1$s",
+      "text": "Sesión iniciada como %1$s",
+      "status": "needs review"
+    },
+    "account/account_signed_in": {
+      "english": "You’re signed in.",
+      "text": "Iniciaste sesión.",
+      "status": "needs review"
+    },
+    "account/account_sign_in_apple": {
+      "english": "Sign in with Apple",
+      "text": "Iniciar sesión con Apple",
+      "status": "needs review"
+    },
+    "account/account_sign_in_google": {
+      "english": "Sign in with Google",
+      "text": "Iniciar sesión con Google",
+      "status": "needs review"
+    },
+    "account/account_test_accounts": {
+      "english": "Test accounts (local emulator)",
+      "text": "Cuentas de prueba (emulador local)",
+      "status": "needs review"
+    },
+    "account/account_sign_in_test_account": {
+      "english": "Sign in as %1$s",
+      "text": "Iniciar sesión como %1$s",
+      "status": "needs review"
+    },
+    "account/account_sign_out": {
+      "english": "Sign out",
+      "text": "Cerrar sesión",
+      "status": "needs review"
+    },
+    "account/account_signing_in": {
+      "english": "Signing in…",
+      "text": "Iniciando sesión…",
+      "status": "needs review"
+    },
+    "account/account_error_no_connection": {
+      "english": "No internet connection. Connect and try again.",
+      "text": "No hay conexión a internet. Conéctate y vuelve a intentarlo.",
+      "status": "needs review"
+    },
+    "account/account_error_failed": {
+      "english": "Couldn’t sign in. Try again.",
+      "text": "No se pudo iniciar sesión. Vuelve a intentarlo.",
+      "status": "needs review"
+    },
+    "recipes/recipe_list_title": {
+      "english": "Recipes",
+      "text": "Recetas",
+      "status": "needs review"
+    },
+    "recipes/recipe_list_empty": {
+      "english": "No recipes yet.",
+      "text": "Todavía no hay recetas.",
+      "status": "needs review"
+    },
+    "recipes/recipe_list_empty_signed_out": {
+      "english": "No recipes yet. Sign in to add your first recipe.",
+      "text": "Todavía no hay recetas. Inicia sesión para añadir tu primera receta.",
+      "status": "needs review"
+    },
+    "recipes/recipe_list_add_first": {
+      "english": "Add your first recipe",
+      "text": "Añade tu primera receta",
+      "status": "needs review"
+    },
+    "recipes/recipe_list_sign_in": {
+      "english": "Sign in",
+      "text": "Iniciar sesión",
+      "status": "needs review"
+    },
+    "recipes/recipe_list_loading": {
+      "english": "Loading recipes…",
+      "text": "Cargando recetas…",
+      "status": "needs review"
+    },
+    "recipes/recipe_list_error_network": {
+      "english": "Couldn’t reach the server to load recipes. Check your internet connection, then retry.",
+      "text": "No se pudo conectar con el servidor para cargar las recetas. Revisa tu conexión a internet y vuelve a intentarlo.",
+      "status": "needs review"
+    },
+    "recipes/recipe_list_error_server": {
+      "english": "Something went wrong on our side, so the recipes didn’t load. Try again in a moment.",
+      "text": "Algo salió mal de nuestra parte y las recetas no se cargaron. Vuelve a intentarlo en un momento.",
+      "status": "needs review"
+    },
+    "recipes/error_too_many_requests": {
+      "english": "You’re going a bit fast. Wait a minute, then try again.",
+      "text": "Vas un poco rápido. Espera un minuto y vuelve a intentarlo.",
+      "status": "needs review"
+    },
+    "recipes/retry": {
+      "english": "Retry",
+      "text": "Reintentar",
+      "status": "needs review"
+    },
+    "recipes/recipe_list_filter_empty": {
+      "english": "No recipes are tagged “%1$s”.",
+      "text": "No hay recetas con la etiqueta “%1$s”.",
+      "status": "needs review"
+    },
+    "recipes/clear_filter": {
+      "english": "Clear filter",
+      "text": "Quitar filtro",
+      "status": "needs review"
+    },
+    "recipes/recipe_detail_error_network": {
+      "english": "Couldn’t reach the server to load this recipe. Check your internet connection, then retry.",
+      "text": "No se pudo conectar con el servidor para cargar esta receta. Revisa tu conexión a internet y vuelve a intentarlo.",
+      "status": "needs review"
+    },
+    "recipes/recipe_detail_error_server": {
+      "english": "Something went wrong on our side, so this recipe didn’t load. Try again in a moment.",
+      "text": "Algo salió mal de nuestra parte y esta receta no se cargó. Vuelve a intentarlo en un momento.",
+      "status": "needs review"
+    },
+    "recipes/recipe_detail_loading": {
+      "english": "Loading recipe…",
+      "text": "Cargando receta…",
+      "status": "needs review"
+    },
+    "recipes/recipe_detail_not_found": {
+      "english": "This recipe isn’t available any more.",
+      "text": "Esta receta ya no está disponible.",
+      "status": "needs review"
+    },
+    "recipes/account_open": {
+      "english": "Account",
+      "text": "Cuenta",
+      "status": "needs review"
+    },
+    "recipes/settings_open": {
+      "english": "Settings",
+      "text": "Configuración",
+      "status": "needs review"
+    },
+    "recipes/recipe_equipment_heading": {
+      "english": "Equipment needed",
+      "text": "Equipo necesario",
+      "status": "needs review"
+    },
+    "recipes/list_bullet_item": {
+      "english": "• %1$s",
+      "text": "• %1$s",
+      "status": "needs review"
+    },
+    "recipes/recipe_ingredients_heading": {
+      "english": "Ingredients",
+      "text": "Ingredientes",
+      "status": "needs review"
+    },
+    "recipes/ingredient_measured": {
+      "english": "%1$s %2$s %3$s",
+      "text": "%1$s %2$s de %3$s",
+      "status": "needs review"
+    },
+    "recipes/ingredient_counted": {
+      "english": "%1$s × %2$s",
+      "text": "%1$s × %2$s",
+      "status": "needs review"
+    },
+    "recipes/ingredient_counted_spoken": {
+      "english": "%1$s %2$s",
+      "text": "%1$s %2$s",
+      "status": "needs review"
+    },
+    "recipes/ingredient_with_note": {
+      "english": "%1$s, %2$s",
+      "text": "%1$s, %2$s",
+      "status": "needs review"
+    },
+    "recipes/recipe_steps_heading": {
+      "english": "Steps",
+      "text": "Pasos",
+      "status": "needs review"
+    },
+    "recipes/step_number": {
+      "english": "%1$d.",
+      "text": "%1$d.",
+      "status": "needs review"
+    },
+    "recipes/recipe_language": {
+      "english": "Language: %1$s",
+      "text": "Idioma: %1$s",
+      "status": "needs review"
+    },
+    "recipes/new_recipe_open": {
+      "english": "New recipe",
+      "text": "Nueva receta",
+      "status": "needs review"
+    },
+    "recipes/new_recipe_title": {
+      "english": "New recipe",
+      "text": "Nueva receta",
+      "status": "needs review"
+    },
+    "recipes/edit_recipe_title": {
+      "english": "Edit recipe",
+      "text": "Editar receta",
+      "status": "needs review"
+    },
+    "recipes/edit_recipe_conflict_title": {
+      "english": "Changed on another device",
+      "text": "Se cambió en otro dispositivo",
+      "status": "needs review"
+    },
+    "recipes/edit_recipe_conflict_text": {
+      "english": "This recipe was saved somewhere else after you started editing. Save your changes over that version, or load it and drop your changes?",
+      "text": "Esta receta se guardó en otro lugar después de que empezaste a editarla. ¿Quieres guardar tus cambios sobre esa versión, o cargarla y descartar tus cambios?",
+      "status": "needs review"
+    },
+    "recipes/edit_recipe_conflict_keep_mine": {
+      "english": "Save mine",
+      "text": "Guardar mi versión",
+      "status": "needs review"
+    },
+    "recipes/edit_recipe_conflict_load_saved": {
+      "english": "Load saved version",
+      "text": "Cargar versión guardada",
+      "status": "needs review"
+    },
+    "recipes/recipe_detail_edit": {
+      "english": "Edit recipe",
+      "text": "Editar receta",
+      "status": "needs review"
+    },
+    "recipes/new_recipe_save": {
+      "english": "Save",
+      "text": "Guardar",
+      "status": "needs review"
+    },
+    "recipes/new_recipe_saving": {
+      "english": "Saving",
+      "text": "Guardando",
+      "status": "needs review"
+    },
+    "recipes/new_recipe_field_title": {
+      "english": "Title",
+      "text": "Título",
+      "status": "needs review"
+    },
+    "recipes/new_recipe_field_servings": {
+      "english": "Servings",
+      "text": "Porciones",
+      "status": "needs review"
+    },
+    "recipes/new_recipe_ingredient_label": {
+      "english": "Ingredient %1$s",
+      "text": "Ingrediente %1$s",
+      "status": "needs review"
+    },
+    "recipes/new_recipe_step_label": {
+      "english": "Step %1$s",
+      "text": "Paso %1$s",
+      "status": "needs review"
+    },
+    "recipes/new_recipe_add_ingredient": {
+      "english": "Add ingredient",
+      "text": "Añadir ingrediente",
+      "status": "needs review"
+    },
+    "recipes/new_recipe_ingredient_amount": {
+      "english": "Amount",
+      "text": "Cantidad",
+      "status": "needs review"
+    },
+    "recipes/new_recipe_ingredient_amount_spoken": {
+      "english": "Amount, ingredient %1$s",
+      "text": "Cantidad, ingrediente %1$s",
+      "status": "needs review"
+    },
+    "recipes/new_recipe_ingredient_amount_example": {
+      "english": "1 1/2, %1$s or ½",
+      "text": "1 1/2, %1$s o ½",
+      "status": "needs review"
+    },
+    "recipes/new_recipe_ingredient_unit": {
+      "english": "Unit",
+      "text": "Unidad",
+      "status": "needs review"
+    },
+    "recipes/new_recipe_ingredient_unit_spoken": {
+      "english": "Unit, ingredient %1$s",
+      "text": "Unidad, ingrediente %1$s",
+      "status": "needs review"
+    },
+    "recipes/new_recipe_ingredient_note": {
+      "english": "Note (optional)",
+      "text": "Nota (opcional)",
+      "status": "needs review"
+    },
+    "recipes/new_recipe_ingredient_note_spoken": {
+      "english": "Note, ingredient %1$s, optional",
+      "text": "Nota, ingrediente %1$s, opcional",
+      "status": "needs review"
+    },
+    "recipes/new_recipe_unit_none": {
+      "english": "No unit",
+      "text": "Sin unidad",
+      "status": "needs review"
+    },
+    "recipes/new_recipe_ingredient_name_required": {
+      "english": "Add a name",
+      "text": "Añade un nombre",
+      "status": "needs review"
+    },
+    "recipes/new_recipe_amount_invalid": {
+      "english": "Enter an amount like 1 1/2, %1$s or ½",
+      "text": "Escribe una cantidad como 1 1/2, %1$s o ½",
+      "status": "needs review"
+    },
+    "recipes/new_recipe_unit_needs_amount": {
+      "english": "Add an amount for this unit",
+      "text": "Añade una cantidad para esta unidad",
+      "status": "needs review"
+    },
+    "recipes/new_recipe_ingredient_remove": {
+      "english": "Remove ingredient %1$s",
+      "text": "Quitar ingrediente %1$s",
+      "status": "needs review"
+    },
+    "recipes/new_recipe_move_up": {
+      "english": "Move up",
+      "text": "Subir",
+      "status": "needs review"
+    },
+    "recipes/new_recipe_move_down": {
+      "english": "Move down",
+      "text": "Bajar",
+      "status": "needs review"
+    },
+    "recipes/new_recipe_add_step": {
+      "english": "Add step",
+      "text": "Añadir paso",
+      "status": "needs review"
+    },
+    "recipes/new_recipe_step_remove": {
+      "english": "Remove step %1$s",
+      "text": "Quitar paso %1$s",
+      "status": "needs review"
+    },
+    "recipes/new_recipe_step_split_offer#one": {
+      "english": "Split into %1$s step?",
+      "text": "¿Dividir en %1$s paso?",
+      "status": "needs review"
+    },
+    "recipes/new_recipe_step_split_offer#other": {
+      "english": "Split into %1$s steps?",
+      "text": "¿Dividir en %1$s pasos?",
+      "status": "needs review"
+    },
+    "recipes/new_recipe_step_split": {
+      "english": "Split",
+      "text": "Dividir",
+      "status": "needs review"
+    },
+    "recipes/new_recipe_step_keep_as_one": {
+      "english": "Keep as one",
+      "text": "Dejar como uno",
+      "status": "needs review"
+    },
+    "recipes/new_recipe_details_heading": {
+      "english": "More details (optional)",
+      "text": "Más detalles (opcional)",
+      "status": "needs review"
+    },
+    "recipes/new_recipe_details_summary": {
+      "english": "Notes, yield, times, equipment, source and tags",
+      "text": "Notas, rendimiento, tiempos, equipo, fuente y etiquetas",
+      "status": "needs review"
+    },
+    "recipes/new_recipe_details_expanded": {
+      "english": "Expanded",
+      "text": "Expandida",
+      "status": "needs review"
+    },
+    "recipes/new_recipe_details_collapsed": {
+      "english": "Collapsed",
+      "text": "Contraída",
+      "status": "needs review"
+    },
+    "recipes/new_recipe_details_problem": {
+      "english": "Something in the details needs fixing. Open them to see what.",
+      "text": "Hay algo que corregir en los detalles. Ábrelos para ver qué es.",
+      "status": "needs review"
+    },
+    "recipes/new_recipe_field_yield": {
+      "english": "Makes",
+      "text": "Rinde",
+      "status": "needs review"
+    },
+    "recipes/new_recipe_yield_example": {
+      "english": "For example, 1 loaf or 24 cookies",
+      "text": "Por ejemplo, 1 pan o 24 galletas",
+      "status": "needs review"
+    },
+    "recipes/new_recipe_time_heading": {
+      "english": "Time",
+      "text": "Tiempo",
+      "status": "needs review"
+    },
+    "recipes/new_recipe_time_prep": {
+      "english": "Prep time",
+      "text": "Tiempo de preparación",
+      "status": "needs review"
+    },
+    "recipes/new_recipe_time_cook": {
+      "english": "Cook time",
+      "text": "Tiempo de cocción",
+      "status": "needs review"
+    },
+    "recipes/new_recipe_time_total": {
+      "english": "Total time",
+      "text": "Tiempo total",
+      "status": "needs review"
+    },
+    "recipes/new_recipe_time_hours": {
+      "english": "Hours",
+      "text": "Horas",
+      "status": "needs review"
+    },
+    "recipes/new_recipe_time_minutes": {
+      "english": "Minutes",
+      "text": "Minutos",
+      "status": "needs review"
+    },
+    "recipes/new_recipe_time_hours_spoken": {
+      "english": "%1$s, hours",
+      "text": "%1$s, horas",
+      "status": "needs review"
+    },
+    "recipes/new_recipe_time_minutes_spoken": {
+      "english": "%1$s, minutes",
+      "text": "%1$s, minutos",
+      "status": "needs review"
+    },
+    "recipes/new_recipe_time_total_hint": {
+      "english": "Leave empty to add up prep and cook time",
+      "text": "Déjalo vacío para sumar el tiempo de preparación y el de cocción",
+      "status": "needs review"
+    },
+    "recipes/new_recipe_time_invalid": {
+      "english": "Enter whole numbers of hours and minutes",
+      "text": "Escribe números enteros de horas y minutos",
+      "status": "needs review"
+    },
+    "recipes/new_recipe_time_total_too_short": {
+      "english": "Total time can’t be less than prep and cook time together",
+      "text": "El tiempo total no puede ser menor que la suma del tiempo de preparación y el de cocción",
+      "status": "needs review"
+    },
+    "recipes/new_recipe_equipment_label": {
+      "english": "Equipment %1$s",
+      "text": "Equipo %1$s",
+      "status": "needs review"
+    },
+    "recipes/new_recipe_equipment_remove": {
+      "english": "Remove equipment %1$s",
+      "text": "Quitar equipo %1$s",
+      "status": "needs review"
+    },
+    "recipes/new_recipe_add_equipment": {
+      "english": "Add equipment",
+      "text": "Añadir equipo",
+      "status": "needs review"
+    },
+    "recipes/new_recipe_source_name": {
+      "english": "Book or website",
+      "text": "Libro o sitio web",
+      "status": "needs review"
+    },
+    "recipes/new_recipe_source_author": {
+      "english": "Author",
+      "text": "Autor",
+      "status": "needs review"
+    },
+    "recipes/new_recipe_source_url": {
+      "english": "Web address",
+      "text": "Dirección web",
+      "status": "needs review"
+    },
+    "recipes/new_recipe_source_url_invalid": {
+      "english": "Enter a web address starting with http:// or https://",
+      "text": "Escribe una dirección web que empiece con http:// o https://",
+      "status": "needs review"
+    },
+    "recipes/new_recipe_tags_heading": {
+      "english": "Tags",
+      "text": "Etiquetas",
+      "status": "needs review"
+    },
+    "recipes/new_recipe_tag_input": {
+      "english": "Add a tag",
+      "text": "Añade una etiqueta",
+      "status": "needs review"
+    },
+    "recipes/new_recipe_tag_input_hint": {
+      "english": "Separate tags with commas",
+      "text": "Separa las etiquetas con comas",
+      "status": "needs review"
+    },
+    "recipes/new_recipe_tag_suggestions": {
+      "english": "Suggestions",
+      "text": "Sugerencias",
+      "status": "needs review"
+    },
+    "recipes/new_recipe_tag_add_suggestion": {
+      "english": "Add tag %1$s",
+      "text": "Añadir etiqueta %1$s",
+      "status": "needs review"
+    },
+    "recipes/new_recipe_tag_remove": {
+      "english": "Remove tag %1$s",
+      "text": "Quitar etiqueta %1$s",
+      "status": "needs review"
+    },
+    "recipes/new_recipe_required": {
+      "english": "Required",
+      "text": "Obligatorio",
+      "status": "needs review"
+    },
+    "recipes/new_recipe_servings_not_a_number": {
+      "english": "Enter a whole number, 1 or more",
+      "text": "Escribe un número entero, 1 o más",
+      "status": "needs review"
+    },
+    "recipes/new_recipe_ingredient_required": {
+      "english": "Add at least one ingredient",
+      "text": "Añade al menos un ingrediente",
+      "status": "needs review"
+    },
+    "recipes/new_recipe_step_required": {
+      "english": "Add at least one step",
+      "text": "Añade al menos un paso",
+      "status": "needs review"
+    },
+    "recipes/new_recipe_error_blank": {
+      "english": "Fill this in or remove it",
+      "text": "Complétalo o quítalo",
+      "status": "needs review"
+    },
+    "recipes/new_recipe_error_language": {
+      "english": "Choose a language from the list",
+      "text": "Elige un idioma de la lista",
+      "status": "needs review"
+    },
+    "recipes/new_recipe_error_unit": {
+      "english": "Choose a unit from the list",
+      "text": "Elige una unidad de la lista",
+      "status": "needs review"
+    },
+    "recipes/new_recipe_error_source_empty": {
+      "english": "Add a book or website, an author or a web address",
+      "text": "Añade un libro o sitio web, un autor o una dirección web",
+      "status": "needs review"
+    },
+    "recipes/new_recipe_error_link_missing": {
+      "english": "The recipe this ingredient links to is missing",
+      "text": "No se encuentra la receta a la que enlaza este ingrediente",
+      "status": "needs review"
+    },
+    "recipes/new_recipe_error_link_loop": {
+      "english": "The recipe this ingredient links to uses this recipe itself, so they’d go round in a loop",
+      "text": "La receta a la que enlaza este ingrediente usa esta misma receta, así que se formaría un ciclo",
+      "status": "needs review"
+    },
+    "recipes/new_recipe_error_network": {
+      "english": "Couldn’t reach the server, so it isn’t saved yet. Your changes are kept on this device; save again once you’re online.",
+      "text": "No se pudo conectar con el servidor, así que todavía no se guardó. Tus cambios se conservan en este dispositivo; vuelve a guardar cuando tengas conexión.",
+      "status": "needs review"
+    },
+    "recipes/new_recipe_error_signed_out": {
+      "english": "You’re signed out. Sign in, then save again.",
+      "text": "Se cerró tu sesión. Inicia sesión y vuelve a guardar.",
+      "status": "needs review"
+    },
+    "recipes/new_recipe_error_failed": {
+      "english": "Couldn’t save the recipe. Try again.",
+      "text": "No se pudo guardar la receta. Vuelve a intentarlo.",
+      "status": "needs review"
+    },
+    "recipes/recipe_serves#one": {
+      "english": "Serves %1$s",
+      "text": "Para %1$s persona",
+      "status": "needs review"
+    },
+    "recipes/recipe_serves#other": {
+      "english": "Serves %1$s",
+      "text": "Para %1$s personas",
+      "status": "needs review"
+    },
+    "recipes/recipe_serves_and_yield": {
+      "english": "%1$s · %2$s",
+      "text": "%1$s · %2$s",
+      "status": "needs review"
+    },
+    "recipes/recipe_scale_half": {
+      "english": "½×",
+      "text": "½×",
+      "status": "needs review"
+    },
+    "recipes/recipe_scale_one": {
+      "english": "1×",
+      "text": "1×",
+      "status": "needs review"
+    },
+    "recipes/recipe_scale_double": {
+      "english": "2×",
+      "text": "2×",
+      "status": "needs review"
+    },
+    "recipes/recipe_scale_triple": {
+      "english": "3×",
+      "text": "3×",
+      "status": "needs review"
+    },
+    "recipes/recipe_scale_half_spoken": {
+      "english": "Half batch",
+      "text": "Media receta",
+      "status": "needs review"
+    },
+    "recipes/recipe_scale_one_spoken": {
+      "english": "Recipe as written",
+      "text": "Receta original",
+      "status": "needs review"
+    },
+    "recipes/recipe_scale_double_spoken": {
+      "english": "Double batch",
+      "text": "Receta doble",
+      "status": "needs review"
+    },
+    "recipes/recipe_scale_triple_spoken": {
+      "english": "Triple batch",
+      "text": "Receta triple",
+      "status": "needs review"
+    },
+    "recipes/recipe_time_prep": {
+      "english": "Prep %1$s",
+      "text": "Prep. %1$s",
+      "status": "needs review"
+    },
+    "recipes/recipe_time_cook": {
+      "english": "Cook %1$s",
+      "text": "Cocción %1$s",
+      "status": "needs review"
+    },
+    "recipes/recipe_time_total": {
+      "english": "Total %1$s",
+      "text": "Total %1$s",
+      "status": "needs review"
+    },
+    "recipes/duration_hours#one": {
+      "english": "%1$d hr",
+      "text": "%1$d h",
+      "status": "needs review"
+    },
+    "recipes/duration_hours#other": {
+      "english": "%1$d hr",
+      "text": "%1$d h",
+      "status": "needs review"
+    },
+    "recipes/duration_minutes#one": {
+      "english": "%1$d min",
+      "text": "%1$d min",
+      "status": "needs review"
+    },
+    "recipes/duration_minutes#other": {
+      "english": "%1$d min",
+      "text": "%1$d min",
+      "status": "needs review"
+    },
+    "recipes/duration_hours_minutes": {
+      "english": "%1$s %2$s",
+      "text": "%1$s %2$s",
+      "status": "needs review"
+    },
+    "recipes/duration_hours_spoken#one": {
+      "english": "%1$d hour",
+      "text": "%1$d hora",
+      "status": "needs review"
+    },
+    "recipes/duration_hours_spoken#other": {
+      "english": "%1$d hours",
+      "text": "%1$d horas",
+      "status": "needs review"
+    },
+    "recipes/duration_minutes_spoken#one": {
+      "english": "%1$d minute",
+      "text": "%1$d minuto",
+      "status": "needs review"
+    },
+    "recipes/duration_minutes_spoken#other": {
+      "english": "%1$d minutes",
+      "text": "%1$d minutos",
+      "status": "needs review"
+    },
+    "recipes/recipe_notes_heading": {
+      "english": "Notes",
+      "text": "Notas",
+      "status": "needs review"
+    },
+    "recipes/recipe_source_heading": {
+      "english": "Source",
+      "text": "Fuente",
+      "status": "needs review"
+    },
+    "recipes/source_name_by_author": {
+      "english": "%1$s, by %2$s",
+      "text": "%1$s, de %2$s",
+      "status": "needs review"
+    },
+    "recipes/source_by_author": {
+      "english": "By %1$s",
+      "text": "Por %1$s",
+      "status": "needs review"
+    },
+    "recipes/recipe_used_in_heading": {
+      "english": "Used in",
+      "text": "Se usa en",
+      "status": "needs review"
+    },
+    "recipes/ingredient_linked_spoken": {
+      "english": "%1$s, linked recipe",
+      "text": "%1$s, receta enlazada",
+      "status": "needs review"
+    },
+    "recipes/open_recipe_action": {
+      "english": "Open recipe",
+      "text": "Abrir receta",
+      "status": "needs review"
+    },
+    "recipes/quantity_spoken_mixed": {
+      "english": "%1$s and %2$s",
+      "text": "%1$s y %2$s",
+      "status": "needs review"
+    },
+    "recipes/fraction_one_eighth": {
+      "english": "one eighth",
+      "text": "un octavo",
+      "status": "needs review"
+    },
+    "recipes/fraction_one_quarter": {
+      "english": "one quarter",
+      "text": "un cuarto",
+      "status": "needs review"
+    },
+    "recipes/fraction_one_third": {
+      "english": "one third",
+      "text": "un tercio",
+      "status": "needs review"
+    },
+    "recipes/fraction_three_eighths": {
+      "english": "three eighths",
+      "text": "tres octavos",
+      "status": "needs review"
+    },
+    "recipes/fraction_one_half": {
+      "english": "one half",
+      "text": "medio",
+      "status": "needs review"
+    },
+    "recipes/fraction_five_eighths": {
+      "english": "five eighths",
+      "text": "cinco octavos",
+      "status": "needs review"
+    },
+    "recipes/fraction_two_thirds": {
+      "english": "two thirds",
+      "text": "dos tercios",
+      "status": "needs review"
+    },
+    "recipes/fraction_three_quarters": {
+      "english": "three quarters",
+      "text": "tres cuartos",
+      "status": "needs review"
+    },
+    "recipes/fraction_seven_eighths": {
+      "english": "seven eighths",
+      "text": "siete octavos",
+      "status": "needs review"
+    },
+    "recipes/unit_g#one": {
+      "english": "g",
+      "text": "g",
+      "status": "needs review"
+    },
+    "recipes/unit_g#other": {
+      "english": "g",
+      "text": "g",
+      "status": "needs review"
+    },
+    "recipes/unit_kg#one": {
+      "english": "kg",
+      "text": "kg",
+      "status": "needs review"
+    },
+    "recipes/unit_kg#other": {
+      "english": "kg",
+      "text": "kg",
+      "status": "needs review"
+    },
+    "recipes/unit_ml#one": {
+      "english": "ml",
+      "text": "ml",
+      "status": "needs review"
+    },
+    "recipes/unit_ml#other": {
+      "english": "ml",
+      "text": "ml",
+      "status": "needs review"
+    },
+    "recipes/unit_l#one": {
+      "english": "l",
+      "text": "l",
+      "status": "needs review"
+    },
+    "recipes/unit_l#other": {
+      "english": "l",
+      "text": "l",
+      "status": "needs review"
+    },
+    "recipes/unit_tsp#one": {
+      "english": "tsp",
+      "text": "cdta.",
+      "status": "needs review"
+    },
+    "recipes/unit_tsp#other": {
+      "english": "tsp",
+      "text": "cdtas.",
+      "status": "needs review"
+    },
+    "recipes/unit_tbsp#one": {
+      "english": "tbsp",
+      "text": "cda.",
+      "status": "needs review"
+    },
+    "recipes/unit_tbsp#other": {
+      "english": "tbsp",
+      "text": "cdas.",
+      "status": "needs review"
+    },
+    "recipes/unit_cup#one": {
+      "english": "cup",
+      "text": "taza",
+      "status": "needs review"
+    },
+    "recipes/unit_cup#other": {
+      "english": "cups",
+      "text": "tazas",
+      "status": "needs review"
+    },
+    "recipes/unit_oz#one": {
+      "english": "oz",
+      "text": "oz",
+      "status": "needs review"
+    },
+    "recipes/unit_oz#other": {
+      "english": "oz",
+      "text": "oz",
+      "status": "needs review"
+    },
+    "recipes/unit_lb#one": {
+      "english": "lb",
+      "text": "lb",
+      "status": "needs review"
+    },
+    "recipes/unit_lb#other": {
+      "english": "lb",
+      "text": "lb",
+      "status": "needs review"
+    },
+    "recipes/unit_pinch#one": {
+      "english": "pinch",
+      "text": "pizca",
+      "status": "needs review"
+    },
+    "recipes/unit_pinch#other": {
+      "english": "pinches",
+      "text": "pizcas",
+      "status": "needs review"
+    },
+    "recipes/unit_g_spoken#one": {
+      "english": "gram",
+      "text": "gramo",
+      "status": "needs review"
+    },
+    "recipes/unit_g_spoken#other": {
+      "english": "grams",
+      "text": "gramos",
+      "status": "needs review"
+    },
+    "recipes/unit_kg_spoken#one": {
+      "english": "kilogram",
+      "text": "kilogramo",
+      "status": "needs review"
+    },
+    "recipes/unit_kg_spoken#other": {
+      "english": "kilograms",
+      "text": "kilogramos",
+      "status": "needs review"
+    },
+    "recipes/unit_ml_spoken#one": {
+      "english": "milliliter",
+      "text": "mililitro",
+      "status": "needs review"
+    },
+    "recipes/unit_ml_spoken#other": {
+      "english": "milliliters",
+      "text": "mililitros",
+      "status": "needs review"
+    },
+    "recipes/unit_l_spoken#one": {
+      "english": "liter",
+      "text": "litro",
+      "status": "needs review"
+    },
+    "recipes/unit_l_spoken#other": {
+      "english": "liters",
+      "text": "litros",
+      "status": "needs review"
+    },
+    "recipes/unit_tsp_spoken#one": {
+      "english": "teaspoon",
+      "text": "cucharadita",
+      "status": "needs review"
+    },
+    "recipes/unit_tsp_spoken#other": {
+      "english": "teaspoons",
+      "text": "cucharaditas",
+      "status": "needs review"
+    },
+    "recipes/unit_tbsp_spoken#one": {
+      "english": "tablespoon",
+      "text": "cucharada",
+      "status": "needs review"
+    },
+    "recipes/unit_tbsp_spoken#other": {
+      "english": "tablespoons",
+      "text": "cucharadas",
+      "status": "needs review"
+    },
+    "recipes/unit_cup_spoken#one": {
+      "english": "cup",
+      "text": "taza",
+      "status": "needs review"
+    },
+    "recipes/unit_cup_spoken#other": {
+      "english": "cups",
+      "text": "tazas",
+      "status": "needs review"
+    },
+    "recipes/unit_oz_spoken#one": {
+      "english": "ounce",
+      "text": "onza",
+      "status": "needs review"
+    },
+    "recipes/unit_oz_spoken#other": {
+      "english": "ounces",
+      "text": "onzas",
+      "status": "needs review"
+    },
+    "recipes/unit_lb_spoken#one": {
+      "english": "pound",
+      "text": "libra",
+      "status": "needs review"
+    },
+    "recipes/unit_lb_spoken#other": {
+      "english": "pounds",
+      "text": "libras",
+      "status": "needs review"
+    },
+    "recipes/unit_pinch_spoken#one": {
+      "english": "pinch",
+      "text": "pizca",
+      "status": "needs review"
+    },
+    "recipes/unit_pinch_spoken#other": {
+      "english": "pinches",
+      "text": "pizcas",
+      "status": "needs review"
+    },
+    "recipes/recipe_form_leave_title": {
+      "english": "Save your changes?",
+      "text": "¿Guardar tus cambios?",
+      "status": "needs review"
+    },
+    "recipes/recipe_form_leave_text": {
+      "english": "You’ve made changes that aren’t saved yet.",
+      "text": "Hiciste cambios que todavía no se guardaron.",
+      "status": "needs review"
+    },
+    "recipes/recipe_form_leave_text_incomplete": {
+      "english": "You’ve made changes that aren’t saved yet. To save them, finish the required fields first.",
+      "text": "Hiciste cambios que todavía no se guardaron. Para guardarlos, primero completa los campos obligatorios.",
+      "status": "needs review"
+    },
+    "recipes/recipe_form_leave_save": {
+      "english": "Save",
+      "text": "Guardar",
+      "status": "needs review"
+    },
+    "recipes/recipe_form_leave_discard": {
+      "english": "Discard",
+      "text": "Descartar",
+      "status": "needs review"
+    },
+    "recipes/recipe_form_leave_keep_editing": {
+      "english": "Keep editing",
+      "text": "Seguir editando",
+      "status": "needs review"
+    },
+    "recipes/recipe_form_restored": {
+      "english": "Your unsaved changes from last time are back.",
+      "text": "Recuperamos los cambios que no guardaste la última vez.",
+      "status": "needs review"
+    },
+    "recipes/recipe_form_start_over": {
+      "english": "Start over",
+      "text": "Empezar de nuevo",
+      "status": "needs review"
+    },
+    "recipes/recipe_form_restored_ok": {
+      "english": "OK",
+      "text": "OK",
+      "status": "needs review"
+    },
+    "recipes/recipe_list_draft_new": {
+      "english": "Unsaved new recipe: %1$s",
+      "text": "Nueva receta sin guardar: %1$s",
+      "status": "needs review"
+    },
+    "recipes/recipe_list_draft_new_untitled": {
+      "english": "Unsaved new recipe",
+      "text": "Nueva receta sin guardar",
+      "status": "needs review"
+    },
+    "recipes/recipe_list_draft_edit": {
+      "english": "Unsaved changes to %1$s",
+      "text": "Cambios sin guardar en %1$s",
+      "status": "needs review"
+    },
+    "recipes/recipe_list_draft_edit_untitled": {
+      "english": "Unsaved changes to a recipe",
+      "text": "Cambios sin guardar en una receta",
+      "status": "needs review"
+    },
+    "recipes/recipe_list_draft_open": {
+      "english": "Open",
+      "text": "Abrir",
+      "status": "needs review"
+    },
+    "recipes/recipe_list_draft_discard": {
+      "english": "Discard",
+      "text": "Descartar",
+      "status": "needs review"
+    },
+    "recipes/recipe_list_draft_discard_title": {
+      "english": "Discard unsaved changes?",
+      "text": "¿Descartar los cambios sin guardar?",
+      "status": "needs review"
+    },
+    "recipes/recipe_list_draft_discard_text": {
+      "english": "They were never saved, so they can’t be brought back.",
+      "text": "Nunca se guardaron, así que no se pueden recuperar.",
+      "status": "needs review"
+    },
+    "recipes/recipe_list_draft_discard_cancel": {
+      "english": "Cancel",
+      "text": "Cancelar",
+      "status": "needs review"
+    },
+    "settings/settings_title": {
+      "english": "Settings",
+      "text": "Configuración",
+      "status": "needs review"
+    },
+    "settings/settings_appearance": {
+      "english": "Appearance",
+      "text": "Apariencia",
+      "status": "needs review"
+    },
+    "settings/settings_theme_system": {
+      "english": "System",
+      "text": "Sistema",
+      "status": "needs review"
+    },
+    "settings/settings_theme_light": {
+      "english": "Light",
+      "text": "Claro",
+      "status": "needs review"
+    },
+    "settings/settings_theme_dark": {
+      "english": "Dark",
+      "text": "Oscuro",
+      "status": "needs review"
+    },
+    "settings/settings_language": {
+      "english": "Language",
+      "text": "Idioma",
+      "status": "needs review"
+    },
+    "settings/settings_language_open": {
+      "english": "Change the app’s language",
+      "text": "Cambiar el idioma de la app",
+      "status": "needs review"
+    },
+    "settings/settings_language_open_hint": {
+      "english": "Opens your phone’s settings",
+      "text": "Abre la configuración de tu teléfono",
+      "status": "needs review"
+    },
+    "settings/settings_language_open_steps": {
+      "english": "Opens your phone’s settings. Look under Apps, then Recipe Catalog, then Language.",
+      "text": "Abre la configuración de tu teléfono. Busca en Apps, luego en Recipe Catalog y luego en Idioma.",
+      "status": "needs review"
+    },
+    "settings/settings_language_phone": {
+      "english": "Same as phone",
+      "text": "Igual que el teléfono",
+      "status": "needs review"
+    }
+  }
+}

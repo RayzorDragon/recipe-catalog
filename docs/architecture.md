@@ -193,6 +193,7 @@ Everything app-side was in one module, `:app:shared`, until a second feature exi
 
 - A forbidden import doesn't compile, and a change to one feature doesn't recompile the others.
 - Each module that shows text has its own `composeResources`; `LocalizationTest` checks every one, and that they all have the same languages. Text that several features show, like the Back button's, lives in `:app:designsystem` as part of a shared component.
+- `:tools:translations` (RC-72) is a developer tool, not part of the app or server, and nothing depends on it. It writes each module's `values-<lang>/strings.xml` from `translations/<lang>.json`.
 - `internal` now means one module. What several modules share has to be public.
 - Each module links its own iOS test program, so the iOS tests take longer to build from scratch.
 
