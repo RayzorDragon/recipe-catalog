@@ -32,7 +32,7 @@ class RecipeDetailViewModelTest {
     private class FakeRepository(var result: (id: String) -> Recipe) : RecipeRepository {
         val requestedIds = mutableListOf<String>()
 
-        override suspend fun getRecipes(tag: String?): List<Recipe> = error("The detail doesn't load lists")
+        override suspend fun getRecipes(tag: String?, dietaryLabel: String?): List<Recipe> = error("The detail doesn't load lists")
 
         override suspend fun getRecipe(id: String): Recipe {
             requestedIds += id

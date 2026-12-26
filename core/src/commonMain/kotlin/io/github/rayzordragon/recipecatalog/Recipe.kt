@@ -68,6 +68,13 @@ data class Recipe(
      */
     val tags: List<String> = emptyList(),
     /**
+     * The [DietaryLabel.code]s the cook gave the recipe, such as `vegan`
+     * (RC-31). Nothing checks them against the ingredients when saving: the
+     * app warns about [labelConflicts], and the cook decides. Saved recipes
+     * have each once, in the list's order.
+     */
+    val dietaryLabels: List<String> = emptyList(),
+    /**
      * The recipes with an ingredient made from this one ([Ingredient.recipeId]),
      * each once, in the order they were added. The server fills this in when
      * reading and ignores it when saving: it follows from the other recipes.
@@ -115,11 +122,18 @@ fun normalizeTag(tag: String): String = tag.trim().lowercase()
 fun Recipe.withNormalizedTags(): Recipe =
     copy(tags = tags.map(::normalizeTag).distinct().sorted())
 
+/** This recipe with each ingredient's allergens and its own dietary labels listed once, in their lists' order (RC-31). */
+fun Recipe.withOrderedAllergensAndLabels(): Recipe = copy(
+    ingredients = ingredients.map { it.copy(allergens = it.allergens.inAllergenOrder()) },
+    dietaryLabels = dietaryLabels.inLabelOrder(),
+)
+
 /**
  * This recipe as the server stores it: equipment listed once
- * ([withDistinctEquipment]) and tags normalized ([withNormalizedTags]).
+ * ([withDistinctEquipment]), tags normalized ([withNormalizedTags]), and
+ * allergens and dietary labels in order ([withOrderedAllergensAndLabels]).
  */
-fun Recipe.normalized(): Recipe = withDistinctEquipment().withNormalizedTags()
+fun Recipe.normalized(): Recipe = withDistinctEquipment().withNormalizedTags().withOrderedAllergensAndLabels()
 
 /** Another recipe, named by its [id] and [title], e.g. in [Recipe.usedIn]. */
 @Serializable

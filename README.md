@@ -143,7 +143,7 @@ The shared tests include Compose UI tests of every screen ([ADR 7](docs/architec
    FIREBASE_PROJECT_ID=demo-recipe-catalog FIREBASE_AUTH_EMULATOR_HOST=127.0.0.1:9099 ./gradlew :server:run
    ```
 
-3. Load the flows' test data (only into a local database): a pie crust and an apple pie that links to it, and a recipe owned by a test account:
+3. Load the flows' test data (only into a local database): a pie crust and an apple pie that links to it, a recipe owned by a test account, and a fruit tart with allergens and a dietary label:
 
    ```bash
    for f in app/maestro/fixtures/*.sql; do docker exec -i recipe-catalog-dev-db-1 psql -U recipe_catalog -d recipe_catalog < "$f"; done

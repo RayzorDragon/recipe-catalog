@@ -7,6 +7,7 @@ import io.github.rayzordragon.recipecatalog.data.DataError
 import io.github.rayzordragon.recipecatalog.data.DataException
 import io.github.rayzordragon.recipecatalog.data.DraftRepository
 import io.github.rayzordragon.recipecatalog.data.RecipeRepository
+import io.github.rayzordragon.recipecatalog.inLabelOrder
 import io.github.rayzordragon.recipecatalog.platform.AuthService
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.Job
@@ -43,11 +44,16 @@ sealed interface RecipeListUiState {
     ) : RecipeListUiState
 
     /**
-     * @param recipes the recipes to list: all of them, or those with [selectedTag].
+     * @param recipes the recipes to list: all of them, or those with
+     *   [selectedTag] or [selectedLabel].
      * @param tags every tag in use, to filter by, in alphabetical order.
-     * @param selectedTag the tag the list is filtered by, or null for all recipes.
+     * @param selectedTag the tag the list is filtered by, or null when it isn't.
+     *   At most one of this and [selectedLabel] is set.
      * @param isFiltering true while the recipes for a newly picked filter load;
      *   the tags stay on screen meanwhile.
+     * @param dietaryLabels every dietary label in use, to filter by, as
+     *   `DietaryLabel` codes in their list's order (RC-31).
+     * @param selectedLabel the dietary label the list is filtered by, or null.
      */
     data class Success(
         val recipes: List<Recipe>,
@@ -56,6 +62,8 @@ sealed interface RecipeListUiState {
         val isFiltering: Boolean = false,
         override val canCreateRecipe: Boolean = false,
         override val unsavedDrafts: List<UnsavedDraft> = emptyList(),
+        val dietaryLabels: List<String> = emptyList(),
+        val selectedLabel: String? = null,
     ) : RecipeListUiState
 
     /**
@@ -72,8 +80,9 @@ sealed interface RecipeListUiState {
 /**
  * Loads the recipe list and exposes it as [uiState]. Starts loading when
  * created, and loads again, without a spinner, when the repository says the
- * recipes changed (a recipe was added). Filtering by tag ([selectTag]) asks
- * the server for that tag's recipes; the tags to pick from come from the
+ * recipes changed (a recipe was added). Filtering by tag ([selectTag]) or
+ * dietary label ([selectLabel]), one at a time, asks the server for the
+ * matching recipes; the tags and labels to pick from come from the
  * unfiltered list. Follows [authService] to offer "New recipe" only to
  * signed-in users, and to list that user's unsaved [drafts] (RC-53).
  */
@@ -98,9 +107,13 @@ class RecipeListViewModel(
 
     private var loadJob: Job? = null
     private var selectedTag: String? = null
+    private var selectedLabel: String? = null
 
     /** Every tag in the unfiltered list; kept while a filter is on. */
     private var allTags: List<String> = emptyList()
+
+    /** Every dietary label in the unfiltered list; kept while a filter is on. */
+    private var allLabels: List<String> = emptyList()
 
     init {
         load()
@@ -123,20 +136,27 @@ class RecipeListViewModel(
         fetch()
     }
 
-    /** Shows only the recipes tagged [tag], or all of them if [tag] is null or already selected. */
-    fun selectTag(tag: String?) {
-        selectedTag = tag.takeIf { it != selectedTag }
+    /** Shows only the recipes tagged [tag], or all of them if it's already selected. */
+    fun selectTag(tag: String) = filter(tag = tag.takeIf { it != selectedTag })
+
+    /** Shows only the recipes with this dietary label, a `DietaryLabel` code, or all of them if it's already selected. */
+    fun selectLabel(label: String) = filter(label = label.takeIf { it != selectedLabel })
+
+    /** Shows all recipes again. */
+    fun clearFilter() = filter()
+
+    /** One filter at a time: the one not given is cleared. */
+    private fun filter(tag: String? = null, label: String? = null) {
+        selectedTag = tag
+        selectedLabel = label
         val current = _uiState.value
         _uiState.value = if (current is RecipeListUiState.Success) {
-            current.copy(selectedTag = selectedTag, isFiltering = true)
+            current.copy(selectedTag = tag, selectedLabel = label, isFiltering = true)
         } else {
             RecipeListUiState.Loading(signedIn, unsaved)
         }
         fetch()
     }
-
-    /** Shows all recipes again. */
-    fun clearFilter() = selectTag(null)
 
     /** Drops the unsaved changes for [recipeId] (null: the new recipe). */
     fun discardDraft(recipeId: String?) {
@@ -147,17 +167,23 @@ class RecipeListViewModel(
     private fun fetch() {
         loadJob?.cancel()
         val tag = selectedTag
+        val label = selectedLabel
         loadJob = viewModelScope.launch {
             _uiState.value = try {
-                val recipes = repository.getRecipes(tag)
-                if (tag == null) allTags = recipes.flatMap { it.tags }.distinct().sorted()
-                // The selected tag stays offered even if no recipe has it any more, so it can be turned off.
+                val recipes = repository.getRecipes(tag, label)
+                if (tag == null && label == null) {
+                    allTags = recipes.flatMap { it.tags }.distinct().sorted()
+                    allLabels = recipes.flatMap { it.dietaryLabels }.inLabelOrder()
+                }
+                // The selected filter stays offered even if no recipe matches it any more, so it can be turned off.
                 RecipeListUiState.Success(
                     recipes,
                     (allTags + listOfNotNull(tag)).distinct().sorted(),
                     tag,
                     canCreateRecipe = signedIn,
                     unsavedDrafts = unsaved,
+                    dietaryLabels = (allLabels + listOfNotNull(label)).inLabelOrder(),
+                    selectedLabel = label,
                 )
             } catch (e: CancellationException) {
                 throw e

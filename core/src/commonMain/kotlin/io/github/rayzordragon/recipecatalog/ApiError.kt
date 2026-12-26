@@ -81,6 +81,8 @@ enum class FieldErrorCode {
 
     /** The ingredient's linked recipe leads back to the recipe being saved. */
     LINK_LOOP,
+    INVALID_ALLERGEN,
+    INVALID_DIETARY_LABEL,
     ;
 
     companion object {

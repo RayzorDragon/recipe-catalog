@@ -3,8 +3,10 @@ package io.github.rayzordragon.recipecatalog.recipes
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import io.github.rayzordragon.recipecatalog.FieldError
+import io.github.rayzordragon.recipecatalog.LabelConflict
 import io.github.rayzordragon.recipecatalog.Recipe
 import io.github.rayzordragon.recipecatalog.SaveKey
+import io.github.rayzordragon.recipecatalog.labelConflicts
 import io.github.rayzordragon.recipecatalog.normalizeTag
 import io.github.rayzordragon.recipecatalog.data.DataError
 import io.github.rayzordragon.recipecatalog.data.DataException
@@ -63,6 +65,10 @@ enum class MissingField { Title, Servings, ServingsNotANumber, Ingredient, Step 
  * @param detailsExpanded true when the details section is open.
  * @param knownTags the tags already on recipes, to suggest while typing a tag;
  *   empty when they couldn't be loaded.
+ * @param labelConflicts set when saving a recipe whose ingredients contradict
+ *   its dietary labels (RC-31): the screen warns, and offers to save it anyway
+ *   ([RecipeFormViewModel.saveDespiteLabels]) or keep editing
+ *   ([RecipeFormViewModel.dismissLabelConflicts]).
  * @param savedRecipeId set once the recipe is saved: the screen opens it (new)
  *   or goes back to it (edit), then calls [RecipeFormViewModel.savedRecipeOpened].
  * @param baseline the form's content when it was opened or last loaded, to
@@ -94,6 +100,7 @@ data class RecipeFormUiState(
     val loading: Boolean = false,
     val loadError: DataError? = null,
     val conflict: Recipe? = null,
+    val labelConflicts: List<LabelConflict> = emptyList(),
     val savedRecipeId: String? = null,
     val baseline: FormContent? = null,
     val leaving: Boolean = false,
@@ -107,6 +114,10 @@ data class RecipeFormUiState(
     /** True when something was changed since the form opened or loaded. */
     val hasChanges: Boolean
         get() = baseline != null && draft.content != baseline
+
+    /** The rows that are saved: all but the blank ones. */
+    internal val sentIngredients: List<IngredientDraft> get() = ingredients.filterNot { it.isBlank }
+    internal val sentSteps: List<StepDraft> get() = steps.filterNot { it.text.isBlank() }
 
     /** What still needs filling in before Save is allowed. */
     val missing: Set<MissingField>
@@ -512,21 +523,42 @@ class RecipeFormViewModel(
 
     fun removeTag(tag: String) = editDetails(FormField.Tags) { copy(tags = tags - tag) }
 
-    /** Sends the recipe. Does nothing while something required is missing or a save is running. */
+    /**
+     * Sends the recipe, or first warns when its ingredients contradict its
+     * dietary labels ([RecipeFormUiState.labelConflicts], RC-31). Does nothing
+     * while something required is missing or a save is running.
+     */
     fun save() {
         val state = _uiState.value
         if (!state.canSave) return
-        val sentIngredients = state.ingredients.filterNot { it.isBlank }
-        val sentSteps = state.steps.filterNot { it.text.isBlank() }
-        val base = stored
-        val sentEquipment = state.details.sentEquipment
-        val recipe = state.details.applyTo(base ?: Recipe(id = "", title = "")).copy(
-            title = state.title.trim(),
+        val conflicts = state.toRecipe().labelConflicts()
+        if (conflicts.isEmpty()) send() else _uiState.update { it.copy(labelConflicts = conflicts) }
+    }
+
+    /** After the warning about the dietary labels: saves the recipe as it is. */
+    fun saveDespiteLabels() {
+        dismissLabelConflicts()
+        send()
+    }
+
+    /** Closes the warning about the dietary labels without saving. Saving again warns again. */
+    fun dismissLabelConflicts() = _uiState.update { it.copy(labelConflicts = emptyList()) }
+
+    /** The recipe as typed, without blank rows, over the stored one when editing. Call only when it [RecipeFormUiState.canSave]. */
+    private fun RecipeFormUiState.toRecipe(): Recipe =
+        details.applyTo(stored ?: Recipe(id = "", title = "")).copy(
+            title = title.trim(),
             ingredients = sentIngredients.map(IngredientDraft::toIngredient),
             steps = sentSteps.map { it.text.trim() },
-            servings = state.servings.trim().toInt(),
-            language = state.languageTag,
+            servings = servings.trim().toInt(),
+            language = languageTag,
         )
+
+    private fun send() {
+        val state = _uiState.value
+        if (!state.canSave) return
+        val base = stored
+        val recipe = state.toRecipe()
         val key = saveKey.updateAndGet { it.copy(attempt = it.attempt + 1) }
         _uiState.update { it.copy(saving = true, error = null, serverErrors = emptyMap(), otherErrors = emptyList()) }
         viewModelScope.launch {
@@ -543,8 +575,11 @@ class RecipeFormViewModel(
                     if (error is DataError.Conflict) {
                         it.copy(saving = false, conflict = error.current)
                     } else if (error is DataError.Invalid) {
-                        val ingredientKeys = sentIngredients.map(IngredientDraft::key)
-                        val keys = RowKeys(ingredientKeys, sentSteps.map(StepDraft::key), sentEquipment.map(EquipmentDraft::key))
+                        val keys = RowKeys(
+                            state.sentIngredients.map(IngredientDraft::key),
+                            state.sentSteps.map(StepDraft::key),
+                            state.details.sentEquipment.map(EquipmentDraft::key),
+                        )
                         val (onForm, other) = error.errors.partition { fieldOf(it, keys) != null }
                         val serverErrors = onForm.associateBy { fieldError -> fieldOf(fieldError, keys)!! }
                         it.copy(

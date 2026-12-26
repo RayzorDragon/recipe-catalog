@@ -24,6 +24,8 @@ enum class IngredientProblem {
  * @param unit an [io.github.rayzordragon.recipecatalog.IngredientUnit.code], or null for counted
  *   ingredients and ones with no amount.
  * @param recipeId a linked recipe (RC-30), kept as it was; the form can't change it yet (RC-121).
+ * @param allergens the ingredient's allergen codes (RC-31), kept as they were; the form can't change them yet (RC-52).
+ * @param linkedAllergens the linked recipe's, to warn about labels they contradict.
  * @param loaded the stored amount, when the row was loaded from a recipe ([from], RC-46).
  */
 @Serializable
@@ -34,6 +36,8 @@ data class IngredientDraft(
     val unit: String? = null,
     val note: String = "",
     val recipeId: String? = null,
+    val allergens: List<String> = emptyList(),
+    val linkedAllergens: List<String> = emptyList(),
     val loaded: LoadedQuantity? = null,
 ) {
     /** Nothing typed: the row is left out when saving. */
@@ -56,6 +60,8 @@ data class IngredientDraft(
         unit = unit,
         note = note.trim().ifEmpty { null },
         recipeId = recipeId,
+        allergens = allergens,
+        linkedAllergens = linkedAllergens,
     )
 
     companion object {
@@ -69,6 +75,8 @@ data class IngredientDraft(
                 unit = ingredient.unit,
                 note = ingredient.note.orEmpty(),
                 recipeId = ingredient.recipeId,
+                allergens = ingredient.allergens,
+                linkedAllergens = ingredient.linkedAllergens,
                 loaded = loaded,
             )
         }

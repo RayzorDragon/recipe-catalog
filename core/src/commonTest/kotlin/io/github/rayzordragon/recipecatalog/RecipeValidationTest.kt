@@ -267,16 +267,44 @@ class RecipeValidationTest {
     }
 
     @Test
+    fun validate_everyAllergenAndDietaryLabel_returnsNoErrors() {
+        val recipe = valid.copy(
+            ingredients = listOf(Ingredient("everything", allergens = Allergen.entries.map { it.code })),
+            dietaryLabels = DietaryLabel.entries.map { it.code },
+        )
+
+        val errors = recipe.validate()
+
+        assertEquals(emptyList(), errors)
+    }
+
+    @Test
+    fun validate_unknownAllergenAndLabel_namesTheirFields() {
+        val recipe = valid.copy(
+            ingredients = listOf(Ingredient("flour"), Ingredient("bread", allergens = listOf("wheat", "gluten"))),
+            dietaryLabels = listOf("vegan", "keto"),
+        )
+
+        val errors = recipe.validate()
+
+        assertEquals(
+            listOf("ingredients[1].allergens" to "INVALID_ALLERGEN", "dietaryLabels" to "INVALID_DIETARY_LABEL"),
+            errors.map { it.field to it.code },
+        )
+    }
+
+    @Test
     fun validate_everyKindOfProblem_givesEachItsOwnCode() {
         val recipes = listOf(
             Recipe("a", "", language = "english", source = RecipeSource(url = "")),
             valid.copy(
-                ingredients = listOf(Ingredient("", quantity = 0.0, unit = "cups", recipeId = ""), Ingredient("salt", unit = "pinch")),
+                ingredients = listOf(Ingredient("", quantity = 0.0, unit = "cups", recipeId = "", allergens = listOf("gluten")), Ingredient("salt", unit = "pinch")),
                 steps = listOf(""),
                 servings = 0,
                 yieldLabel = "",
                 equipment = listOf(""),
                 tags = listOf(""),
+                dietaryLabels = listOf("keto"),
                 prepMinutes = -1,
                 cookMinutes = 5,
                 totalMinutes = 1,

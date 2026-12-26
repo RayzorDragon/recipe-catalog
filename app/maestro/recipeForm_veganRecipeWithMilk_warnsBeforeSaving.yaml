@@ -1,0 +1,78 @@
+# End-to-end flow (RC-31): saving a recipe labeled vegan whose ingredients
+# contain milk and eggs warns first, and the cook can save it anyway. Signs in
+# with a test account from the Firebase Auth Emulator, like
+# recipeForm_testCook_createsThenEditsRecipe.yaml, and needs the fixture
+# app/maestro/fixtures/allergens.sql; see README "End-to-end tests".
+# Android by default, iOS with -e APP_ID=io.github.rayzordragon.recipecatalog.RecipeCatalog
+appId: io.github.rayzordragon.recipecatalog
+name: Recipe form - vegan recipe with milk - warns before saving
+---
+- launchApp:
+    appId: ${APP_ID || 'io.github.rayzordragon.recipecatalog'}
+    clearState: true
+    permissions:
+      all: allow
+    arguments:
+      authEmulator: true
+
+# Up to 60 s: a cold launch on a busy CI runner can be slow (RC-119).
+- extendedWaitUntil:
+    visible: "Buttermilk Pancakes"
+    timeout: 60000
+    label: "List shows the recipes from the server"
+
+- runFlow:
+    file: subflows/signInAsTestCook.yaml
+    env:
+      NAME: Test cook 1
+
+- tapOn:
+    text: "Vegan"
+    label: "Filter by the Vegan label"
+- extendedWaitUntil:
+    notVisible: "Buttermilk Pancakes"
+    timeout: 15000
+    label: "Recipes without the label are gone"
+- tapOn:
+    text: "Fruit Tart"
+    label: "Open Fruit Tart"
+- extendedWaitUntil:
+    visible: "Edit recipe"
+    timeout: 15000
+    label: "The cook's own recipe offers Edit"
+- tapOn:
+    text: "Edit recipe"
+    label: "Open the edit form"
+- extendedWaitUntil:
+    visible: "Fruit Tart"
+    timeout: 15000
+    label: "Edit form is filled in"
+
+- tapOn:
+    text: "Save"
+    label: "Save, which warns first"
+- extendedWaitUntil:
+    visible: "This recipe is labeled “Vegan”, but its ingredients contain milk, eggs."
+    timeout: 15000
+    label: "The warning names the label and the allergens"
+- takeScreenshot: veganConflictWarning
+- tapOn:
+    text: "Keep editing"
+    label: "Go back to the form"
+- assertVisible: "Save"
+
+- tapOn:
+    text: "Save"
+    label: "Save again"
+- tapOn:
+    text: "Save anyway"
+    label: "Save it despite the warning"
+- extendedWaitUntil:
+    visible: "Contains: milk, eggs, wheat"
+    timeout: 15000
+    label: "Saved: the detail shows, with its allergens kept"
+
+- tapOn:
+    text: "Back"
+    label: "Go back to the list"
+- runFlow: subflows/signOut.yaml

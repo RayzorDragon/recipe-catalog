@@ -1179,6 +1179,121 @@
       "english": "Same as phone",
       "text": "Igual que el teléfono",
       "status": "needs review"
+    },
+    "recipes/recipe_list_label_filter_empty": {
+      "english": "No recipes are labeled “%1$s”.",
+      "text": "No hay recetas marcadas como “%1$s”.",
+      "status": "needs review"
+    },
+    "recipes/recipe_contains": {
+      "english": "Contains: %1$s",
+      "text": "Contiene: %1$s",
+      "status": "needs review"
+    },
+    "recipes/allergen_list_pair": {
+      "english": "%1$s, %2$s",
+      "text": "%1$s, %2$s",
+      "status": "needs review"
+    },
+    "recipes/recipe_allergens_note": {
+      "english": "Allergens and dietary labels are entered by users and aren’t guaranteed. Check the ingredients yourself.",
+      "text": "Los alérgenos y las indicaciones alimentarias los añaden los usuarios y pueden tener errores. Revisa los ingredientes por tu cuenta.",
+      "status": "needs review"
+    },
+    "recipes/allergen_milk": {
+      "english": "milk",
+      "text": "leche",
+      "status": "needs review"
+    },
+    "recipes/allergen_eggs": {
+      "english": "eggs",
+      "text": "huevo",
+      "status": "needs review"
+    },
+    "recipes/allergen_fish": {
+      "english": "fish",
+      "text": "pescado",
+      "status": "needs review"
+    },
+    "recipes/allergen_shellfish": {
+      "english": "shellfish",
+      "text": "mariscos",
+      "status": "needs review"
+    },
+    "recipes/allergen_tree_nuts": {
+      "english": "tree nuts",
+      "text": "nueces de árbol",
+      "status": "needs review"
+    },
+    "recipes/allergen_peanuts": {
+      "english": "peanuts",
+      "text": "maní",
+      "status": "needs review"
+    },
+    "recipes/allergen_wheat": {
+      "english": "wheat",
+      "text": "trigo",
+      "status": "needs review"
+    },
+    "recipes/allergen_soy": {
+      "english": "soy",
+      "text": "soya",
+      "status": "needs review"
+    },
+    "recipes/allergen_sesame": {
+      "english": "sesame",
+      "text": "ajonjolí",
+      "status": "needs review"
+    },
+    "recipes/dietary_label_vegan": {
+      "english": "Vegan",
+      "text": "Vegana",
+      "status": "needs review"
+    },
+    "recipes/dietary_label_vegetarian": {
+      "english": "Vegetarian",
+      "text": "Vegetariana",
+      "status": "needs review"
+    },
+    "recipes/dietary_label_gluten_free": {
+      "english": "Gluten-free",
+      "text": "Sin gluten",
+      "status": "needs review"
+    },
+    "recipes/dietary_label_dairy_free": {
+      "english": "Dairy-free",
+      "text": "Sin lácteos",
+      "status": "needs review"
+    },
+    "recipes/dietary_label_nut_free": {
+      "english": "Nut-free",
+      "text": "Sin nueces ni maní",
+      "status": "needs review"
+    },
+    "recipes/label_conflict_title": {
+      "english": "Labels don’t match the ingredients",
+      "text": "Las indicaciones no coinciden con los ingredientes",
+      "status": "needs review"
+    },
+    "recipes/label_conflict_line": {
+      "english": "This recipe is labeled “%1$s”, but its ingredients contain %2$s.",
+      "text": "Esta receta está marcada como “%1$s”, pero sus ingredientes contienen %2$s.",
+      "status": "needs review"
+    },
+    "recipes/label_conflict_save": {
+      "english": "Save anyway",
+      "text": "Guardar igualmente",
+      "status": "needs review"
+    },
+    "recipes/new_recipe_error_allergen": {
+      "english": "Choose allergens from the list",
+      "text": "Elige los alérgenos de la lista",
+      "status": "needs review"
+    },
+    "recipes/new_recipe_error_dietary_label": {
+      "english": "Choose dietary labels from the list",
+      "text": "Elige las indicaciones alimentarias de la lista",
+      "status": "needs review"
     }
   }
 }

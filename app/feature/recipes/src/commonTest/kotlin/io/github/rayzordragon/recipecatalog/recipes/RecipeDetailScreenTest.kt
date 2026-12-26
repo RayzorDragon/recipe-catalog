@@ -24,6 +24,8 @@ import androidx.compose.ui.test.runComposeUiTest
 import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.unit.Density
 import io.github.rayzordragon.recipecatalog.testing.AtTextScale
+import io.github.rayzordragon.recipecatalog.Allergen
+import io.github.rayzordragon.recipecatalog.DietaryLabel
 import io.github.rayzordragon.recipecatalog.Ingredient
 import io.github.rayzordragon.recipecatalog.IngredientUnit
 import io.github.rayzordragon.recipecatalog.testing.LARGEST_SUPPORTED_TEXT_SCALE
@@ -45,9 +47,13 @@ import org.jetbrains.compose.resources.getString
 import recipecatalog.app.designsystem.generated.resources.Res as SharedRes
 import recipecatalog.app.designsystem.generated.resources.navigate_back
 import recipecatalog.app.feature.recipes.generated.resources.Res
+import recipecatalog.app.feature.recipes.generated.resources.dietary_label_nut_free
+import recipecatalog.app.feature.recipes.generated.resources.dietary_label_vegan
 import recipecatalog.app.feature.recipes.generated.resources.error_too_many_requests
 import recipecatalog.app.feature.recipes.generated.resources.ingredient_linked_spoken
 import recipecatalog.app.feature.recipes.generated.resources.open_recipe_action
+import recipecatalog.app.feature.recipes.generated.resources.recipe_allergens_note
+import recipecatalog.app.feature.recipes.generated.resources.recipe_contains
 import recipecatalog.app.feature.recipes.generated.resources.recipe_detail_edit
 import recipecatalog.app.feature.recipes.generated.resources.recipe_detail_error_network
 import recipecatalog.app.feature.recipes.generated.resources.recipe_detail_error_server
@@ -595,6 +601,73 @@ class RecipeDetailScreenTest : ScreenTest() {
         onNodeWithContentDescription(getString(Res.string.recipe_detail_edit)).assertDoesNotExist()
     }
 
+    // Allergens and dietary labels (RC-31).
+
+    @Test
+    fun content_ingredientsWithAllergens_sumsThemUpWithTheNote() = runComposeUiTest {
+        val custard = recipe.copy(ingredients = listOf(Ingredient("eggs", allergens = listOf("eggs")), Ingredient("cream", allergens = listOf("milk"))))
+
+        setContent { RecipeDetailScreen(RecipeDetailUiState.Success(custard), onBack = {}) }
+
+        onNodeWithText("Contains: milk, eggs").assertIsDisplayed()
+        onNodeWithText(getString(Res.string.recipe_allergens_note)).assertIsDisplayed()
+    }
+
+    @Test
+    fun content_linkedRecipeWithAllergens_includesThemInTheSummary() = runComposeUiTest {
+        val tart = recipe.copy(
+            ingredients = listOf(
+                Ingredient("pie crust", recipeId = "crust", linkedAllergens = listOf("milk", "wheat")),
+                Ingredient("eggs", allergens = listOf("eggs")),
+            ),
+        )
+
+        setContent { RecipeDetailScreen(RecipeDetailUiState.Success(tart), onBack = {}) }
+
+        onNodeWithText(getString(Res.string.recipe_contains, "milk, eggs, wheat")).assertIsDisplayed()
+    }
+
+    @Test
+    fun content_dietaryLabels_namesEachWithTheNote() = runComposeUiTest {
+        setContent { RecipeDetailScreen(RecipeDetailUiState.Success(recipe.copy(dietaryLabels = listOf("vegan", "nut-free"))), onBack = {}) }
+
+        onNodeWithText(getString(Res.string.dietary_label_vegan)).assertIsDisplayed()
+        onNodeWithText(getString(Res.string.dietary_label_nut_free)).assertIsDisplayed()
+        onNodeWithText(getString(Res.string.recipe_allergens_note)).assertIsDisplayed()
+    }
+
+    @Test
+    fun content_codesAddedLater_showsThemAsTheyAre() = runComposeUiTest {
+        val newer = recipe.copy(ingredients = listOf(Ingredient("celery", allergens = listOf("celery"))), dietaryLabels = listOf("keto"))
+
+        setContent { RecipeDetailScreen(RecipeDetailUiState.Success(newer), onBack = {}) }
+
+        onNodeWithText(getString(Res.string.recipe_contains, "celery")).assertIsDisplayed()
+        onNodeWithText("keto").assertIsDisplayed()
+    }
+
+    @Test
+    fun content_noAllergensOrLabels_showsNoNote() = runComposeUiTest {
+        setContent { RecipeDetailScreen(RecipeDetailUiState.Success(recipe), onBack = {}) }
+
+        onNodeWithText(getString(Res.string.recipe_allergens_note)).assertDoesNotExist()
+        onNodeWithText("Contains", substring = true).assertDoesNotExist()
+    }
+
+    @Test
+    fun content_everyAllergenAndLabelAt200Percent_cutsNoTextOff() = runComposeUiTest {
+        val everything = recipe.copy(
+            ingredients = listOf(Ingredient("everything", allergens = Allergen.entries.map { it.code })),
+            dietaryLabels = DietaryLabel.entries.map { it.code },
+        )
+
+        setContent {
+            AtTextScale(LARGEST_SUPPORTED_TEXT_SCALE) { RecipeDetailScreen(RecipeDetailUiState.Success(everything), onBack = {}) }
+        }
+
+        assertNoTextCutOff()
+    }
+
     // Longer text, as in a translation (RC-70).
 
     @Test
@@ -606,7 +679,8 @@ class RecipeDetailScreenTest : ScreenTest() {
             cookMinutes = 95,
             equipment = listOf("8-inch springform pan"),
             ingredients = IngredientUnit.entries.map { Ingredient("flour", quantity = 1.75, unit = it.code) } +
-                Ingredient("Tomato sauce", quantity = 2.0, recipeId = "sauce", note = "warm"),
+                Ingredient("Tomato sauce", quantity = 2.0, recipeId = "sauce", note = "warm", linkedAllergens = Allergen.entries.map { it.code }),
+            dietaryLabels = DietaryLabel.entries.map { it.code },
             steps = listOf("Preheat the oven.", "Bake until golden."),
             notes = "Better the next day.",
             source = RecipeSource("Soups", "Ana Cruz", "https://example.com"),
