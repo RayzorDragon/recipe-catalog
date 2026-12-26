@@ -15,6 +15,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
@@ -48,6 +49,9 @@ import recipecatalog.app.feature.recipes.generated.resources.recipe_detail_loadi
 import recipecatalog.app.feature.recipes.generated.resources.recipe_equipment_heading
 import recipecatalog.app.feature.recipes.generated.resources.recipe_ingredients_heading
 import recipecatalog.app.feature.recipes.generated.resources.recipe_language
+import recipecatalog.app.feature.recipes.generated.resources.recipe_languages_pair
+import recipecatalog.app.feature.recipes.generated.resources.recipe_languages_spoken
+import recipecatalog.app.feature.recipes.generated.resources.recipe_languages_spoken_pair
 import recipecatalog.app.feature.recipes.generated.resources.recipe_notes_heading
 import recipecatalog.app.feature.recipes.generated.resources.recipe_serves
 import recipecatalog.app.feature.recipes.generated.resources.recipe_serves_and_yield
@@ -94,35 +98,41 @@ fun RecipeDetailScreen(
             when (uiState) {
                 RecipeDetailUiState.Loading -> LoadingState(stringResource(Res.string.recipe_detail_loading))
                 is RecipeDetailUiState.Error -> LoadError(uiState.error, LoadSubject.Recipe, onRetry)
-                is RecipeDetailUiState.Success -> RecipeContent(uiState.recipe, uiState.language, uiState.scale, onScale, onOpenRecipe)
+                is RecipeDetailUiState.Success -> RecipeContent(uiState, onScale, onOpenRecipe)
             }
         }
     }
 }
 
 /**
- * The recipe's content: how many it serves, how long it takes and the
- * [language] it's written in (by name, RC-108), its dietary labels and
+ * The recipe's content: the languages it can be read in when there's more
+ * than one (RC-74), how many it serves, how long it takes and the
+ * language it's written in (by name, RC-108), its dietary labels and
  * allergens (RC-31), the special equipment it needs, its ingredient list and numbered steps, its text, and its
  * notes and source, and the recipes that use it. Sections the recipe has no
  * content for are left out, not shown empty. Servings, yield and ingredient
- * amounts are shown at [scale]; a recipe with no amounts to scale has no
+ * amounts are shown at the state's scale; a recipe with no amounts to scale has no
  * batch size chips.
  */
 @Composable
 private fun RecipeContent(
-    recipe: Recipe,
-    language: LanguageLabel?,
-    scale: RecipeScale,
+    state: RecipeDetailUiState.Success,
     onScale: (RecipeScale) -> Unit,
     onOpenRecipe: (recipeId: String) -> Unit,
 ) {
+    val recipe = state.recipe
+    val language = state.language
+    val scale = state.scale
     Column(
         modifier = Modifier
             .fillMaxSize()
             .verticalScroll(rememberScrollState())
             .padding(horizontal = MaterialTheme.spacing.medium, vertical = MaterialTheme.spacing.small),
     ) {
+        if (state.availableLanguages.size > 1) {
+            LanguagesBadge(state.availableLanguages)
+            Spacer(Modifier.height(MaterialTheme.spacing.medium))
+        }
         val servings = recipe.servings?.let { scaleQuantity(it.toDouble(), unit = null, scale) }
         val yieldLabel = scaleYield(recipe.yieldLabel, scale, LocalNumberFormat.current)
         val servingsLine = servingsLine(servings, yieldLabel, spoken = false)
@@ -209,6 +219,33 @@ private fun RecipeContent(
                 RecipeLink(user.title, onClick = { onOpenRecipe(user.id) })
             }
         }
+    }
+}
+
+/**
+ * "English · Español": the languages the recipe can be read in, each by its
+ * own name, never its code (RC-74). Joined two at a time, so a language can
+ * write its lists its own way.
+ */
+@Composable
+private fun LanguagesBadge(languages: List<LanguageLabel>) {
+    var text = languages.first().name
+    var names = text
+    languages.drop(1).forEach {
+        text = stringResource(Res.string.recipe_languages_pair, text, it.name)
+        names = stringResource(Res.string.recipe_languages_spoken_pair, names, it.name)
+    }
+    val spoken = stringResource(Res.string.recipe_languages_spoken, names)
+    Surface(
+        shape = MaterialTheme.shapes.small,
+        color = MaterialTheme.colorScheme.secondaryContainer,
+        contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
+    ) {
+        Text(
+            text,
+            modifier = Modifier.padding(MaterialTheme.spacing.small).semantics { contentDescription = spoken },
+            style = MaterialTheme.typography.labelLarge,
+        )
     }
 }
 

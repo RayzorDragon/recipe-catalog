@@ -3,6 +3,7 @@ package io.github.rayzordragon.recipecatalog.recipes
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import io.github.rayzordragon.recipecatalog.Recipe
+import io.github.rayzordragon.recipecatalog.availableLanguages
 import io.github.rayzordragon.recipecatalog.data.DataError
 import io.github.rayzordragon.recipecatalog.data.DataException
 import io.github.rayzordragon.recipecatalog.data.RecipeRepository
@@ -25,11 +26,14 @@ sealed interface RecipeDetailUiState {
      * [recipe] as stored, shown at [scale] (RC-26). The screen scales what it
      * shows; [recipe] itself never changes. [language] is the recipe's
      * language by name (RC-108), or null when the phone knows no name for it.
+     * [availableLanguages] are all the languages it can be read in, its own
+     * first (RC-74), without any the phone can't name.
      */
     data class Success(
         val recipe: Recipe,
         val scale: RecipeScale = RecipeScale.ONE,
         val language: LanguageLabel? = null,
+        val availableLanguages: List<LanguageLabel> = emptyList(),
     ) : RecipeDetailUiState
 
     /**
@@ -71,7 +75,7 @@ class RecipeDetailViewModel(
     /** Names the recipe's language again, after the app's language changed while this was open (RC-66). */
     fun refreshLanguageNames() {
         _uiState.update { state ->
-            if (state is RecipeDetailUiState.Success) state.copy(language = languageNames.label(state.recipe.language)) else state
+            if (state is RecipeDetailUiState.Success) state.showing(state.recipe) else state
         }
     }
 
@@ -84,7 +88,7 @@ class RecipeDetailViewModel(
         try {
             val recipe = repository.getRecipe(recipeId)
             _uiState.update { state ->
-                if (state is RecipeDetailUiState.Success) state.copy(recipe = recipe, language = languageNames.label(recipe.language)) else state
+                if (state is RecipeDetailUiState.Success) state.showing(recipe) else state
             }
         } catch (e: CancellationException) {
             throw e
@@ -93,6 +97,13 @@ class RecipeDetailViewModel(
         }
     }
 
+    /** This state with [recipe] in it and its languages named, at the same scale. */
+    private fun RecipeDetailUiState.Success.showing(recipe: Recipe) = copy(
+        recipe = recipe,
+        language = languageNames.label(recipe.language),
+        availableLanguages = recipe.availableLanguages().mapNotNull(languageNames::label),
+    )
+
     /** Loads the recipe again, for example from a retry button. */
     fun load() {
         loadJob?.cancel()
@@ -100,7 +111,7 @@ class RecipeDetailViewModel(
         loadJob = viewModelScope.launch {
             _uiState.value = try {
                 val recipe = repository.getRecipe(recipeId)
-                RecipeDetailUiState.Success(recipe, language = languageNames.label(recipe.language))
+                RecipeDetailUiState.Success(recipe).showing(recipe)
             } catch (e: CancellationException) {
                 throw e
             } catch (e: DataException) {

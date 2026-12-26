@@ -41,7 +41,8 @@ interface RecipeRepository {
      * equipment and tags included. It's stored [normalized]: duplicate
      * equipment once, tags trimmed, lower-case and once each.
      * [Recipe.usedIn] and [Ingredient.linkedAllergens] are ignored: they're
-     * read from the other recipes.
+     * read from the other recipes. So is [Recipe.translationLanguages]:
+     * translations are kept as they are ([saveTranslation]).
      *
      * An ingredient's [Ingredient.recipeId] must name a recipe that exists, or
      * the save fails and nothing is written. Self-links and loops aren't
@@ -79,6 +80,20 @@ interface RecipeRepository {
 
     /** Who owns recipe [id], or null if there's no such recipe. */
     suspend fun ownership(id: String): RecipeOwnership?
+
+    /**
+     * Recipe [id]'s translations (RC-74) by language, a BCP 47 tag. Its
+     * original text isn't one of them. Empty if there are none, or no such
+     * recipe.
+     */
+    suspend fun translations(id: String): Map<String, RecipeTranslation>
+
+    /**
+     * Adds [translation] as recipe [id]'s text in [language], or replaces the
+     * one it has. The recipe must exist, or this fails. It isn't a save of the
+     * recipe: its version stays the same.
+     */
+    suspend fun saveTranslation(id: String, language: String, translation: RecipeTranslation)
 }
 
 /** What [RecipeRepository.update] did. */
@@ -147,6 +162,22 @@ private object StepsTable : Table("recipe_steps") {
     override val primaryKey = PrimaryKey(recipeId, position)
 }
 
+/** The `recipe_translations` table, created by the V18 migration. */
+private object TranslationsTable : Table("recipe_translations") {
+    val recipeId = text("recipe_id")
+    val language = text("language")
+    val title = text("title")
+    val ingredientNames = array<String>("ingredient_names", TextColumnType())
+    val ingredientNotes = array<String?>("ingredient_notes", TextColumnType())
+    val steps = array<String>("steps", TextColumnType())
+    val equipment = array<String>("equipment", TextColumnType())
+    val notes = text("notes").nullable()
+    val machineTranslated = bool("machine_translated")
+    val reviewed = bool("reviewed")
+    val recipeVersion = integer("recipe_version")
+    override val primaryKey = PrimaryKey(recipeId, language)
+}
+
 class PostgresRecipeRepository(dataSource: DataSource) : RecipeRepository {
     private val database = Database.connect(dataSource)
 
@@ -156,6 +187,7 @@ class PostgresRecipeRepository(dataSource: DataSource) : RecipeRepository {
         val equipment = equipmentByRecipe()
         val tags = tagsByRecipe()
         val usedIn = usedInByRecipe()
+        val translationLanguages = translationLanguagesByRecipe()
         val rows = RecipesTable.selectAll()
         if (tag != null) {
             rows.andWhere { RecipesTable.id inSubQuery TagsTable.select(TagsTable.recipeId).where { TagsTable.tag eq tag } }
@@ -172,6 +204,7 @@ class PostgresRecipeRepository(dataSource: DataSource) : RecipeRepository {
                     equipment[id].orEmpty(),
                     tags[id].orEmpty(),
                     usedIn[id].orEmpty(),
+                    translationLanguages[id].orEmpty(),
                 )
             }
     }
@@ -186,6 +219,7 @@ class PostgresRecipeRepository(dataSource: DataSource) : RecipeRepository {
                 equipmentByRecipe(id)[id].orEmpty(),
                 tagsByRecipe(id)[id].orEmpty(),
                 usedInByRecipe(id)[id].orEmpty(),
+                translationLanguagesByRecipe(id)[id].orEmpty(),
             )
     }
 
@@ -315,6 +349,32 @@ class PostgresRecipeRepository(dataSource: DataSource) : RecipeRepository {
             ?.let { RecipeOwnership(it[RecipesTable.ownerId]) }
     }
 
+    override suspend fun translations(id: String): Map<String, RecipeTranslation> = query {
+        TranslationsTable.selectAll()
+            .where { TranslationsTable.recipeId eq id }
+            .orderBy(TranslationsTable.language)
+            .associate { it[TranslationsTable.language] to it.toTranslation() }
+    }
+
+    override suspend fun saveTranslation(id: String, language: String, translation: RecipeTranslation) {
+        val text = translation.text
+        query {
+            TranslationsTable.upsert {
+                it[recipeId] = id
+                it[TranslationsTable.language] = language
+                it[title] = text.title
+                it[ingredientNames] = text.ingredients.map(IngredientText::name)
+                it[ingredientNotes] = text.ingredients.map(IngredientText::note)
+                it[steps] = text.steps
+                it[equipment] = text.equipment
+                it[notes] = text.notes
+                it[machineTranslated] = translation.machineTranslated
+                it[reviewed] = translation.reviewed
+                it[recipeVersion] = translation.recipeVersion
+            }
+        }
+    }
+
     /** Ingredients in list order, grouped by recipe id: for one recipe, or all if [onlyRecipeId] is null. */
     private fun ingredientsByRecipe(onlyRecipeId: String? = null): Map<String, List<Ingredient>> {
         val rows = if (onlyRecipeId == null) {
@@ -400,6 +460,15 @@ class PostgresRecipeRepository(dataSource: DataSource) : RecipeRepository {
             .groupBy({ it[TagsTable.recipeId] }, { it[TagsTable.tag] })
     }
 
+    /** The languages of each recipe's translations, in alphabetical order: for one recipe, or all if [onlyRecipeId] is null. */
+    private fun translationLanguagesByRecipe(onlyRecipeId: String? = null): Map<String, List<String>> {
+        val languages = TranslationsTable.select(TranslationsTable.recipeId, TranslationsTable.language)
+        val rows = if (onlyRecipeId == null) languages else languages.where { TranslationsTable.recipeId eq onlyRecipeId }
+        return rows
+            .orderBy(TranslationsTable.recipeId to SortOrder.ASC, TranslationsTable.language to SortOrder.ASC)
+            .groupBy({ it[TranslationsTable.recipeId] }, { it[TranslationsTable.language] })
+    }
+
     /**
      * For each recipe that other recipes link to (for one, or all if
      * [onlyLinkedId] is null), the recipes that link to it: each once, in the
@@ -422,6 +491,7 @@ class PostgresRecipeRepository(dataSource: DataSource) : RecipeRepository {
         equipment: List<String>,
         tags: List<String>,
         usedIn: List<RecipeReference>,
+        translationLanguages: List<String>,
     ) = Recipe(
         id = this[RecipesTable.id],
         title = this[RecipesTable.title],
@@ -429,6 +499,7 @@ class PostgresRecipeRepository(dataSource: DataSource) : RecipeRepository {
         steps = steps,
         notes = this[RecipesTable.notes],
         language = this[RecipesTable.language],
+        translationLanguages = translationLanguages,
         source = recipeSource(
             name = this[RecipesTable.sourceName],
             author = this[RecipesTable.sourceAuthor],
@@ -449,6 +520,19 @@ class PostgresRecipeRepository(dataSource: DataSource) : RecipeRepository {
     /** The three source columns as one value; null when they're all empty. */
     private fun recipeSource(name: String?, author: String?, url: String?): RecipeSource? =
         if (name == null && author == null && url == null) null else RecipeSource(name, author, url)
+
+    private fun ResultRow.toTranslation() = RecipeTranslation(
+        text = RecipeText(
+            title = this[TranslationsTable.title],
+            ingredients = this[TranslationsTable.ingredientNames].zip(this[TranslationsTable.ingredientNotes], ::IngredientText),
+            steps = this[TranslationsTable.steps],
+            equipment = this[TranslationsTable.equipment],
+            notes = this[TranslationsTable.notes],
+        ),
+        machineTranslated = this[TranslationsTable.machineTranslated],
+        reviewed = this[TranslationsTable.reviewed],
+        recipeVersion = this[TranslationsTable.recipeVersion],
+    )
 
     private fun ResultRow.toIngredient(linkedAllergens: List<String>) = Ingredient(
         name = this[IngredientsTable.name],

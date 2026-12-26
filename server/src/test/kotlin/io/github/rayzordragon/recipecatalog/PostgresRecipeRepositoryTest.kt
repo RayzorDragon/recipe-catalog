@@ -754,4 +754,86 @@ class PostgresRecipeRepositoryTest {
         assertEquals(UpdateResult.Stale, result)
         assertEquals("First try", recipes.byId("toast")?.title)
     }
+
+    private val brodo = Recipe(
+        id = "brodo",
+        title = "Broth",
+        ingredients = listOf(Ingredient("chicken", 1.0, note = "whole"), Ingredient("salt")),
+        steps = listOf("Simmer.", "Strain."),
+        equipment = listOf("stockpot"),
+        notes = "Freezes well.",
+    )
+
+    private val caldo = RecipeTranslation(
+        text = RecipeText(
+            title = "Caldo",
+            ingredients = listOf(IngredientText("pollo", note = "entero"), IngredientText("sal")),
+            steps = listOf("Cocine a fuego lento, sin tapar.", "Cuele \"bien\" {todo}."),
+            equipment = listOf("olla grande"),
+            notes = "Se congela bien.",
+        ),
+        machineTranslated = true,
+        reviewed = false,
+        recipeVersion = 1,
+    )
+
+    @Test
+    fun saveTranslation_everyField_readsBackUnchangedByLanguage() = withRepository { recipes ->
+        recipes.save(brodo)
+
+        recipes.saveTranslation("brodo", "es", caldo)
+
+        assertEquals(mapOf("es" to caldo), recipes.translations("brodo"))
+    }
+
+    @Test
+    fun saveTranslation_onlyATitle_readsBackWithEmptyListsAndNoNotes() = withRepository { recipes ->
+        val titleOnly = caldo.copy(text = RecipeText("Sabaw"))
+        recipes.save(brodo)
+
+        recipes.saveTranslation("brodo", "fil", titleOnly)
+
+        assertEquals(mapOf("fil" to titleOnly), recipes.translations("brodo"))
+    }
+
+    @Test
+    fun saveTranslation_sameLanguageAgain_replacesIt() = withRepository { recipes ->
+        val corrected = caldo.copy(text = caldo.text.copy(title = "Caldo de pollo"), machineTranslated = false, reviewed = true, recipeVersion = 2)
+        recipes.save(brodo)
+        recipes.saveTranslation("brodo", "es", caldo)
+
+        recipes.saveTranslation("brodo", "es", corrected)
+
+        assertEquals(mapOf("es" to corrected), recipes.translations("brodo"))
+    }
+
+    @Test
+    fun saveTranslation_twoLanguages_listsThemOnTheRecipeAndChangesNothingElse() = withRepository { recipes ->
+        recipes.save(brodo)
+
+        recipes.saveTranslation("brodo", "fil", caldo.copy(text = RecipeText("Sabaw")))
+        recipes.saveTranslation("brodo", "es", caldo)
+
+        val expected = brodo.copy(translationLanguages = listOf("es", "fil"))
+        assertEquals(expected, recipes.byId("brodo"))
+        assertEquals(sampleRecipes + expected, recipes.all())
+    }
+
+    @Test
+    fun saveTranslation_noSuchRecipe_fails() = withRepository { recipes ->
+        assertFails { recipes.saveTranslation("missing", "es", caldo) }
+
+        assertEquals(emptyMap(), recipes.translations("missing"))
+    }
+
+    @Test
+    fun update_translatedRecipe_keepsTheTranslationAndTheVersionItWasMadeFrom() = withRepository { recipes ->
+        recipes.save(brodo)
+        recipes.saveTranslation("brodo", "es", caldo)
+
+        recipes.update(brodo.copy(title = "Chicken broth", version = 1, translationLanguages = emptyList()))
+
+        assertEquals(mapOf("es" to caldo), recipes.translations("brodo"))
+        assertEquals(brodo.copy(title = "Chicken broth", version = 2, translationLanguages = listOf("es")), recipes.byId("brodo"))
+    }
 }
