@@ -120,6 +120,12 @@
 
     <!-- On a recipe, the language it’s written in, “Language: Spanish”. %1$s is the language’s name. -->
     <string name="recipe_language">Language: %1$s</string>
+    <!-- On a recipe that can be read in more than one language, a small label under its title, “English · Español”. %1$s is the languages so far, %2$s the next one, each written in its own language. Usually stays the same in every language. -->
+    <string name="recipe_languages_pair">%1$s · %2$s</string>
+    <!-- What screen readers say for that label, “Available in English, Español”. %1$s is the list of languages. -->
+    <string name="recipe_languages_spoken">Available in %1$s</string>
+    <!-- Joins languages into the list that screen readers say, “English, Español”. %1$s is the list so far, %2$s the next language. Usually stays the same in every language. -->
+    <string name="recipe_languages_spoken_pair">%1$s, %2$s</string>
 
     <!-- Recipe form, for new recipes (RC-45) and edits (RC-46) -->
 

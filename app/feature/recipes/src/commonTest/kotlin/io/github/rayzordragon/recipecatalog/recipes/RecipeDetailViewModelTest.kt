@@ -64,7 +64,7 @@ class RecipeDetailViewModelTest {
 
         assertEquals(RecipeDetailUiState.Loading, viewModel.uiState.value)
         advanceUntilIdle()
-        assertEquals(RecipeDetailUiState.Success(pancakes, language = english), viewModel.uiState.value)
+        assertEquals(RecipeDetailUiState.Success(pancakes, language = english, availableLanguages = listOf(english)), viewModel.uiState.value)
         assertEquals(listOf("a"), repository.requestedIds)
     }
 
@@ -121,7 +121,7 @@ class RecipeDetailViewModelTest {
         viewModel.load()
         advanceUntilIdle()
 
-        assertEquals(RecipeDetailUiState.Success(pancakes, language = english), viewModel.uiState.value)
+        assertEquals(RecipeDetailUiState.Success(pancakes, language = english, availableLanguages = listOf(english)), viewModel.uiState.value)
     }
 
     @Test
@@ -131,7 +131,7 @@ class RecipeDetailViewModelTest {
 
         viewModel.scaleTo(RecipeScale.DOUBLE)
 
-        assertEquals(RecipeDetailUiState.Success(pancakes, RecipeScale.DOUBLE, english), viewModel.uiState.value)
+        assertEquals(RecipeDetailUiState.Success(pancakes, RecipeScale.DOUBLE, english, listOf(english)), viewModel.uiState.value)
     }
 
     @Test
@@ -142,7 +142,7 @@ class RecipeDetailViewModelTest {
 
         assertEquals(RecipeDetailUiState.Loading, viewModel.uiState.value)
         advanceUntilIdle()
-        assertEquals(RecipeDetailUiState.Success(pancakes, RecipeScale.ONE, english), viewModel.uiState.value)
+        assertEquals(RecipeDetailUiState.Success(pancakes, RecipeScale.ONE, english, listOf(english)), viewModel.uiState.value)
     }
 
     @Test
@@ -169,7 +169,43 @@ class RecipeDetailViewModelTest {
         repository.changes.emit(Unit)
         advanceUntilIdle()
 
-        val expected = RecipeDetailUiState.Success(pancakes.copy(title = "Fluffy Pancakes", version = 2), RecipeScale.DOUBLE, english)
+        val expected = RecipeDetailUiState.Success(pancakes.copy(title = "Fluffy Pancakes", version = 2), RecipeScale.DOUBLE, english, listOf(english))
         assertEquals(expected, viewModel.uiState.value)
+    }
+
+    @Test
+    fun init_translatedRecipe_namesEveryLanguageItCanBeReadIn() = runTest(dispatcher) {
+        val translated = pancakes.copy(translationLanguages = listOf("es"))
+
+        val viewModel = RecipeDetailViewModel("a", FakeRepository { translated }, FakeLanguageNames())
+
+        advanceUntilIdle()
+        val languages = (viewModel.uiState.value as RecipeDetailUiState.Success).availableLanguages
+        assertEquals(listOf(english, LanguageLabel("es", "Español", "Spanish")), languages)
+    }
+
+    @Test
+    fun init_languageThePhoneCantName_leavesItOutInsteadOfShowingItsCode() = runTest(dispatcher) {
+        val translated = pancakes.copy(translationLanguages = listOf("es", "xx"))
+
+        val viewModel = RecipeDetailViewModel("a", FakeRepository { translated }, FakeLanguageNames())
+
+        advanceUntilIdle()
+        val languages = (viewModel.uiState.value as RecipeDetailUiState.Success).availableLanguages
+        assertEquals(listOf("English", "Español"), languages.map { it.name })
+    }
+
+    @Test
+    fun changes_translationAdded_namesItsLanguageToo() = runTest(dispatcher) {
+        val repository = FakeRepository { pancakes }
+        val viewModel = RecipeDetailViewModel("a", repository, FakeLanguageNames())
+        advanceUntilIdle()
+        repository.result = { pancakes.copy(translationLanguages = listOf("fil")) }
+
+        repository.changes.emit(Unit)
+        advanceUntilIdle()
+
+        val languages = (viewModel.uiState.value as RecipeDetailUiState.Success).availableLanguages
+        assertEquals(listOf("English", "Filipino"), languages.map { it.name })
     }
 }

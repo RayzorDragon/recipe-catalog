@@ -280,12 +280,51 @@ class RecipeDetailScreenTest : ScreenTest() {
 
     @Test
     fun content_spanishRecipe_showsItsLanguageByNameAndReadsItWithoutTheSlash() = runComposeUiTest {
-        val spanish = LanguageLabel("es", "Español", "Spanish")
-
         setContent { RecipeDetailScreen(RecipeDetailUiState.Success(recipe, language = spanish), onBack = {}) }
 
         onNodeWithText("Language: Español / Spanish").assertIsDisplayed()
         onNodeWithContentDescription("Language: Español, Spanish").assertIsDisplayed()
+    }
+
+    private val english = LanguageLabel("en", "English")
+    private val spanish = LanguageLabel("es", "Español", "Spanish")
+    private val brazilian = LanguageLabel("pt-BR", "Português (Brasil)", "Portuguese (Brazil)")
+
+    // The badge's text is the acceptance criterion's wording (RC-74).
+    @Test
+    fun content_twoLanguages_showsThemByNameAboveTheRest() = runComposeUiTest {
+        val state = RecipeDetailUiState.Success(recipe.copy(servings = 4), availableLanguages = listOf(english, spanish))
+
+        setContent { RecipeDetailScreen(state, onBack = {}) }
+
+        val badge = onNodeWithText("English · Español").assertIsDisplayed().getBoundsInRoot()
+        assertTrue(badge.bottom <= onNodeWithText("Serves 4").getBoundsInRoot().top)
+        onNodeWithContentDescription("Available in English, Español").assertIsDisplayed()
+    }
+
+    @Test
+    fun content_threeLanguages_showsThemAll() = runComposeUiTest {
+        val state = RecipeDetailUiState.Success(recipe, availableLanguages = listOf(english, spanish, brazilian))
+
+        setContent { RecipeDetailScreen(state, onBack = {}) }
+
+        onNodeWithText("English · Español · Português (Brasil)").assertIsDisplayed()
+    }
+
+    @Test
+    fun content_oneLanguage_showsNoLanguagesBadge() = runComposeUiTest {
+        setContent { RecipeDetailScreen(RecipeDetailUiState.Success(recipe, availableLanguages = listOf(english)), onBack = {}) }
+
+        onNodeWithText("English", substring = true).assertDoesNotExist()
+    }
+
+    @Test
+    fun content_manyLanguagesAt200Percent_cutsNoTextOff() = runComposeUiTest {
+        val state = RecipeDetailUiState.Success(recipe, availableLanguages = listOf(english, spanish, brazilian))
+
+        setContent { AtTextScale(LARGEST_SUPPORTED_TEXT_SCALE) { RecipeDetailScreen(state, onBack = {}) } }
+
+        assertNoTextCutOff()
     }
 
     @Test
@@ -687,7 +726,7 @@ class RecipeDetailScreenTest : ScreenTest() {
             usedIn = listOf(RecipeReference("b", "Lasagne")),
             canEdit = true,
         )
-        val state = RecipeDetailUiState.Success(full, language = LanguageLabel("pt-BR", "Português (Brasil)", "Portuguese (Brazil)"))
+        val state = RecipeDetailUiState.Success(full, language = brazilian, availableLanguages = listOf(brazilian, english, spanish))
 
         val screen = setContentInLongerText { RecipeDetailScreen(state, onBack = {}) }
 

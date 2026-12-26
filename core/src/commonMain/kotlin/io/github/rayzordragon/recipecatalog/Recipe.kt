@@ -34,6 +34,13 @@ data class Recipe(
      * the original language, so it never changes when a translation is added.
      */
     val language: String = DEFAULT_LANGUAGE,
+    /**
+     * The other languages the server has the recipe's text in, as BCP 47 tags
+     * in alphabetical order (RC-74). The server fills this in when reading and
+     * ignores it when saving: translations are stored apart. See
+     * [availableLanguages] for all of them.
+     */
+    val translationLanguages: List<String> = emptyList(),
     /** Where the recipe came from, for credit. Null when it's the cook's own. */
     val source: RecipeSource? = null,
     /**
@@ -98,6 +105,9 @@ data class Recipe(
         const val DEFAULT_LANGUAGE = "en"
     }
 }
+
+/** Every language the recipe can be read in, each once: its own [Recipe.language] first, then its translations (RC-74). */
+fun Recipe.availableLanguages(): List<String> = (listOf(language) + translationLanguages).distinct()
 
 /**
  * How long the recipe takes from start to finish, in minutes: [Recipe.totalMinutes]

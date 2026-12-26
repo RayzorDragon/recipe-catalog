@@ -88,6 +88,21 @@ class ApplicationTest {
     }
 
     @Test
+    fun getRecipe_translatedRecipe_listsTheTranslationsLanguageCodes() = testApplication {
+        val recipes = FakeRecipeRepository(sampleRecipes)
+        val id = sampleRecipes.first().id
+        val translation = RecipeTranslation(RecipeText("Panqueques"), machineTranslated = true, reviewed = false, recipeVersion = 1)
+        recipes.saveTranslation(id, "es", translation)
+        recipes.saveTranslation(id, "fil", translation)
+        application { module(recipes, FakeUserRepository()) }
+
+        val response = client.get("/recipes/$id")
+
+        val fields = Json.parseToJsonElement(response.bodyAsText()).jsonObject
+        assertEquals(listOf("es", "fil"), fields.getValue("translationLanguages").jsonArray.map { it.jsonPrimitive.content })
+    }
+
+    @Test
     fun getRecipes_blankTagParameter_returnsAllRecipes() = testApp {
         val response = client.get("/recipes?tag=")
 

@@ -269,4 +269,32 @@ class RecipeTest {
 
         assertEquals(emptyList(), decoded.usedIn)
     }
+
+    @Test
+    fun json_translatedRecipe_keepsTheLanguages() {
+        val translated = recipe.copy(translationLanguages = listOf("es", "fil"))
+
+        val decoded = Json.decodeFromString<Recipe>(Json.encodeToString(translated))
+
+        assertEquals(listOf("es", "fil"), decoded.translationLanguages)
+    }
+
+    @Test
+    fun availableLanguages_translatedRecipe_startsWithItsOwnLanguage() {
+        val translated = recipe.copy(language = "es", translationLanguages = listOf("en", "fil"))
+
+        val languages = translated.availableLanguages()
+
+        assertEquals(listOf("es", "en", "fil"), languages)
+    }
+
+    @Test
+    fun availableLanguages_translationInItsOwnLanguage_listsItOnce() {
+        // The cook changed the recipe's language to one it was translated to.
+        val rewritten = recipe.copy(language = "es", translationLanguages = listOf("es"))
+
+        val languages = rewritten.availableLanguages()
+
+        assertEquals(listOf("es"), languages)
+    }
 }

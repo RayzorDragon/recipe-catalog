@@ -6,9 +6,22 @@ class FakeRecipeRepository(initial: List<Recipe> = emptyList()) : RecipeReposito
 
     override suspend fun all(tag: String?, dietaryLabel: String?) = recipes.values.filter {
         (tag == null || tag in it.tags) && (dietaryLabel == null || dietaryLabel in it.dietaryLabels)
-    }
+    }.map(::withLanguages)
 
-    override suspend fun byId(id: String) = recipes[id]
+    override suspend fun byId(id: String) = recipes[id]?.let(::withLanguages)
+
+    private val translations = HashMap<String, Map<String, RecipeTranslation>>()
+
+    /** The recipe with the languages of its translations. */
+    private fun withLanguages(recipe: Recipe): Recipe =
+        translations[recipe.id]?.let { recipe.copy(translationLanguages = it.keys.sorted()) } ?: recipe
+
+    override suspend fun translations(id: String) = translations[id].orEmpty()
+
+    override suspend fun saveTranslation(id: String, language: String, translation: RecipeTranslation) {
+        check(id in recipes) { "No recipe $id" }
+        translations[id] = translations(id) + (language to translation)
+    }
 
     private val owners = HashMap<String, String?>()
 
