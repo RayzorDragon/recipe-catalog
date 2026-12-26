@@ -1,12 +1,31 @@
 <resources>
+    <!--
+        The comment right above a string is its note for translators: where it appears, what its
+        placeholders are, any length limit. Every string needs one (translations/README.md). A comment
+        followed by a blank line heads a section and is only for developers.
+    -->
+
+    <!-- Navigation -->
+
+    <!-- Screen readers say this for the arrow at the top of a screen, which goes back to the previous one. -->
     <string name="navigate_back">Back</string>
-    <!-- Languages (RC-108). People see names, never codes like pt-BR. -->
+
+    <!-- Languages (RC-108): people see names, never codes like pt-BR -->
+
+    <!-- A language’s own name, then its name in the app’s language, “Español / Spanish”. Usually stays the same in every language. -->
     <string name="language_with_app_name">%1$s / %2$s</string>
+    <!-- What screen readers say for a language’s own name, then its name in the app’s language, “Español, Spanish”. Usually stays the same in every language. -->
     <string name="language_with_app_name_spoken">%1$s, %2$s</string>
+    <!-- Shown in place of a language’s name when the app doesn’t know the language. -->
     <string name="language_unknown">Unknown language</string>
+    <!-- Label of the field that shows the language a recipe is written in. -->
     <string name="language_field_label">Language</string>
+    <!-- What screen readers say that tapping the language field does. -->
     <string name="language_change_action">Change language</string>
+    <!-- Title of the list where someone picks the language a recipe is written in. -->
     <string name="language_picker_title">Choose a language</string>
+    <!-- Label of the search field above the list of languages. -->
     <string name="language_search_label">Search languages</string>
+    <!-- List of languages when the search finds nothing. %1$s is what was typed. -->
     <string name="language_search_no_results">No languages match “%1$s”</string>
 </resources>

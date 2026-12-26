@@ -1,15 +1,33 @@
 <resources>
+    <!--
+        The comment right above a string is its note for translators: where it appears, what its
+        placeholders are, any length limit. Every string needs one (translations/README.md). A comment
+        followed by a blank line heads a section and is only for developers.
+    -->
+
+    <!-- Appearance (RC-57) -->
+
+    <!-- Title of the Settings screen. -->
     <string name="settings_title">Settings</string>
+    <!-- Settings: heading above the choice of light or dark colors. -->
     <string name="settings_appearance">Appearance</string>
+    <!-- Settings: choice under “Appearance” that follows the phone’s own light or dark setting. -->
     <string name="settings_theme_system">System</string>
+    <!-- Settings: choice under “Appearance” for light colors. -->
     <string name="settings_theme_light">Light</string>
+    <!-- Settings: choice under “Appearance” for dark colors. -->
     <string name="settings_theme_dark">Dark</string>
-    <!-- Shown once the app has a second language (RC-66). iOS and Android 13+ open the phone's settings. -->
+
+    <!-- App language, shown once the app has a second one (RC-66); iOS and Android 13+ open the phone’s settings -->
+
+    <!-- Settings: heading above the choice of the app’s language. -->
     <string name="settings_language">Language</string>
+    <!-- Settings: button that opens the phone’s settings, where the app’s language is chosen. -->
     <string name="settings_language_open">Change the app’s language</string>
+    <!-- Settings: hint under “Change the app’s language” on Android. -->
     <string name="settings_language_open_hint">Opens your phone’s settings</string>
-    <!-- iOS: "Apps" and "Language" are named as in the Settings app. -->
+    <!-- Settings: hint under “Change the app’s language” on iPhone. “Apps” and “Language” must be named exactly as in the iPhone’s Settings app in your language. Keep “Recipe Catalog”. -->
     <string name="settings_language_open_steps">Opens your phone’s settings. Look under Apps, then Recipe Catalog, then Language.</string>
-    <!-- Older Android: the first choice; the others are the languages by their own names. -->
+    <!-- Settings: first choice in the list of app languages, which follows the phone’s language. -->
     <string name="settings_language_phone">Same as phone</string>
 </resources>

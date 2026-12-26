@@ -1,315 +1,500 @@
 <resources>
+    <!--
+        The comment right above a string is its note for translators: where it appears, what its
+        placeholders are, any length limit. Every string needs one (translations/README.md). A comment
+        followed by a blank line heads a section and is only for developers.
+    -->
+
+    <!-- Recipe list -->
+
+    <!-- Title at the top of the main screen, the list of all recipes. One word if possible. -->
     <string name="recipe_list_title">Recipes</string>
+    <!-- Main screen when there are no recipes, for someone who is signed in. -->
     <string name="recipe_list_empty">No recipes yet.</string>
+    <!-- Main screen when there are no recipes, for someone who isn’t signed in. -->
     <string name="recipe_list_empty_signed_out">No recipes yet. Sign in to add your first recipe.</string>
+    <!-- Button under “No recipes yet.” Opens the form for a new recipe. -->
     <string name="recipe_list_add_first">Add your first recipe</string>
+    <!-- Button on the empty main screen. Opens the Account screen. Keep it short. -->
     <string name="recipe_list_sign_in">Sign in</string>
+    <!-- Main screen while the recipes load. -->
     <string name="recipe_list_loading">Loading recipes…</string>
+    <!-- Main screen when the recipes can’t load because the phone has no connection. A “Retry” button is below. -->
     <string name="recipe_list_error_network">Couldn’t reach the server to load recipes. Check your internet connection, then retry.</string>
+    <!-- Main screen when the recipes can’t load because of a fault on our server. A “Retry” button is below. -->
     <string name="recipe_list_error_server">Something went wrong on our side, so the recipes didn’t load. Try again in a moment.</string>
-    <!-- The server answered 429: this phone sent too many requests in a minute (RC-37). Any screen that loads. -->
+    <!-- Any screen that loads, when this phone sent too many requests within a minute. Friendly, not blaming. -->
     <string name="error_too_many_requests">You’re going a bit fast. Wait a minute, then try again.</string>
+    <!-- Button under an error message. Tries to load again. Keep it short, about 10 letters. -->
     <string name="retry">Retry</string>
-    <!-- Tag filter on the recipe list (RC-28). %1$s is the tag, e.g. "dessert". -->
+    <!-- Recipe list filtered by a tag when no recipe has that tag. %1$s is the tag, e.g. “dessert”. -->
     <string name="recipe_list_filter_empty">No recipes are tagged “%1$s”.</string>
+    <!-- Button that stops filtering the recipe list by a tag and shows all recipes again. Keep it short. -->
     <string name="clear_filter">Clear filter</string>
-    <!-- Recipe detail, loaded by id (RC-112). -->
+
+    <!-- Recipe detail, loaded by id (RC-112) -->
+
+    <!-- A recipe’s screen when it can’t load because the phone has no connection. A “Retry” button is below. -->
     <string name="recipe_detail_error_network">Couldn’t reach the server to load this recipe. Check your internet connection, then retry.</string>
+    <!-- A recipe’s screen when it can’t load because of a fault on our server. A “Retry” button is below. -->
     <string name="recipe_detail_error_server">Something went wrong on our side, so this recipe didn’t load. Try again in a moment.</string>
+    <!-- A recipe’s screen while that one recipe loads. -->
     <string name="recipe_detail_loading">Loading recipe…</string>
+    <!-- A recipe’s screen when the recipe was deleted or doesn’t exist. -->
     <string name="recipe_detail_not_found">This recipe isn’t available any more.</string>
+    <!-- Screen readers say this for the person icon on the main screen, which opens the Account screen. -->
     <string name="account_open">Account</string>
+    <!-- Screen readers say this for the gear icon on the main screen, which opens the Settings screen. -->
     <string name="settings_open">Settings</string>
-    <!-- Special equipment a recipe needs (RC-22), listed above the ingredients. -->
+    <!-- Heading above a recipe’s list of special equipment, e.g. “stand mixer”. -->
     <string name="recipe_equipment_heading">Equipment needed</string>
-    <!-- One item in a bulleted list: "• stand mixer". -->
+    <!-- One line of a bulleted list. %1$s is the text, e.g. “stand mixer”. Usually stays the same in every language. -->
     <string name="list_bullet_item">• %1$s</string>
 
-    <!-- Recipe ingredients (RC-19). %1$s is the amount, e.g. "1 ¾" or "2". -->
+    <!-- Recipe ingredients (RC-19) -->
+
+    <!-- Heading above a recipe’s ingredients. -->
     <string name="recipe_ingredients_heading">Ingredients</string>
-    <!-- "1 ¾ cups flour": amount, unit, name. -->
+    <!-- An ingredient with an amount and unit, “1 ¾ cups flour”. %1$s is the amount (“1 ¾”), %2$s the unit (“cups”), %3$s the ingredient (“flour”). Add a word between them if your language needs one, as in “cups of flour”. -->
     <string name="ingredient_measured">%1$s %2$s %3$s</string>
-    <!-- "2 × acorn squash": a count with no unit. -->
+    <!-- An ingredient that is counted, with no unit, “2 × acorn squash”. %1$s is the number, %2$s the ingredient. Usually stays the same in every language. -->
     <string name="ingredient_counted">%1$s × %2$s</string>
-    <!-- Screen-reader version of ingredient_counted: "2 acorn squash". -->
+    <!-- What screen readers say for a counted ingredient, “2 acorn squash”. %1$s is the number, %2$s the ingredient. -->
     <string name="ingredient_counted_spoken">%1$s %2$s</string>
-    <!-- "salt, to taste": the ingredient line, then its note. -->
+    <!-- An ingredient followed by its note, “salt, to taste”. %1$s is the ingredient line, %2$s the note. -->
     <string name="ingredient_with_note">%1$s, %2$s</string>
-    <!-- Recipe steps (RC-20). -->
+
+    <!-- Recipe steps (RC-20) -->
+
+    <!-- Heading above a recipe’s cooking steps. -->
     <string name="recipe_steps_heading">Steps</string>
-    <!-- The number before each step: "1." -->
+    <!-- The number in front of each cooking step, “1.”. %1$d is the number. -->
     <string name="step_number">%1$d.</string>
 
-    <!-- Servings and yield under the title (RC-25): "Serves 4". %1$s is the number, which has a fraction when a recipe is halved (RC-26): "Serves 1 ½". -->
-    <!-- Languages (RC-108). People see names, never codes like pt-BR. -->
+    <!-- Languages (RC-108): people see names, never codes like pt-BR -->
+
+    <!-- On a recipe, the language it’s written in, “Language: Spanish”. %1$s is the language’s name. -->
     <string name="recipe_language">Language: %1$s</string>
-    <!-- New recipe form (RC-45). Ingredients and steps are simple rows of text until RC-47 and RC-48. -->
+
+    <!-- Recipe form, for new recipes (RC-45) and edits (RC-46) -->
+
+    <!-- Floating button with a + icon on the main screen, which opens the form for a new recipe. Keep it short, about 16 letters. -->
     <string name="new_recipe_open">New recipe</string>
+    <!-- Title of the form when adding a new recipe. -->
     <string name="new_recipe_title">New recipe</string>
+    <!-- Title of the form when changing a recipe. -->
     <string name="edit_recipe_title">Edit recipe</string>
+    <!-- Title of a message shown when saving a recipe that was meanwhile changed on another phone. -->
     <string name="edit_recipe_conflict_title">Changed on another device</string>
+    <!-- Message shown when saving a recipe that was meanwhile changed on another phone. The two buttons below it are “Save mine” and “Load saved version”. -->
     <string name="edit_recipe_conflict_text">This recipe was saved somewhere else after you started editing. Save your changes over that version, or load it and drop your changes?</string>
+    <!-- Button that saves my changes over the version from the other phone. Keep it short, about 20 letters. -->
     <string name="edit_recipe_conflict_keep_mine">Save mine</string>
+    <!-- Button that drops my changes and loads the version saved from the other phone. Keep it short, about 25 letters. -->
     <string name="edit_recipe_conflict_load_saved">Load saved version</string>
+    <!-- Screen readers say this for the pencil icon on a recipe, which opens the form to change it. -->
     <string name="recipe_detail_edit">Edit recipe</string>
+    <!-- Button at the top of the recipe form. One word if possible. -->
     <string name="new_recipe_save">Save</string>
+    <!-- Replaces the “Save” button’s text while the recipe is being saved. One word if possible. -->
     <string name="new_recipe_saving">Saving</string>
+    <!-- Recipe form: label of the field for the recipe’s name. -->
     <string name="new_recipe_field_title">Title</string>
+    <!-- Recipe form: label of the field for how many people the recipe serves. Keep it short, about 12 letters. -->
     <string name="new_recipe_field_servings">Servings</string>
-    <!-- %1$s is the row's number, from 1: a position, not a count, so no plurals. -->
+    <!-- Recipe form: label of an ingredient’s name field. %1$s is the row’s number, “Ingredient 1”: a position, not an amount. -->
     <string name="new_recipe_ingredient_label">Ingredient %1$s</string>
+    <!-- Recipe form: label of a cooking step’s field. %1$s is the row’s number, “Step 1”: a position, not an amount. -->
     <string name="new_recipe_step_label">Step %1$s</string>
+    <!-- Recipe form: button that adds an empty ingredient row. -->
     <string name="new_recipe_add_ingredient">Add ingredient</string>
-    <!-- Ingredient rows (RC-47). Fields show a short label; screen readers hear which row it is. %1$s is the row number. -->
+
+    <!-- Ingredient rows (RC-47): fields show a short label, and screen readers also hear which row it is -->
+
+    <!-- Recipe form: label of the narrow field for an ingredient’s amount. Keep it short, about 10 letters. -->
     <string name="new_recipe_ingredient_amount">Amount</string>
+    <!-- What screen readers say for an ingredient’s amount field. %1$s is the row’s number. -->
     <string name="new_recipe_ingredient_amount_spoken">Amount, ingredient %1$s</string>
-    <!-- %1$s is 1.5 as the phone writes it ("1.5" or "1,5"), here and in new_recipe_amount_invalid. -->
+    <!-- Recipe form: examples of amounts someone can type. %1$s is one and a half as the phone writes it, “1.5” or “1,5”. Only “or” needs translating. -->
     <string name="new_recipe_ingredient_amount_example">1 1/2, %1$s or ½</string>
+    <!-- Recipe form: label of the narrow field for an ingredient’s unit, such as cup or gram. Keep it short, about 10 letters. -->
     <string name="new_recipe_ingredient_unit">Unit</string>
+    <!-- What screen readers say for an ingredient’s unit field. %1$s is the row’s number. -->
     <string name="new_recipe_ingredient_unit_spoken">Unit, ingredient %1$s</string>
+    <!-- Recipe form: label of the field for a note on an ingredient, such as “to taste” or “chopped”. -->
     <string name="new_recipe_ingredient_note">Note (optional)</string>
+    <!-- What screen readers say for an ingredient’s note field. %1$s is the row’s number. -->
     <string name="new_recipe_ingredient_note_spoken">Note, ingredient %1$s, optional</string>
-    <!-- The unit picker's choice for counted ingredients ("2 eggs") and ones with no amount. -->
+    <!-- Recipe form: choice in the list of units for ingredients that are counted (“2 eggs”) or have no amount. -->
     <string name="new_recipe_unit_none">No unit</string>
+    <!-- Recipe form: error under an ingredient’s name field that was left empty. -->
     <string name="new_recipe_ingredient_name_required">Add a name</string>
+    <!-- Recipe form: error under an amount the app can’t read. %1$s is one and a half as the phone writes it, “1.5” or “1,5”. -->
     <string name="new_recipe_amount_invalid">Enter an amount like 1 1/2, %1$s or ½</string>
+    <!-- Recipe form: error when an ingredient has a unit, such as cup, but no amount. -->
     <string name="new_recipe_unit_needs_amount">Add an amount for this unit</string>
+    <!-- Screen readers say this for the button that removes an ingredient row. %1$s is the row’s number. -->
     <string name="new_recipe_ingredient_remove">Remove ingredient %1$s</string>
-    <!-- Screen-reader actions that move an ingredient or step row without dragging. -->
+    <!-- Screen-reader action that moves an ingredient or step one place up in the list. -->
     <string name="new_recipe_move_up">Move up</string>
+    <!-- Screen-reader action that moves an ingredient or step one place down in the list. -->
     <string name="new_recipe_move_down">Move down</string>
+
+    <!-- Step rows (RC-48) -->
+
+    <!-- Recipe form: button that adds an empty cooking step. -->
     <string name="new_recipe_add_step">Add step</string>
-    <!-- Step rows (RC-48). %1$s is the row number. -->
+    <!-- Screen readers say this for the button that removes a cooking step. %1$s is the step’s number. -->
     <string name="new_recipe_step_remove">Remove step %1$s</string>
-    <!-- Shown under a step after pasting several lines into it. %1$s is how many steps splitting makes, always 2 or more. -->
+    <!-- Recipe form: question under a step after pasting several lines into it. %1$s is how many steps splitting would make, always 2 or more. The buttons are “Split” and “Keep as one”. -->
     <plurals name="new_recipe_step_split_offer">
         <item quantity="one">Split into %1$s step?</item>
         <item quantity="other">Split into %1$s steps?</item>
     </plurals>
+    <!-- Button that splits pasted text into several steps. Keep it short, about 12 letters. -->
     <string name="new_recipe_step_split">Split</string>
+    <!-- Button that keeps pasted text as one step. Keep it short, about 20 letters. -->
     <string name="new_recipe_step_keep_as_one">Keep as one</string>
-    <!-- The recipe form's optional details (RC-49), in a section that opens and closes. -->
+
+    <!-- Optional details (RC-49), in a section that opens and closes -->
+
+    <!-- Recipe form: heading of a section with optional fields that opens and closes. -->
     <string name="new_recipe_details_heading">More details (optional)</string>
+    <!-- Recipe form: under “More details (optional)”, what the section holds. “Yield” is how much the recipe makes, and “source” is the book or website it came from. -->
     <string name="new_recipe_details_summary">Notes, yield, times, equipment, source and tags</string>
-    <!-- Screen readers: whether the details section is open. -->
+    <!-- Screen readers say this when the “More details” section is open. -->
     <string name="new_recipe_details_expanded">Expanded</string>
+    <!-- Screen readers say this when the “More details” section is closed. -->
     <string name="new_recipe_details_collapsed">Collapsed</string>
-    <!-- Shown under the closed section when something in it stops the recipe from saving. -->
+    <!-- Recipe form: under the closed “More details” section when something in it stops the recipe from saving. -->
     <string name="new_recipe_details_problem">Something in the details needs fixing. Open them to see what.</string>
+    <!-- Recipe form: label of the field for how much the recipe makes, as in “Makes 24 cookies”. -->
     <string name="new_recipe_field_yield">Makes</string>
+    <!-- Recipe form: hint under the “Makes” field, with two examples of what to type. -->
     <string name="new_recipe_yield_example">For example, 1 loaf or 24 cookies</string>
+    <!-- Recipe form: heading above the preparation, cooking and total times. -->
     <string name="new_recipe_time_heading">Time</string>
+    <!-- Recipe form: label of the preparation time, before cooking starts. -->
     <string name="new_recipe_time_prep">Prep time</string>
+    <!-- Recipe form: label of the cooking time. -->
     <string name="new_recipe_time_cook">Cook time</string>
+    <!-- Recipe form: label of the total time, from start to finish. -->
     <string name="new_recipe_time_total">Total time</string>
+    <!-- Recipe form: label of a narrow field for a number of hours. Keep it short, about 8 letters. -->
     <string name="new_recipe_time_hours">Hours</string>
+    <!-- Recipe form: label of a narrow field for a number of minutes. Keep it short, about 8 letters. -->
     <string name="new_recipe_time_minutes">Minutes</string>
-    <!-- Screen readers: %1$s is new_recipe_time_prep, _cook or _total: "Prep time, hours". -->
+    <!-- What screen readers say for an hours field, “Prep time, hours”. %1$s is “Prep time”, “Cook time” or “Total time”. -->
     <string name="new_recipe_time_hours_spoken">%1$s, hours</string>
+    <!-- What screen readers say for a minutes field, “Prep time, minutes”. %1$s is “Prep time”, “Cook time” or “Total time”. -->
     <string name="new_recipe_time_minutes_spoken">%1$s, minutes</string>
+    <!-- Recipe form: hint under the total time. If it’s empty, the app adds the preparation and cooking times. -->
     <string name="new_recipe_time_total_hint">Leave empty to add up prep and cook time</string>
+    <!-- Recipe form: error under a time that isn’t a whole number. -->
     <string name="new_recipe_time_invalid">Enter whole numbers of hours and minutes</string>
+    <!-- Recipe form: error when the total time is less than the preparation and cooking times together. -->
     <string name="new_recipe_time_total_too_short">Total time can’t be less than prep and cook time together</string>
-    <!-- %1$s: the row's number, as in new_recipe_step_label. -->
+    <!-- Recipe form: label of a field for a piece of equipment. %1$s is the row’s number, “Equipment 1”: a position, not an amount. -->
     <string name="new_recipe_equipment_label">Equipment %1$s</string>
+    <!-- Screen readers say this for the button that removes a piece of equipment. %1$s is the row’s number. -->
     <string name="new_recipe_equipment_remove">Remove equipment %1$s</string>
+    <!-- Recipe form: button that adds an empty equipment row. -->
     <string name="new_recipe_add_equipment">Add equipment</string>
+    <!-- Recipe form: label of the field for the book or website the recipe came from. -->
     <string name="new_recipe_source_name">Book or website</string>
+    <!-- Recipe form: label of the field for who wrote the original recipe. -->
     <string name="new_recipe_source_author">Author</string>
+    <!-- Recipe form: label of the field for a link to the original recipe. -->
     <string name="new_recipe_source_url">Web address</string>
+    <!-- Recipe form: error under a web address that isn’t valid. Keep http:// and https:// as they are. -->
     <string name="new_recipe_source_url_invalid">Enter a web address starting with http:// or https://</string>
+    <!-- Recipe form: heading above the recipe’s tags, words such as “dessert” or “quick” used to find recipes. -->
     <string name="new_recipe_tags_heading">Tags</string>
+    <!-- Recipe form: label of the field where someone types a tag. -->
     <string name="new_recipe_tag_input">Add a tag</string>
+    <!-- Recipe form: hint under the tag field. -->
     <string name="new_recipe_tag_input_hint">Separate tags with commas</string>
-    <!-- Existing tags that match what's being typed. -->
+    <!-- Recipe form: heading above existing tags that match what is being typed. -->
     <string name="new_recipe_tag_suggestions">Suggestions</string>
-    <!-- %1$s: a tag, e.g. "dessert". -->
+    <!-- Screen readers say this for a suggested tag, which adds it. %1$s is the tag, e.g. “dessert”. -->
     <string name="new_recipe_tag_add_suggestion">Add tag %1$s</string>
+    <!-- Screen readers say this for the button that removes a tag. %1$s is the tag, e.g. “dessert”. -->
     <string name="new_recipe_tag_remove">Remove tag %1$s</string>
+    <!-- Recipe form: error under a field that must be filled in, such as the title. -->
     <string name="new_recipe_required">Required</string>
+    <!-- Recipe form: error under the servings field. -->
     <string name="new_recipe_servings_not_a_number">Enter a whole number, 1 or more</string>
+    <!-- Recipe form: error when the recipe has no ingredients. -->
     <string name="new_recipe_ingredient_required">Add at least one ingredient</string>
+    <!-- Recipe form: error when the recipe has no cooking steps. -->
     <string name="new_recipe_step_required">Add at least one step</string>
-    <!-- Fields the server rejected (RC-68), shown next to the field. The rest use the form's own hints above. -->
-    <!-- A step, yield, piece of equipment or tag with nothing in it. -->
+
+    <!-- Fields the server rejected (RC-68), shown next to the field; the rest use the form’s own hints above -->
+
+    <!-- Recipe form: error on an empty step, tag, piece of equipment or yield. “It” is that row. -->
     <string name="new_recipe_error_blank">Fill this in or remove it</string>
+    <!-- Recipe form: error under the recipe’s language. -->
     <string name="new_recipe_error_language">Choose a language from the list</string>
+    <!-- Recipe form: error under an ingredient’s unit, such as cup or gram. -->
     <string name="new_recipe_error_unit">Choose a unit from the list</string>
+    <!-- Recipe form: error when the recipe’s source has nothing in it. -->
     <string name="new_recipe_error_source_empty">Add a book or website, an author or a web address</string>
-    <!-- On an ingredient made from another recipe, such as a pie crust. -->
+    <!-- Recipe form: error on an ingredient that is itself another recipe, such as a pie crust, when that recipe no longer exists. -->
     <string name="new_recipe_error_link_missing">The recipe this ingredient links to is missing</string>
+    <!-- Recipe form: error on an ingredient that is itself another recipe, when that recipe in turn uses the one being edited. -->
     <string name="new_recipe_error_link_loop">The recipe this ingredient links to uses this recipe itself, so they’d go round in a loop</string>
+    <!-- Recipe form: error when saving fails because the phone has no connection. Nothing typed is lost. -->
     <string name="new_recipe_error_network">Couldn’t reach the server, so it isn’t saved yet. Your changes are kept on this device; save again once you’re online.</string>
+    <!-- Recipe form: error when saving fails because the person is no longer signed in. -->
     <string name="new_recipe_error_signed_out">You’re signed out. Sign in, then save again.</string>
+    <!-- Recipe form: error when saving fails for an unknown reason. -->
     <string name="new_recipe_error_failed">Couldn’t save the recipe. Try again.</string>
+
+    <!-- Servings and yield (RC-25): the number has a fraction when a recipe is halved (RC-26) -->
+
+    <!-- Under a recipe’s title, how many people it feeds, “Serves 4”. %1$s is the number, which can be “1 ½”. -->
     <plurals name="recipe_serves">
         <item quantity="one">Serves %1$s</item>
         <item quantity="other">Serves %1$s</item>
     </plurals>
-    <!-- Servings and yield together: "Serves 8 · 1 pie" -->
+    <!-- Under a recipe’s title, “Serves 8 · 1 pie”. %1$s is “Serves 8”, %2$s is what the recipe makes. Usually stays the same in every language. -->
     <string name="recipe_serves_and_yield">%1$s · %2$s</string>
 
-    <!-- Batch size chips on the recipe screen (RC-26): the visible label, then what screen readers hear. -->
+    <!-- Batch size chips (RC-26): the visible label, then what screen readers hear -->
+
+    <!-- Button that halves a recipe’s amounts. Usually stays the same in every language. 3 characters at most. -->
     <string name="recipe_scale_half">½×</string>
+    <!-- Button that shows a recipe’s amounts as written. Usually stays the same in every language. 3 characters at most. -->
     <string name="recipe_scale_one">1×</string>
+    <!-- Button that doubles a recipe’s amounts. Usually stays the same in every language. 3 characters at most. -->
     <string name="recipe_scale_double">2×</string>
+    <!-- Button that triples a recipe’s amounts. Usually stays the same in every language. 3 characters at most. -->
     <string name="recipe_scale_triple">3×</string>
+    <!-- What screen readers say for the “½×” button, which halves a recipe’s amounts. -->
     <string name="recipe_scale_half_spoken">Half batch</string>
+    <!-- What screen readers say for the “1×” button, which shows a recipe’s amounts as its author wrote them. -->
     <string name="recipe_scale_one_spoken">Recipe as written</string>
+    <!-- What screen readers say for the “2×” button, which doubles a recipe’s amounts. -->
     <string name="recipe_scale_double_spoken">Double batch</string>
+    <!-- What screen readers say for the “3×” button, which triples a recipe’s amounts. -->
     <string name="recipe_scale_triple_spoken">Triple batch</string>
 
-    <!-- Recipe times (RC-27), shown under the servings: "Prep 15 min", "Total 1 hr". %1$s is a duration. -->
+    <!-- Recipe times (RC-27) -->
+
+    <!-- Under a recipe’s title, the preparation time, “Prep 15 min”. %1$s is the time. Keep it short: three times share a line. -->
     <string name="recipe_time_prep">Prep %1$s</string>
+    <!-- Under a recipe’s title, the cooking time, “Cook 45 min”. %1$s is the time. Keep it short: three times share a line. -->
     <string name="recipe_time_cook">Cook %1$s</string>
+    <!-- Under a recipe’s title, the total time, “Total 1 hr”. %1$s is the time. Keep it short: three times share a line. -->
     <string name="recipe_time_total">Total %1$s</string>
-    <!-- Durations: "1 hr", "30 min", and both together: "1 hr 30 min". -->
+    <!-- A number of hours, abbreviated, “1 hr”. %1$d is the number. Use the usual abbreviation, about 3 letters. -->
     <plurals name="duration_hours">
         <item quantity="one">%1$d hr</item>
         <item quantity="other">%1$d hr</item>
     </plurals>
+    <!-- A number of minutes, abbreviated, “30 min”. %1$d is the number. Use the usual abbreviation, about 3 letters. -->
     <plurals name="duration_minutes">
         <item quantity="one">%1$d min</item>
         <item quantity="other">%1$d min</item>
     </plurals>
+    <!-- Hours and minutes together, “1 hr 30 min”. %1$s is “1 hr”, %2$s is “30 min”. Also read aloud as “1 hour 30 minutes”. -->
     <string name="duration_hours_minutes">%1$s %2$s</string>
-    <!-- Screen-reader versions of the durations: "1 hour 30 minutes". -->
+    <!-- What screen readers say for a number of hours, “2 hours”. %1$d is the number. -->
     <plurals name="duration_hours_spoken">
         <item quantity="one">%1$d hour</item>
         <item quantity="other">%1$d hours</item>
     </plurals>
+    <!-- What screen readers say for a number of minutes, “30 minutes”. %1$d is the number. -->
     <plurals name="duration_minutes_spoken">
         <item quantity="one">%1$d minute</item>
         <item quantity="other">%1$d minutes</item>
     </plurals>
 
-    <!-- Recipe notes and source credit (RC-21). -->
+    <!-- Recipe notes and source credit (RC-21) -->
+
+    <!-- Heading above the author’s notes and tips on a recipe. -->
     <string name="recipe_notes_heading">Notes</string>
+    <!-- Heading above the book or website a recipe came from. -->
     <string name="recipe_source_heading">Source</string>
-    <!-- Book or site, then author: "Salt, Fat, Acid, Heat, by Samin Nosrat" -->
+    <!-- Where a recipe came from, “Salt, Fat, Acid, Heat, by Samin Nosrat”. %1$s is the book or website, %2$s the author. -->
     <string name="source_name_by_author">%1$s, by %2$s</string>
-    <!-- Author only: "By Samin Nosrat" -->
+    <!-- Who wrote a recipe, when no book or website is given, “By Samin Nosrat”. %1$s is the author. -->
     <string name="source_by_author">By %1$s</string>
 
-    <!-- Component recipes (RC-30): an ingredient that is another recipe, and the recipes that use this one. -->
+    <!-- Component recipes (RC-30): an ingredient that is another recipe, and the recipes that use this one -->
+
+    <!-- Heading above the list of recipes that use this recipe as an ingredient. A pie crust is used in an apple pie. -->
     <string name="recipe_used_in_heading">Used in</string>
-    <!-- Screen readers: the ingredient as read aloud, then that it opens a recipe: "1 pie crust, linked recipe" -->
+    <!-- What screen readers say for an ingredient that is itself a recipe, “1 pie crust, linked recipe”. %1$s is the ingredient. -->
     <string name="ingredient_linked_spoken">%1$s, linked recipe</string>
-    <!-- What tapping a linked ingredient or a "Used in" recipe does, as screen readers announce it. -->
+    <!-- What screen readers say that tapping a linked recipe does. -->
     <string name="open_recipe_action">Open recipe</string>
 
-    <!-- Screen-reader amounts: "1 and three quarters". -->
+    <!-- Screen-reader amounts: “1 and three quarters” -->
+
+    <!-- What screen readers say for an amount with a fraction, “1 and three quarters”. %1$s is the whole number, %2$s the fraction. -->
     <string name="quantity_spoken_mixed">%1$s and %2$s</string>
+    <!-- What screen readers say for ⅛ in an amount, as in “one eighth teaspoon”. -->
     <string name="fraction_one_eighth">one eighth</string>
+    <!-- What screen readers say for ¼ in an amount, as in “one quarter cup”. -->
     <string name="fraction_one_quarter">one quarter</string>
+    <!-- What screen readers say for ⅓ in an amount, as in “one third cup”. -->
     <string name="fraction_one_third">one third</string>
+    <!-- What screen readers say for ⅜ in an amount. -->
     <string name="fraction_three_eighths">three eighths</string>
+    <!-- What screen readers say for ½ in an amount, as in “one half cup”, and in “1 and one half”. -->
     <string name="fraction_one_half">one half</string>
+    <!-- What screen readers say for ⅝ in an amount. -->
     <string name="fraction_five_eighths">five eighths</string>
+    <!-- What screen readers say for ⅔ in an amount, as in “two thirds cup”. -->
     <string name="fraction_two_thirds">two thirds</string>
+    <!-- What screen readers say for ¾ in an amount, as in “three quarters cup”. -->
     <string name="fraction_three_quarters">three quarters</string>
+    <!-- What screen readers say for ⅞ in an amount. -->
     <string name="fraction_seven_eighths">seven eighths</string>
 
-    <!-- Units as shown, then as read by screen readers. -->
+    <!-- Units as shown, then as read by screen readers; the number comes before the unit -->
+
+    <!-- Grams after an amount, “200 g”. Use the usual abbreviation. -->
     <plurals name="unit_g">
         <item quantity="one">g</item>
         <item quantity="other">g</item>
     </plurals>
+    <!-- Kilograms after an amount, “2 kg”. Use the usual abbreviation. -->
     <plurals name="unit_kg">
         <item quantity="one">kg</item>
         <item quantity="other">kg</item>
     </plurals>
+    <!-- Milliliters after an amount, “250 ml”. Use the usual abbreviation. -->
     <plurals name="unit_ml">
         <item quantity="one">ml</item>
         <item quantity="other">ml</item>
     </plurals>
+    <!-- Liters after an amount, “2 l”. Use the usual abbreviation. -->
     <plurals name="unit_l">
         <item quantity="one">l</item>
         <item quantity="other">l</item>
     </plurals>
+    <!-- Teaspoons after an amount, “2 tsp”. Use the abbreviation recipes use, or the full word if there is no common one. -->
     <plurals name="unit_tsp">
         <item quantity="one">tsp</item>
         <item quantity="other">tsp</item>
     </plurals>
+    <!-- Tablespoons after an amount, “2 tbsp”. Use the abbreviation recipes use, or the full word if there is no common one. It must be easy to tell from teaspoon. -->
     <plurals name="unit_tbsp">
         <item quantity="one">tbsp</item>
         <item quantity="other">tbsp</item>
     </plurals>
+    <!-- Cups after an amount, “2 cups”: the measuring cup. -->
     <plurals name="unit_cup">
         <item quantity="one">cup</item>
         <item quantity="other">cups</item>
     </plurals>
+    <!-- Ounces (weight) after an amount, “8 oz”. Use the usual abbreviation. -->
     <plurals name="unit_oz">
         <item quantity="one">oz</item>
         <item quantity="other">oz</item>
     </plurals>
+    <!-- Pounds (weight) after an amount, “2 lb”. Use the usual abbreviation. -->
     <plurals name="unit_lb">
         <item quantity="one">lb</item>
         <item quantity="other">lb</item>
     </plurals>
+    <!-- Pinches after an amount, “1 pinch”: what fits between two fingers, as of salt. -->
     <plurals name="unit_pinch">
         <item quantity="one">pinch</item>
         <item quantity="other">pinches</item>
     </plurals>
+    <!-- What screen readers say for grams after an amount. -->
     <plurals name="unit_g_spoken">
         <item quantity="one">gram</item>
         <item quantity="other">grams</item>
     </plurals>
+    <!-- What screen readers say for kilograms after an amount. -->
     <plurals name="unit_kg_spoken">
         <item quantity="one">kilogram</item>
         <item quantity="other">kilograms</item>
     </plurals>
+    <!-- What screen readers say for milliliters after an amount. -->
     <plurals name="unit_ml_spoken">
         <item quantity="one">milliliter</item>
         <item quantity="other">milliliters</item>
     </plurals>
+    <!-- What screen readers say for liters after an amount. -->
     <plurals name="unit_l_spoken">
         <item quantity="one">liter</item>
         <item quantity="other">liters</item>
     </plurals>
+    <!-- What screen readers say for teaspoons after an amount. -->
     <plurals name="unit_tsp_spoken">
         <item quantity="one">teaspoon</item>
         <item quantity="other">teaspoons</item>
     </plurals>
+    <!-- What screen readers say for tablespoons after an amount. -->
     <plurals name="unit_tbsp_spoken">
         <item quantity="one">tablespoon</item>
         <item quantity="other">tablespoons</item>
     </plurals>
+    <!-- What screen readers say for cups after an amount: the measuring cup. -->
     <plurals name="unit_cup_spoken">
         <item quantity="one">cup</item>
         <item quantity="other">cups</item>
     </plurals>
+    <!-- What screen readers say for ounces (weight) after an amount. -->
     <plurals name="unit_oz_spoken">
         <item quantity="one">ounce</item>
         <item quantity="other">ounces</item>
     </plurals>
+    <!-- What screen readers say for pounds (weight) after an amount. -->
     <plurals name="unit_lb_spoken">
         <item quantity="one">pound</item>
         <item quantity="other">pounds</item>
     </plurals>
+    <!-- What screen readers say for pinches after an amount, as of salt. -->
     <plurals name="unit_pinch_spoken">
         <item quantity="one">pinch</item>
         <item quantity="other">pinches</item>
     </plurals>
 
-    <!-- Unsaved changes in the recipe form (RC-53). -->
+    <!-- Unsaved changes in the recipe form (RC-53) -->
+
+    <!-- Title of a question when leaving the recipe form with unsaved changes. -->
     <string name="recipe_form_leave_title">Save your changes?</string>
+    <!-- Message when leaving the recipe form with unsaved changes. The buttons are “Save”, “Discard” and “Keep editing”. -->
     <string name="recipe_form_leave_text">You’ve made changes that aren’t saved yet.</string>
+    <!-- Message when leaving the recipe form with unsaved changes that can’t be saved yet because required fields are empty. The buttons are “Discard” and “Keep editing”. -->
     <string name="recipe_form_leave_text_incomplete">You’ve made changes that aren’t saved yet. To save them, finish the required fields first.</string>
+    <!-- Button that saves the changes and leaves the recipe form. Keep it short, about 12 letters. -->
     <string name="recipe_form_leave_save">Save</string>
+    <!-- Button that throws the changes away and leaves the recipe form. Keep it short, about 12 letters. -->
     <string name="recipe_form_leave_discard">Discard</string>
+    <!-- Button that stays in the recipe form. Keep it short, about 20 letters. -->
     <string name="recipe_form_leave_keep_editing">Keep editing</string>
+    <!-- Recipe form: message when it opens with changes that weren’t saved last time. The buttons are “Start over” and “OK”. -->
     <string name="recipe_form_restored">Your unsaved changes from last time are back.</string>
+    <!-- Button that throws away the changes brought back from last time and starts again. Keep it short, about 20 letters. -->
     <string name="recipe_form_start_over">Start over</string>
+    <!-- Button that closes the message about changes brought back from last time. -->
     <string name="recipe_form_restored_ok">OK</string>
-    <!-- On the recipe list, for a form left unsaved when the app closed. %1$s is the title as typed. -->
+
+    <!-- On the recipe list, for a form left unsaved when the app closed -->
+
+    <!-- Main screen: a new recipe that was started but not saved. %1$s is its title. -->
     <string name="recipe_list_draft_new">Unsaved new recipe: %1$s</string>
+    <!-- Main screen: a new recipe that was started but not saved and has no title yet. -->
     <string name="recipe_list_draft_new_untitled">Unsaved new recipe</string>
+    <!-- Main screen: changes to a recipe that were started but not saved. %1$s is the recipe’s title. -->
     <string name="recipe_list_draft_edit">Unsaved changes to %1$s</string>
+    <!-- Main screen: changes to a recipe that were started but not saved, when its title was left empty. -->
     <string name="recipe_list_draft_edit_untitled">Unsaved changes to a recipe</string>
+    <!-- Button that goes back to the unsaved recipe in the form. Keep it short, about 10 letters. -->
     <string name="recipe_list_draft_open">Open</string>
+    <!-- Button that throws the unsaved recipe away. Keep it short, about 12 letters. -->
     <string name="recipe_list_draft_discard">Discard</string>
+    <!-- Title of the question before throwing unsaved changes away. -->
     <string name="recipe_list_draft_discard_title">Discard unsaved changes?</string>
+    <!-- Message before throwing unsaved changes away. “They” are the changes. The buttons are “Discard” and “Cancel”. -->
     <string name="recipe_list_draft_discard_text">They were never saved, so they can’t be brought back.</string>
+    <!-- Button that keeps the unsaved changes and closes the question. Keep it short, about 12 letters. -->
     <string name="recipe_list_draft_discard_cancel">Cancel</string>
 </resources>

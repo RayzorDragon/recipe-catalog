@@ -47,6 +47,7 @@ jobs:
           :server:test
           :architecture-test:test
           :core:jvmTest
+          :tools:translations:test
           testAndroidHostTest
           :app:androidApp:assembleDebug
 
@@ -57,6 +58,16 @@ jobs:
         run: |
           cat architecture-test/build/reports/translations/annotations.txt || true
           cat architecture-test/build/reports/translations/missing.md >> "$GITHUB_STEP_SUMMARY" || true
+
+      # How many translations no person has reviewed yet, per language. Only
+      # informs: unreviewed strings ship, so this step never fails the run.
+      - name: Translation review report
+        if: always()
+        continue-on-error: true
+        run: |
+          ./gradlew -q :tools:translations:run --args="report tools/translations/build/reports"
+          cat tools/translations/build/reports/review-annotations.txt
+          cat tools/translations/build/reports/review.md >> "$GITHUB_STEP_SUMMARY"
 
       - name: Upload test reports
         if: failure()

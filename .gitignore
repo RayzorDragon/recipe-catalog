@@ -36,3 +36,6 @@ app/iosApp/iosApp/GoogleService-Info.plist
 firebase-debug.log
 firebase-debug.*.log
 ui-debug.log
+
+# Review sheets for friends, exported by :tools:translations
+translations/review/

@@ -43,6 +43,7 @@ flowchart LR
 | [`app/androidApp`](./app/androidApp) | Android application entry point. |
 | [`app/iosApp`](./app/iosApp) | Xcode project and iOS entry point that hosts the shared UI. |
 | [`server`](./server/src/main/kotlin) | Ktor server that serves the recipe API. |
+| [`tools/translations`](./tools/translations/src/main/kotlin) | Developer tool that drafts the app's translations by machine and lets friends review them in a spreadsheet ([how](./translations/README.md)). |
 | [`architecture-test`](./architecture-test) | Architecture tests ([Konsist](https://docs.konsist.lemonappdev.com/)) that check the source against the rules below. |
 
 The design rules (how to handle platform-specific views, layering, modules, dependency injection and navigation) are written up as decision records in [`docs/architecture.md`](./docs/architecture.md).
