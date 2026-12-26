@@ -36,7 +36,12 @@ name: Recipe form - app closed mid-edit - offers the draft back
 - tapOn: "Title"
 - inputText: "Maestro Draft"
 # Tapping outside the fields closes the keyboard; on Android its own "Back"
-# key would otherwise take the tap below.
+# key would otherwise take the tap below. On a small screen the keyboard can
+# cover the heading, so scroll to it first (RC-125).
+- scrollUntilVisible:
+    element:
+      text: "Ingredients"
+    direction: DOWN
 - tapOn:
     text: "Ingredients"
     label: "Close the keyboard"

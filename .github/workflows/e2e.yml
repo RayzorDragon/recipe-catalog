@@ -99,6 +99,9 @@ jobs:
       - name: Warm up the server
         run: .github/scripts/warm-up-server.sh
 
+      - name: Warm up sign-in and saving
+        run: .github/scripts/warm-up-signed-in.sh
+
       - name: Enable KVM
         run: |
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
@@ -221,6 +224,9 @@ jobs:
       # Right before the flows: the server sat idle through the app build.
       - name: Warm up the server
         run: .github/scripts/warm-up-server.sh
+
+      - name: Warm up sign-in and saving
+        run: .github/scripts/warm-up-signed-in.sh
 
       - name: Run the flows
         run: >-
