@@ -650,7 +650,7 @@ class PostgresRecipeRepositoryTest {
                 application { module(PostgresRecipeRepository(dataSource), FakeUserRepository()) }
                 val client = createClient { install(ContentNegotiation) { json() } }
 
-                val recipes = client.get("/recipes").body<List<Recipe>>()
+                val recipes = client.get("/api/v1/recipes").body<List<Recipe>>()
 
                 assertEquals(sampleRecipes, recipes)
             }

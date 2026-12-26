@@ -28,7 +28,7 @@ class RateLimitsTest {
         }
 
     private suspend fun ApplicationTestBuilder.read(ip: String): HttpResponse =
-        client.get("/recipes") { header("CF-Connecting-IP", ip) }
+        client.get("/api/v1/recipes") { header("CF-Connecting-IP", ip) }
 
     private suspend fun ApplicationTestBuilder.write(ip: String): HttpResponse =
         client.post("/write") { header("CF-Connecting-IP", ip) }
@@ -53,7 +53,7 @@ class RateLimitsTest {
     fun getRecipe_readsUsedUp_returnsTooManyRequests() = testApp {
         repeat(300) { read("203.0.113.1") }
 
-        val response = client.get("/recipes/${sampleRecipes[0].id}") { header("CF-Connecting-IP", "203.0.113.1") }
+        val response = client.get("/api/v1/recipes/${sampleRecipes[0].id}") { header("CF-Connecting-IP", "203.0.113.1") }
 
         assertEquals(HttpStatusCode.TooManyRequests, response.status)
     }
@@ -90,7 +90,7 @@ class RateLimitsTest {
 
     @Test
     fun getHealth_readsUsedUp_stillReturnsOk() = testApp(RateLimitConfig(readsPerMinute = 1)) {
-        repeat(2) { client.get("/recipes") }
+        repeat(2) { client.get("/api/v1/recipes") }
 
         val response = client.get("/health")
 

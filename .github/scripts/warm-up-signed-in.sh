@@ -12,7 +12,7 @@
 set -eu
 
 accounts=http://127.0.0.1:9099/identitytoolkit.googleapis.com/v1/accounts
-recipes=http://localhost:8080/recipes
+recipes=http://localhost:8080/api/v1/recipes
 
 # request <what, for the log> <curl arguments>: leaves the body in $answer.
 request() {

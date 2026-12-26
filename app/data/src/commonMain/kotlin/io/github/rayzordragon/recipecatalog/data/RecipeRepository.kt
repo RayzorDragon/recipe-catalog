@@ -1,5 +1,6 @@
 package io.github.rayzordragon.recipecatalog.data
 
+import io.github.rayzordragon.recipecatalog.API_V1_PATH
 import io.github.rayzordragon.recipecatalog.Recipe
 import io.github.rayzordragon.recipecatalog.SaveKey
 import io.github.rayzordragon.recipecatalog.platform.AuthService
@@ -89,13 +90,13 @@ class KtorRecipeRepository(
     private val authService: AuthService,
 ) : RecipeRepository {
 
-    private val baseUrl = baseUrl.trimEnd('/')
+    private val apiUrl = baseUrl.trimEnd('/') + API_V1_PATH
 
     private val _changes = MutableSharedFlow<Unit>(extraBufferCapacity = 1)
     override val changes: Flow<Unit> = _changes.asSharedFlow()
 
     override suspend fun getRecipes(tag: String?, dietaryLabel: String?): List<Recipe> = runCatchingData {
-        client.get("$baseUrl/recipes") {
+        client.get("$apiUrl/recipes") {
             if (tag != null) parameter("tag", tag)
             if (dietaryLabel != null) parameter("label", dietaryLabel)
         }.body()
@@ -103,7 +104,7 @@ class KtorRecipeRepository(
 
     override suspend fun getRecipe(id: String): Recipe = runCatchingData {
         val token = authService.idToken()
-        client.get(baseUrl) {
+        client.get(apiUrl) {
             recipeUrl(id)
             if (token != null) bearerAuth(token)
         }.body()
@@ -111,7 +112,7 @@ class KtorRecipeRepository(
 
     override suspend fun createRecipe(recipe: Recipe, key: SaveKey): Recipe = runCatchingData {
         val token = authService.idToken() ?: throw DataException(DataError.Unauthorized)
-        val created: Recipe = client.post("$baseUrl/recipes") {
+        val created: Recipe = client.post("$apiUrl/recipes") {
             bearerAuth(token)
             saveKey(key)
             contentType(ContentType.Application.Json)
@@ -123,7 +124,7 @@ class KtorRecipeRepository(
 
     override suspend fun updateRecipe(recipe: Recipe, key: SaveKey): Recipe = runCatchingData {
         val token = authService.idToken() ?: throw DataException(DataError.Unauthorized)
-        val saved: Recipe = client.put(baseUrl) {
+        val saved: Recipe = client.put(apiUrl) {
             recipeUrl(recipe.id)
             bearerAuth(token)
             saveKey(key)

@@ -41,7 +41,7 @@ class ApplicationTest {
             install(ContentNegotiation) { json() }
         }
 
-        val response = jsonClient.get("/recipes")
+        val response = jsonClient.get("/api/v1/recipes")
 
         assertEquals(HttpStatusCode.OK, response.status)
         assertTrue(response.contentType()?.match(ContentType.Application.Json) == true)
@@ -52,7 +52,7 @@ class ApplicationTest {
 
     @Test
     fun getRecipes_anyRecipe_sendsAnEmptyBodyForOlderApps() = testApp {
-        val response = client.get("/recipes")
+        val response = client.get("/api/v1/recipes")
 
         val first = Json.parseToJsonElement(response.bodyAsText()).jsonArray.first().jsonObject
         assertEquals("", first.getValue("body").jsonPrimitive.content)
@@ -64,7 +64,7 @@ class ApplicationTest {
         val soup = Recipe("soup", "Soup", "", tags = listOf("dinner"))
         application { module(FakeRecipeRepository(listOf(cake, soup)), FakeUserRepository()) }
 
-        val response = client.get("/recipes?tag=%20Dessert")
+        val response = client.get("/api/v1/recipes?tag=%20Dessert")
 
         assertEquals(HttpStatusCode.OK, response.status)
         assertEquals(listOf("cake"), Json.decodeFromString<List<Recipe>>(response.bodyAsText()).map { it.id })
@@ -74,7 +74,7 @@ class ApplicationTest {
     fun getRecipe_idExists_returnsThatRecipe() = testApp {
         val wanted = sampleRecipes[1]
 
-        val response = client.get("/recipes/${wanted.id}")
+        val response = client.get("/api/v1/recipes/${wanted.id}")
 
         assertEquals(HttpStatusCode.OK, response.status)
         assertEquals(wanted, Json.decodeFromString<Recipe>(response.bodyAsText()))
@@ -82,7 +82,7 @@ class ApplicationTest {
 
     @Test
     fun getRecipe_unknownId_returnsNotFound() = testApp {
-        val response = client.get("/recipes/no-such-recipe")
+        val response = client.get("/api/v1/recipes/no-such-recipe")
 
         assertEquals(HttpStatusCode.NotFound, response.status)
     }
@@ -96,7 +96,7 @@ class ApplicationTest {
         recipes.saveTranslation(id, "fil", translation)
         application { module(recipes, FakeUserRepository()) }
 
-        val response = client.get("/recipes/$id")
+        val response = client.get("/api/v1/recipes/$id")
 
         val fields = Json.parseToJsonElement(response.bodyAsText()).jsonObject
         assertEquals(listOf("es", "fil"), fields.getValue("translationLanguages").jsonArray.map { it.jsonPrimitive.content })
@@ -104,7 +104,7 @@ class ApplicationTest {
 
     @Test
     fun getRecipes_blankTagParameter_returnsAllRecipes() = testApp {
-        val response = client.get("/recipes?tag=")
+        val response = client.get("/api/v1/recipes?tag=")
 
         assertEquals(sampleRecipes, Json.decodeFromString<List<Recipe>>(response.bodyAsText()))
     }
@@ -115,7 +115,7 @@ class ApplicationTest {
         val cake = Recipe("cake", "Cake", dietaryLabels = listOf("nut-free"))
         application { module(FakeRecipeRepository(listOf(salad, cake)), FakeUserRepository()) }
 
-        val response = client.get("/recipes?label=Vegan")
+        val response = client.get("/api/v1/recipes?label=Vegan")
 
         assertEquals(listOf(salad), Json.decodeFromString<List<Recipe>>(response.bodyAsText()))
     }
@@ -124,7 +124,7 @@ class ApplicationTest {
     fun getRecipes_unknownLabel_returnsNothing() = testApplication {
         application { module(FakeRecipeRepository(sampleRecipes), FakeUserRepository()) }
 
-        val response = client.get("/recipes?label=keto")
+        val response = client.get("/api/v1/recipes?label=keto")
 
         assertEquals(emptyList(), Json.decodeFromString<List<Recipe>>(response.bodyAsText()))
     }
@@ -169,7 +169,7 @@ class ApplicationTest {
         )
         application { module(FakeRecipeRepository(listOf(recipe)), FakeUserRepository()) }
 
-        val response = client.get("/recipes")
+        val response = client.get("/api/v1/recipes")
 
         val ingredients = Json.parseToJsonElement(response.bodyAsText())
             .jsonArray.single().jsonObject.getValue("ingredients").jsonArray.map { it.jsonObject }
@@ -188,7 +188,7 @@ class ApplicationTest {
         )
         application { module(FakeRecipeRepository(listOf(applePie)), FakeUserRepository()) }
 
-        val response = client.get("/recipes/apple-pie")
+        val response = client.get("/api/v1/recipes/apple-pie")
 
         val fields = Json.parseToJsonElement(response.bodyAsText()).jsonObject
         val links = fields.getValue("ingredients").jsonArray.map { it.jsonObject["recipeId"]?.jsonPrimitive?.contentOrNull }
@@ -202,7 +202,7 @@ class ApplicationTest {
         val recipe = Recipe("soup", "Soup", "", steps = listOf("Chop.", "Simmer.", "Serve."))
         application { module(FakeRecipeRepository(listOf(recipe)), FakeUserRepository()) }
 
-        val response = client.get("/recipes")
+        val response = client.get("/api/v1/recipes")
 
         val steps = Json.parseToJsonElement(response.bodyAsText())
             .jsonArray.single().jsonObject.getValue("steps").jsonArray
@@ -269,7 +269,7 @@ class ApplicationTest {
     fun getRecipes_recipeWithoutNotesOrSource_sendsThemAsNullAndLanguageAsEn() = testApplication {
         application { module(FakeRecipeRepository(listOf(Recipe("a", "A", ""))), FakeUserRepository()) }
 
-        val response = client.get("/recipes")
+        val response = client.get("/api/v1/recipes")
 
         val fields = Json.parseToJsonElement(response.bodyAsText()).jsonArray.single().jsonObject
         assertEquals(JsonNull, fields["notes"])

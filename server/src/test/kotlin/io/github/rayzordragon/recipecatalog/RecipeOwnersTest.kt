@@ -76,7 +76,7 @@ class RecipeOwnersTest {
 
     @Test
     fun getRecipe_ownedRecipeNoToken_returnsOkWithoutOwner() = testApp {
-        val response = client.get("/recipes/${adaRecipe.id}")
+        val response = client.get("/api/v1/recipes/${adaRecipe.id}")
 
         assertEquals(HttpStatusCode.OK, response.status)
         assertFalse("owner" in response.bodyAsText(), "The owner isn't part of the public API yet")

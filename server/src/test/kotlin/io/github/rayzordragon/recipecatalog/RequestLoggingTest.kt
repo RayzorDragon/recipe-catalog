@@ -34,10 +34,10 @@ class RequestLoggingTest {
     fun getRecipe_answered_logsStatusMethodPathAndTime() = testApp {
         val id = sampleRecipes.first().id
 
-        client.get("/recipes/$id?tag=secret")
+        client.get("/api/v1/recipes/$id?tag=secret")
 
         val line = loggedLines().single()
-        assertTrue(Regex("""200 GET /recipes/$id in \d+ ms""").matches(line), line)
+        assertTrue(Regex("""200 GET /api/v1/recipes/$id in \d+ ms""").matches(line), line)
     }
 
     @Test
