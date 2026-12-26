@@ -99,8 +99,8 @@ jobs:
       - name: Warm up the server
         run: .github/scripts/warm-up-server.sh
 
-      - name: Warm up the Auth Emulator
-        run: .github/scripts/warm-up-auth-emulator.sh
+      - name: Warm up sign-in and saving
+        run: .github/scripts/warm-up-signed-in.sh
 
       - name: Enable KVM
         run: |
@@ -225,8 +225,8 @@ jobs:
       - name: Warm up the server
         run: .github/scripts/warm-up-server.sh
 
-      - name: Warm up the Auth Emulator
-        run: .github/scripts/warm-up-auth-emulator.sh
+      - name: Warm up sign-in and saving
+        run: .github/scripts/warm-up-signed-in.sh
 
       - name: Run the flows
         run: >-
