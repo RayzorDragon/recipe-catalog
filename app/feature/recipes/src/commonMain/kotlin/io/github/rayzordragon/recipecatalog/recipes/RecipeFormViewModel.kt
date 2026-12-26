@@ -4,6 +4,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import io.github.rayzordragon.recipecatalog.FieldError
 import io.github.rayzordragon.recipecatalog.Recipe
+import io.github.rayzordragon.recipecatalog.SaveKey
 import io.github.rayzordragon.recipecatalog.normalizeTag
 import io.github.rayzordragon.recipecatalog.data.DataError
 import io.github.rayzordragon.recipecatalog.data.DataException
@@ -24,8 +25,10 @@ import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.flow.updateAndGet
 import kotlinx.coroutines.launch
 import kotlin.coroutines.cancellation.CancellationException
+import kotlin.uuid.Uuid
 
 /** A required part of the form that isn't filled in yet, or is filled in wrong (RC-45 AC2). */
 enum class MissingField { Title, Servings, ServingsNotANumber, Ingredient, Step }
@@ -177,6 +180,10 @@ private fun FormField.isDetail(): Boolean = when (this) {
  * saving or discarding removes them. An edit's draft keeps the recipe it
  * started from, so it comes back offline and its save still notices changes
  * made elsewhere meanwhile.
+ *
+ * Every save carries the form's [SaveKey] (RC-126), so saving again after a
+ * timeout goes over what the server stored after all, instead of adding a
+ * second recipe or conflicting with this form's own edit.
  */
 class RecipeFormViewModel(
     private val recipeId: String?,
@@ -212,6 +219,9 @@ class RecipeFormViewModel(
      * with the save, and the fields the form doesn't show are saved as they are.
      */
     private var stored: Recipe? = null
+
+    /** This form's key, with the attempts made so far; [save] sends the next one. Kept with the draft. */
+    private val saveKey = MutableStateFlow(newSaveKey())
 
     init {
         viewModelScope.launch {
@@ -254,6 +264,7 @@ class RecipeFormViewModel(
         nextKey = (draft.ingredients.maxOfOrNull { it.key } ?: 0) + 1
         nextStepKey = (draft.steps.maxOfOrNull { it.key } ?: 0) + 1
         nextEquipmentKey = (draft.details.equipment.maxOfOrNull { it.key } ?: 0) + 1
+        draft.saveKey?.let { saveKey.value = it }
         _uiState.update {
             val restored = it.copy(
                 title = draft.title,
@@ -276,11 +287,11 @@ class RecipeFormViewModel(
      */
     private suspend fun keepDraft() {
         val user = userId ?: return
-        combine(_uiState, closed) { state, closed ->
+        combine(_uiState, closed, saveKey) { state, closed, key ->
             when {
                 closed -> DraftAction.Remove
                 state.baseline == null || state.loading -> DraftAction.Wait
-                state.hasChanges -> DraftAction.Keep(state.draft.copy(base = stored))
+                state.hasChanges -> DraftAction.Keep(state.draft.copy(base = stored, saveKey = key))
                 else -> DraftAction.Remove
             }
         }.distinctUntilChanged().collectLatest { action ->
@@ -516,10 +527,11 @@ class RecipeFormViewModel(
             servings = state.servings.trim().toInt(),
             language = state.languageTag,
         )
+        val key = saveKey.updateAndGet { it.copy(attempt = it.attempt + 1) }
         _uiState.update { it.copy(saving = true, error = null, serverErrors = emptyMap(), otherErrors = emptyList()) }
         viewModelScope.launch {
             try {
-                val saved = if (base == null) repository.createRecipe(recipe) else repository.updateRecipe(recipe)
+                val saved = if (base == null) repository.createRecipe(recipe, key) else repository.updateRecipe(recipe, key)
                 // Gone before the screen leaves, which ends this view model.
                 closeDraft()
                 _uiState.update { it.copy(saving = false, savedRecipeId = saved.id) }
@@ -608,6 +620,8 @@ class RecipeFormViewModel(
             nextKey = 1
             nextStepKey = 1
             nextEquipmentKey = 1
+            // Another recipe from here on, even if the last one's save was stored after all.
+            saveKey.value = newSaveKey()
             _uiState.update { freshForm().copy(baseline = it.baseline, knownTags = it.knownTags) }
         }
     }
@@ -627,6 +641,9 @@ class RecipeFormViewModel(
     private fun edit(vararg fields: FormField, change: RecipeFormUiState.() -> RecipeFormUiState) =
         _uiState.update { it.change().copy(serverErrors = it.serverErrors - fields.toSet(), error = null) }
 }
+
+/** A key for a form that hasn't been saved yet. */
+private fun newSaveKey() = SaveKey(Uuid.random().toString(), attempt = 0)
 
 /** What to do with the draft on the device. */
 private sealed interface DraftAction {

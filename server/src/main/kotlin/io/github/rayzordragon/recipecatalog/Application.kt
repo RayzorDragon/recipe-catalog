@@ -78,15 +78,21 @@ fun Application.module(
         // Their answers carry canEdit = true: only the owner gets this far.
         requireSignIn {
             post("/recipes") {
-                // The server picks the id (RC-45): a new random UUID, whatever the app sent.
-                val recipe = call.receiveValidRecipe()?.copy(id = UUID.randomUUID().toString()) ?: return@post
+                // The server picks the id (RC-45): a new random UUID, whatever the app sent. A retry of a
+                // save that was stored after all (RC-126) goes to the recipe it made.
+                val ownerId = call.firebaseUser.uid
+                val key = call.saveKey()
+                val id = key?.let { recipes.createdId(ownerId, it) } ?: UUID.randomUUID().toString()
+                val recipe = call.receiveValidRecipe()?.copy(id = id) ?: return@post
                 val loop = findLinkLoop(recipe) { recipes.linksOf(it) }
                 if (loop != null) {
                     call.respondInvalid(listOf(loop))
                     return@post
                 }
-                recipes.save(recipe, ownerId = call.firebaseUser.uid)
-                call.respond(HttpStatusCode.Created, checkNotNull(recipes.byId(recipe.id)).copy(canEdit = true))
+                val result = recipes.create(recipe, ownerId, key)
+                val stored = checkNotNull(recipes.byId(result.id)).copy(canEdit = true)
+                // Stale: the retry's recipe has been edited since, from another form.
+                if (result.stale) call.respondConflict(stored) else call.respond(HttpStatusCode.Created, stored)
             }
             put("/recipes/{id}") {
                 // RC-46: the owner replaces the whole recipe, sending the version they started from.
@@ -98,7 +104,7 @@ fun Application.module(
                     call.respondInvalid(listOf(loop))
                     return@put
                 }
-                when (recipes.update(recipe)) {
+                when (recipes.update(recipe, call.saveKey())) {
                     UpdateResult.Saved -> call.respond(checkNotNull(recipes.byId(id)).copy(canEdit = true))
                     // Saved since the app read it: send what's stored now, so the app can reload or overwrite.
                     UpdateResult.Stale -> call.respondConflict(checkNotNull(recipes.byId(id)).copy(canEdit = true))

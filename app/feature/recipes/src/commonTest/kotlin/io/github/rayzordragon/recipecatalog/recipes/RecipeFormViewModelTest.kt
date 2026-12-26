@@ -4,6 +4,7 @@ import io.github.rayzordragon.recipecatalog.FieldError
 import io.github.rayzordragon.recipecatalog.FieldErrorCode
 import io.github.rayzordragon.recipecatalog.Ingredient
 import io.github.rayzordragon.recipecatalog.Recipe
+import io.github.rayzordragon.recipecatalog.SaveKey
 import io.github.rayzordragon.recipecatalog.RecipeSource
 import io.github.rayzordragon.recipecatalog.data.DataError
 import io.github.rayzordragon.recipecatalog.data.DataException
@@ -28,6 +29,7 @@ import kotlin.test.BeforeTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
+import kotlin.test.assertNotEquals
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
@@ -53,6 +55,9 @@ class RecipeFormViewModelTest {
         val created = mutableListOf<Recipe>()
         val updated = mutableListOf<Recipe>()
 
+        /** The key of every save, new or edit, in order. */
+        val keys = mutableListOf<SaveKey>()
+
         override suspend fun getRecipes(tag: String?): List<Recipe> {
             listError?.let { throw DataException(it) }
             return listed
@@ -63,13 +68,15 @@ class RecipeFormViewModelTest {
             return checkNotNull(stored) { "No recipe $id" }
         }
 
-        override suspend fun createRecipe(recipe: Recipe): Recipe {
+        override suspend fun createRecipe(recipe: Recipe, key: SaveKey): Recipe {
             created += recipe
+            keys += key
             return result(recipe)
         }
 
-        override suspend fun updateRecipe(recipe: Recipe): Recipe {
+        override suspend fun updateRecipe(recipe: Recipe, key: SaveKey): Recipe {
             updated += recipe
+            keys += key
             return result(recipe)
         }
 
@@ -1224,5 +1231,137 @@ class RecipeFormViewModelTest {
 
         assertFalse(viewModel.uiState.value.restored)
         assertEquals("Bread", viewModel.uiState.value.title)
+    }
+
+    // Saving again after a timeout (RC-126): the server tells a retry by its key.
+
+    /** Fails the first save as a timeout does, whether or not the server stored it, then saves. */
+    private fun timingOutOnce(stored: Recipe? = null): FakeRepository {
+        var failed = false
+        return FakeRepository(
+            stored = stored,
+            result = {
+                if (!failed) {
+                    failed = true
+                    throw DataException(DataError.Network)
+                }
+                it.copy(id = it.id.ifEmpty { "new-id" })
+            },
+        )
+    }
+
+    private fun newForm(repository: RecipeRepository, recipeId: String? = null) =
+        RecipeFormViewModel(recipeId, repository, FakeLanguageNames(), drafts, cook, FakeNumberFormat())
+
+    @Test
+    fun save_againAfterATimeout_sendsTheSameKeyAsTheNextAttemptWithTheLatestText() = runTest(dispatcher) {
+        val repository = timingOutOnce()
+        val viewModel = newForm(repository)
+        advanceUntilIdle()
+        viewModel.fillIn()
+        viewModel.save()
+        advanceUntilIdle()
+        viewModel.setTitle("Spicy Tomato Soup")
+
+        viewModel.save()
+        advanceUntilIdle()
+
+        val (first, second) = repository.keys
+        assertEquals(1, first.attempt)
+        assertEquals(first.copy(attempt = 2), second)
+        assertEquals("Spicy Tomato Soup", repository.created.last().title)
+        assertEquals("new-id", viewModel.uiState.value.savedRecipeId)
+    }
+
+    @Test
+    fun save_draftReopenedAfterATimeout_sendsTheSameKeyAsTheNextAttempt() = runTest(dispatcher) {
+        val repository = timingOutOnce()
+        val closed = newForm(repository)
+        advanceUntilIdle()
+        closed.fillIn()
+        closed.save()
+        advanceUntilIdle()
+        val reopened = newForm(repository)
+        advanceUntilIdle()
+
+        reopened.save()
+        advanceUntilIdle()
+
+        val (first, second) = repository.keys
+        assertEquals(first.copy(attempt = 2), second)
+        assertEquals("new-id", reopened.uiState.value.savedRecipeId)
+    }
+
+    @Test
+    fun save_editAgainAfterATimeout_sendsTheSameKeyAsTheNextAttempt() = runTest(dispatcher) {
+        val repository = timingOutOnce(stored = stored)
+        val viewModel = newForm(repository, "soup")
+        advanceUntilIdle()
+        viewModel.setTitle("Spicy Tomato Soup")
+        viewModel.save()
+        advanceUntilIdle()
+
+        viewModel.save()
+        advanceUntilIdle()
+
+        val (first, second) = repository.keys
+        assertEquals(first.copy(attempt = 2), second)
+        assertEquals("soup", viewModel.uiState.value.savedRecipeId)
+    }
+
+    @Test
+    fun save_twoFormsWithTheSameContent_sendDifferentKeys() = runTest(dispatcher) {
+        val repository = FakeRepository()
+        val forms = List(2) {
+            newForm(repository).also { form ->
+                advanceUntilIdle()
+                form.fillIn()
+            }
+        }
+
+        forms.forEach(RecipeFormViewModel::save)
+        advanceUntilIdle()
+
+        assertEquals(2, repository.keys.map(SaveKey::id).distinct().size)
+    }
+
+    @Test
+    fun startOver_newRecipeAfterATimeout_startsANewKey() = runTest(dispatcher) {
+        val repository = timingOutOnce()
+        val viewModel = newForm(repository)
+        advanceUntilIdle()
+        viewModel.fillIn()
+        viewModel.save()
+        advanceUntilIdle()
+
+        viewModel.startOver()
+        viewModel.fillIn()
+        viewModel.save()
+        advanceUntilIdle()
+
+        val (first, second) = repository.keys
+        assertNotEquals(first.id, second.id)
+        assertEquals(1, second.attempt)
+    }
+
+    @Test
+    fun save_newRecipeStoredThenChangedElsewhere_asksAndSavesOverIt() = runTest(dispatcher) {
+        val elsewhere = stored.copy(id = "new-id", title = "Edited on a tablet", version = 2)
+        val repository = FakeRepository(result = { throw DataException(DataError.Conflict(elsewhere)) })
+        val viewModel = newForm(repository)
+        advanceUntilIdle()
+        viewModel.fillIn()
+        viewModel.save()
+        advanceUntilIdle()
+        assertEquals(elsewhere, viewModel.uiState.value.conflict)
+        repository.result = { it }
+
+        viewModel.keepMyChanges()
+        advanceUntilIdle()
+
+        val sent = repository.updated.single()
+        assertEquals("new-id" to 2, sent.id to sent.version)
+        assertEquals("Tomato Soup", sent.title)
+        assertEquals("new-id", viewModel.uiState.value.savedRecipeId)
     }
 }

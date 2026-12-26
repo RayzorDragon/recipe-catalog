@@ -5,6 +5,9 @@ import io.ktor.client.plugins.contentnegotiation.*
 import io.ktor.client.request.*
 import io.ktor.serialization.kotlinx.json.*
 import io.ktor.server.testing.*
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.runBlocking
 import io.github.rayzordragon.recipecatalog.data.migration.structureTextRecipes
 import org.flywaydb.core.Flyway
@@ -545,5 +548,103 @@ class PostgresRecipeRepositoryTest {
                 assertEquals(sampleRecipes, recipes)
             }
         }
+    }
+
+    // Save keys (RC-126).
+
+    private val toast = Recipe(
+        id = "toast",
+        title = "Toast",
+        ingredients = listOf(Ingredient("bread")),
+        steps = listOf("Toast the bread."),
+        servings = 2,
+    )
+    private val form = "7d0f4c3e-2f43-4f7a-9d3b-0f6a5a1c9e21"
+
+    private suspend fun RecipeRepository.added() = all().drop(sampleRecipes.size)
+
+    @Test
+    fun create_sameKeyAgain_replacesTheRecipeItMade() = withRepository { recipes ->
+        recipes.create(toast, "ada", SaveKey(form, 1))
+
+        val result = recipes.create(toast.copy(id = "toast-2", title = "French Toast"), "ada", SaveKey(form, 2))
+
+        assertEquals(CreateResult("toast", stale = false), result)
+        assertEquals(listOf(toast.copy(title = "French Toast", version = 2)), recipes.added())
+        assertEquals("toast", recipes.createdId("ada", SaveKey(form, 3)))
+    }
+
+    @Test
+    fun create_earlierAttemptArrivesLate_keepsTheLaterText() = withRepository { recipes ->
+        recipes.create(toast.copy(title = "Latest"), "ada", SaveKey(form, 2))
+
+        val result = recipes.create(toast.copy(id = "toast-2", title = "Older"), "ada", SaveKey(form, 1))
+
+        assertEquals(CreateResult("toast", stale = false), result)
+        assertEquals(listOf("Latest"), recipes.added().map { it.title })
+    }
+
+    @Test
+    fun create_sameKeyAtTheSameTime_addsOneRecipe() = withRepository { recipes ->
+        coroutineScope {
+            (1..8).map { attempt ->
+                async { recipes.create(toast.copy(id = "toast-$attempt", title = "Attempt $attempt"), "ada", SaveKey(form, attempt)) }
+            }.awaitAll()
+        }
+
+        assertEquals(listOf("Attempt 8"), recipes.added().map { it.title })
+    }
+
+    @Test
+    fun create_recipeEditedSinceWithoutTheKey_isStaleAndSavesNothing() = withRepository { recipes ->
+        recipes.create(toast, "ada", SaveKey(form, 1))
+        recipes.update(toast.copy(title = "Edited elsewhere"))
+
+        val result = recipes.create(toast, "ada", SaveKey(form, 2))
+
+        assertEquals(CreateResult("toast", stale = true), result)
+        assertEquals(listOf("Edited elsewhere"), recipes.added().map { it.title })
+    }
+
+    @Test
+    fun create_sameKeyByAnotherOwner_addsTheirOwn() = withRepository { recipes ->
+        recipes.create(toast, "ada", SaveKey(form, 1))
+
+        recipes.create(toast.copy(id = "graces-toast"), "grace", SaveKey(form, 2))
+
+        assertEquals(listOf("toast", "graces-toast"), recipes.added().map { it.id })
+        assertEquals(RecipeOwnership("ada"), recipes.ownership("toast"))
+    }
+
+    @Test
+    fun create_noKeyTwice_addsBoth() = withRepository { recipes ->
+        recipes.create(toast, "ada", key = null)
+
+        recipes.create(toast.copy(id = "toast-2"), "ada", key = null)
+
+        assertEquals(listOf("toast", "toast-2"), recipes.added().map { it.id })
+    }
+
+    @Test
+    fun update_sameKeyFromTheOldVersion_savesOverItsOwnEdit() = withRepository { recipes ->
+        recipes.create(toast, "ada", SaveKey(form, 1))
+        val edit = "1b9d6bcd-bbfd-4b2d-9b5d-ab8dfbbd4bed"
+        recipes.update(toast.copy(title = "First try"), SaveKey(edit, 1))
+
+        val result = recipes.update(toast.copy(title = "Second try"), SaveKey(edit, 2))
+
+        assertEquals(UpdateResult.Saved, result)
+        assertEquals(toast.copy(title = "Second try", version = 3), recipes.byId("toast"))
+    }
+
+    @Test
+    fun update_anotherKeyFromTheOldVersion_isStale() = withRepository { recipes ->
+        recipes.create(toast, "ada", SaveKey(form, 1))
+        recipes.update(toast.copy(title = "First try"), SaveKey("1b9d6bcd-bbfd-4b2d-9b5d-ab8dfbbd4bed", 1))
+
+        val result = recipes.update(toast.copy(title = "Too late"), SaveKey(form, 2))
+
+        assertEquals(UpdateResult.Stale, result)
+        assertEquals("First try", recipes.byId("toast")?.title)
     }
 }

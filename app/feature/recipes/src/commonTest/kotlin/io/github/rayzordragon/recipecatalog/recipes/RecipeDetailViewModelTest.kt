@@ -2,6 +2,7 @@ package io.github.rayzordragon.recipecatalog.recipes
 
 import kotlinx.coroutines.flow.MutableSharedFlow
 import io.github.rayzordragon.recipecatalog.Recipe
+import io.github.rayzordragon.recipecatalog.SaveKey
 import io.github.rayzordragon.recipecatalog.data.DataError
 import io.github.rayzordragon.recipecatalog.data.DataException
 import io.github.rayzordragon.recipecatalog.data.RecipeRepository
@@ -38,9 +39,9 @@ class RecipeDetailViewModelTest {
             return result(id)
         }
 
-        override suspend fun createRecipe(recipe: Recipe): Recipe = error("The detail doesn't create recipes")
+        override suspend fun createRecipe(recipe: Recipe, key: SaveKey): Recipe = error("The detail doesn't create recipes")
 
-        override suspend fun updateRecipe(recipe: Recipe): Recipe = error("The detail doesn't edit recipes")
+        override suspend fun updateRecipe(recipe: Recipe, key: SaveKey): Recipe = error("The detail doesn't edit recipes")
 
         override val changes = MutableSharedFlow<Unit>()
     }

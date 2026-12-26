@@ -11,16 +11,42 @@ class FakeRecipeRepository(initial: List<Recipe> = emptyList()) : RecipeReposito
 
     private val owners = HashMap<String, String?>()
 
-    override suspend fun save(recipe: Recipe, ownerId: String?) {
-        if (recipe.id !in recipes) owners[recipe.id] = ownerId
+    /** The form that added each recipe, and the one that saved it last (RC-126). */
+    private val createdKeys = HashMap<String, String?>()
+    private val saveKeys = HashMap<String, SaveKey?>()
+
+    override suspend fun save(recipe: Recipe, ownerId: String?) = write(recipe, ownerId, key = null)
+
+    private fun write(recipe: Recipe, ownerId: String?, key: SaveKey?) {
+        if (recipe.id !in recipes) {
+            owners[recipe.id] = ownerId
+            createdKeys[recipe.id] = key?.id
+        }
         recipes[recipe.id] = recipe.copy(version = (recipes[recipe.id]?.version ?: 0) + 1, canEdit = false)
+        saveKeys[recipe.id] = key
     }
 
-    override suspend fun update(recipe: Recipe): UpdateResult {
+    override suspend fun createdId(ownerId: String, key: SaveKey) =
+        recipes.keys.firstOrNull { owners[it] == ownerId && createdKeys[it] == key.id }
+
+    override suspend fun create(recipe: Recipe, ownerId: String, key: SaveKey?): CreateResult {
+        val existing = key?.let { createdId(ownerId, it) }
+        if (existing == null) {
+            write(recipe, ownerId, key)
+            return CreateResult(recipe.id, stale = false)
+        }
+        return CreateResult(existing, stale = replace(recipe.copy(id = existing), from = null, key) == UpdateResult.Stale)
+    }
+
+    override suspend fun update(recipe: Recipe, key: SaveKey?) = replace(recipe, from = recipe.version, key)
+
+    private fun replace(recipe: Recipe, from: Int?, key: SaveKey?): UpdateResult {
         val stored = recipes[recipe.id] ?: return UpdateResult.Missing
-        if (stored.version != recipe.version) return UpdateResult.Stale
-        recipes[recipe.id] = recipe.copy(version = recipe.version + 1, canEdit = false)
-        return UpdateResult.Saved
+        return when (LastSave(stored.version, saveKeys[recipe.id]).decide(from, key)) {
+            SaveDecision.Write -> UpdateResult.Saved.also { write(recipe, ownerId = null, key) }
+            SaveDecision.Superseded -> UpdateResult.Saved
+            SaveDecision.Stale -> UpdateResult.Stale
+        }
     }
 
     override suspend fun ownership(id: String) =

@@ -1,6 +1,7 @@
 package io.github.rayzordragon.recipecatalog.recipes
 
 import io.github.rayzordragon.recipecatalog.Recipe
+import io.github.rayzordragon.recipecatalog.SaveKey
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.SerializationException
 import kotlinx.serialization.json.Json
@@ -12,6 +13,9 @@ import kotlinx.serialization.json.Json
  * @param base for an edit, the stored recipe it started from: its version
  *   goes with the save, so changes made elsewhere meanwhile still raise a
  *   conflict, and the edit can come back without the network.
+ * @param saveKey the form's key and the attempts made so far (RC-126), so
+ *   saving after the app was closed is still a retry. Null in drafts from
+ *   before it existed.
  */
 @Serializable
 data class RecipeFormDraft(
@@ -22,6 +26,7 @@ data class RecipeFormDraft(
     val steps: List<StepDraft>,
     val details: RecipeDetailsDraft,
     val base: Recipe? = null,
+    val saveKey: SaveKey? = null,
 ) {
     /**
      * What the form would save, ignoring what doesn't change it: row keys and

@@ -5,6 +5,7 @@ import io.github.rayzordragon.recipecatalog.FieldErrorCode
 import io.github.rayzordragon.recipecatalog.Ingredient
 import io.github.rayzordragon.recipecatalog.Recipe
 import io.github.rayzordragon.recipecatalog.RecipeSource
+import io.github.rayzordragon.recipecatalog.SaveKey
 import io.github.rayzordragon.recipecatalog.platform.AuthUser
 import io.github.rayzordragon.recipecatalog.testing.FakeAuthService
 import io.ktor.client.engine.mock.MockRequestHandleScope
@@ -29,6 +30,8 @@ import kotlin.test.assertFailsWith
 import kotlin.test.assertNull
 
 class KtorRecipeRepositoryTest {
+
+    private val key = SaveKey("7d0f4c3e-2f43-4f7a-9d3b-0f6a5a1c9e21", attempt = 2)
 
     private val jsonHeaders = headersOf(HttpHeaders.ContentType, "application/json")
 
@@ -284,7 +287,7 @@ class KtorRecipeRepositoryTest {
         val server = Server { respond(createdSoup(), HttpStatusCode.Created, jsonHeaders) }
         val repository = KtorRecipeRepository(createHttpClient(server.engine), "http://test-server/", signedIn)
 
-        repository.createRecipe(soup)
+        repository.createRecipe(soup, key)
 
         val request = server.requests.single()
         assertEquals(HttpMethod.Post, request.method)
@@ -299,7 +302,7 @@ class KtorRecipeRepositoryTest {
         val server = Server { respond(createdSoup(), HttpStatusCode.Created, jsonHeaders) }
         val repository = KtorRecipeRepository(createHttpClient(server.engine), "http://test-server", signedIn)
 
-        val created = repository.createRecipe(soup)
+        val created = repository.createRecipe(soup, key)
 
         assertEquals(soup.copy(id = "new-id"), created)
     }
@@ -310,7 +313,7 @@ class KtorRecipeRepositoryTest {
         val repository = KtorRecipeRepository(createHttpClient(server.engine), "http://test-server", signedIn)
         val changes = async(start = CoroutineStart.UNDISPATCHED) { repository.changes.first() }
 
-        repository.createRecipe(soup)
+        repository.createRecipe(soup, key)
 
         assertEquals(Unit, changes.await())
     }
@@ -321,7 +324,7 @@ class KtorRecipeRepositoryTest {
         val server = Server { respond(body, HttpStatusCode.BadRequest, jsonHeaders) }
         val repository = KtorRecipeRepository(createHttpClient(server.engine), "http://test-server", signedIn)
 
-        val error = assertFailsWith<DataException> { repository.createRecipe(soup) }.error
+        val error = assertFailsWith<DataException> { repository.createRecipe(soup, key) }.error
 
         assertEquals(DataError.Invalid(listOf(FieldError("servings", "Servings is required."))), error)
     }
@@ -331,7 +334,7 @@ class KtorRecipeRepositoryTest {
         val server = Server { respond("", HttpStatusCode.Unauthorized) }
         val repository = KtorRecipeRepository(createHttpClient(server.engine), "http://test-server", signedIn)
 
-        val error = assertFailsWith<DataException> { repository.createRecipe(soup) }.error
+        val error = assertFailsWith<DataException> { repository.createRecipe(soup, key) }.error
 
         assertEquals(DataError.Unauthorized, error)
     }
@@ -341,7 +344,7 @@ class KtorRecipeRepositoryTest {
         val server = Server { respond(createdSoup(), HttpStatusCode.Created, jsonHeaders) }
         val repository = KtorRecipeRepository(createHttpClient(server.engine), "http://test-server", FakeAuthService())
 
-        val error = assertFailsWith<DataException> { repository.createRecipe(soup) }.error
+        val error = assertFailsWith<DataException> { repository.createRecipe(soup, key) }.error
 
         assertEquals(DataError.Unauthorized, error)
         assertEquals(emptyList(), server.requests)
@@ -373,7 +376,7 @@ class KtorRecipeRepositoryTest {
         val server = Server { respond(createdSoup(), HttpStatusCode.OK, jsonHeaders) }
         val repository = KtorRecipeRepository(createHttpClient(server.engine), "http://test-server", signedIn)
 
-        repository.updateRecipe(storedSoup)
+        repository.updateRecipe(storedSoup, key)
 
         val request = server.requests.single()
         assertEquals(HttpMethod.Put, request.method)
@@ -388,7 +391,7 @@ class KtorRecipeRepositoryTest {
         val repository = KtorRecipeRepository(createHttpClient(server.engine), "http://test-server", signedIn)
         val changes = async(start = CoroutineStart.UNDISPATCHED) { repository.changes.first() }
 
-        val saved = repository.updateRecipe(storedSoup)
+        val saved = repository.updateRecipe(storedSoup, key)
 
         assertEquals(soup.copy(id = "new-id"), saved)
         assertEquals(Unit, changes.await())
@@ -401,7 +404,7 @@ class KtorRecipeRepositoryTest {
         val server = Server { respond(body, HttpStatusCode.Conflict, jsonHeaders) }
         val repository = KtorRecipeRepository(createHttpClient(server.engine), "http://test-server", signedIn)
 
-        val error = assertFailsWith<DataException> { repository.updateRecipe(storedSoup) }.error
+        val error = assertFailsWith<DataException> { repository.updateRecipe(storedSoup, key) }.error
 
         val expected = Recipe("a/b", "Soup edited elsewhere", steps = listOf("Simmer."), servings = 4, version = 4, canEdit = true)
         assertEquals(DataError.Conflict(expected), error)
@@ -413,7 +416,7 @@ class KtorRecipeRepositoryTest {
         val server = Server { respond(body, HttpStatusCode.BadRequest, jsonHeaders) }
         val repository = KtorRecipeRepository(createHttpClient(server.engine), "http://test-server", signedIn)
 
-        val error = assertFailsWith<DataException> { repository.updateRecipe(storedSoup) }.error
+        val error = assertFailsWith<DataException> { repository.updateRecipe(storedSoup, key) }.error
 
         assertEquals(DataError.Invalid(listOf(FieldError("title", "Title is required."))), error)
     }
@@ -423,7 +426,7 @@ class KtorRecipeRepositoryTest {
         val server = Server { respond("", HttpStatusCode.Forbidden) }
         val repository = KtorRecipeRepository(createHttpClient(server.engine), "http://test-server", signedIn)
 
-        val error = assertFailsWith<DataException> { repository.updateRecipe(storedSoup) }.error
+        val error = assertFailsWith<DataException> { repository.updateRecipe(storedSoup, key) }.error
 
         assertEquals(DataError.Unauthorized, error)
     }
@@ -433,7 +436,7 @@ class KtorRecipeRepositoryTest {
         val server = Server { respond(createdSoup(), HttpStatusCode.OK, jsonHeaders) }
         val repository = KtorRecipeRepository(createHttpClient(server.engine), "http://test-server", FakeAuthService())
 
-        val error = assertFailsWith<DataException> { repository.updateRecipe(storedSoup) }.error
+        val error = assertFailsWith<DataException> { repository.updateRecipe(storedSoup, key) }.error
 
         assertEquals(DataError.Unauthorized, error)
         assertEquals(emptyList(), server.requests)
@@ -446,7 +449,7 @@ class KtorRecipeRepositoryTest {
         val server = Server { respond(body, HttpStatusCode.BadRequest, jsonHeaders) }
         val repository = KtorRecipeRepository(createHttpClient(server.engine), "http://test-server", signedIn)
 
-        val error = assertFailsWith<DataException> { repository.createRecipe(soup) }.error
+        val error = assertFailsWith<DataException> { repository.createRecipe(soup, key) }.error
 
         val expected = FieldError("servings", FieldErrorCode.SERVINGS_REQUIRED, "Servings is required.")
         assertEquals(DataError.Invalid(listOf(expected)), error)
@@ -458,7 +461,7 @@ class KtorRecipeRepositoryTest {
         val server = Server { respond(body, HttpStatusCode.BadRequest, jsonHeaders) }
         val repository = KtorRecipeRepository(createHttpClient(server.engine), "http://test-server", signedIn)
 
-        val error = assertFailsWith<DataException> { repository.createRecipe(soup) }.error
+        val error = assertFailsWith<DataException> { repository.createRecipe(soup, key) }.error
 
         assertEquals(DataError.Server, error)
     }
@@ -481,5 +484,27 @@ class KtorRecipeRepositoryTest {
         val error = errorOf(repository)
 
         assertEquals(DataError.Rejected("You've reached today's limit."), error)
+    }
+
+    @Test
+    fun createRecipe_withAKey_sendsItAndTheAttempt() = runTest {
+        val server = Server { respond(createdSoup(), HttpStatusCode.Created, jsonHeaders) }
+        val repository = KtorRecipeRepository(createHttpClient(server.engine), "http://test-server", signedIn)
+
+        repository.createRecipe(soup, key)
+
+        val headers = server.requests.single().headers
+        assertEquals(key.id to "2", headers[SaveKey.ID_HEADER] to headers[SaveKey.ATTEMPT_HEADER])
+    }
+
+    @Test
+    fun updateRecipe_withAKey_sendsItAndTheAttempt() = runTest {
+        val server = Server { respond(createdSoup(), HttpStatusCode.OK, jsonHeaders) }
+        val repository = KtorRecipeRepository(createHttpClient(server.engine), "http://test-server", signedIn)
+
+        repository.updateRecipe(storedSoup, key)
+
+        val headers = server.requests.single().headers
+        assertEquals(key.id to "2", headers[SaveKey.ID_HEADER] to headers[SaveKey.ATTEMPT_HEADER])
     }
 }

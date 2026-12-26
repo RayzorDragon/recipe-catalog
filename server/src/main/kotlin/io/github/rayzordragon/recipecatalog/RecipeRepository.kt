@@ -6,6 +6,8 @@ import org.jetbrains.exposed.v1.core.JoinType
 import org.jetbrains.exposed.v1.core.ResultRow
 import org.jetbrains.exposed.v1.core.SortOrder
 import org.jetbrains.exposed.v1.core.Table
+import org.jetbrains.exposed.v1.core.TextColumnType
+import org.jetbrains.exposed.v1.core.and
 import org.jetbrains.exposed.v1.core.eq
 import org.jetbrains.exposed.v1.core.inSubQuery
 import org.jetbrains.exposed.v1.core.isNotNull
@@ -14,6 +16,7 @@ import org.jetbrains.exposed.v1.jdbc.batchInsert
 import org.jetbrains.exposed.v1.jdbc.deleteWhere
 import org.jetbrains.exposed.v1.jdbc.select
 import org.jetbrains.exposed.v1.jdbc.selectAll
+import org.jetbrains.exposed.v1.jdbc.transactions.TransactionManager
 import org.jetbrains.exposed.v1.jdbc.transactions.transaction
 import org.jetbrains.exposed.v1.jdbc.upsert
 import javax.sql.DataSource
@@ -48,13 +51,25 @@ interface RecipeRepository {
     suspend fun save(recipe: Recipe, ownerId: String? = null)
 
     /**
+     * Adds [recipe] as [ownerId]'s, like [save], unless the form [key] has
+     * already added one for them (RC-126). Then this is a retry: it goes over
+     * that recipe, unless something else has saved it since, and
+     * [Recipe.id] is ignored. Two calls with the same key wait in turn.
+     */
+    suspend fun create(recipe: Recipe, ownerId: String, key: SaveKey?): CreateResult
+
+    /** The id of the recipe that the form [key] added for [ownerId], or null if it hasn't added one. */
+    suspend fun createdId(ownerId: String, key: SaveKey): String?
+
+    /**
      * Saves [recipe] over the stored one, like [save], but only if the stored
-     * one is still [Recipe.version]: the version the edit started from (RC-46).
+     * one is still [Recipe.version], the version the edit started from (RC-46),
+     * or was last saved by the same form, [key] (RC-126).
      * Returns [UpdateResult.Saved], [UpdateResult.Stale] if it has been saved
      * since (nothing is written), or [UpdateResult.Missing] if there's no such
      * recipe.
      */
-    suspend fun update(recipe: Recipe): UpdateResult
+    suspend fun update(recipe: Recipe, key: SaveKey? = null): UpdateResult
 
     /** Who owns recipe [id], or null if there's no such recipe. */
     suspend fun ownership(id: String): RecipeOwnership?
@@ -63,8 +78,10 @@ interface RecipeRepository {
 /** What [RecipeRepository.update] did. */
 enum class UpdateResult { Saved, Stale, Missing }
 
+/** What [RecipeRepository.create] did: [stale] when recipe [id] is the form's, but something else saved it since. */
+data class CreateResult(val id: String, val stale: Boolean)
 
-/** The `recipes` table, created by V1; V5 added notes, language and source, V6 servings and yield, V8 times, V10 the owner, V14 the version. */
+/** The `recipes` table, created by V1; V5 added notes, language and source, V6 servings and yield, V8 times, V10 the owner, V14 the version, V15 the save keys. */
 private object RecipesTable : Table("recipes") {
     val id = text("id")
     val title = text("title")
@@ -80,6 +97,9 @@ private object RecipesTable : Table("recipes") {
     val totalMinutes = integer("total_minutes").nullable()
     val ownerId = text("owner_id").nullable()
     val version = integer("version")
+    val createdKey = text("created_key").nullable()
+    val saveKey = text("save_key").nullable()
+    val saveAttempt = integer("save_attempt").nullable()
     val addedOrder = long("added_order").databaseGenerated()
     override val primaryKey = PrimaryKey(id)
 }
@@ -162,31 +182,74 @@ class PostgresRecipeRepository(dataSource: DataSource) : RecipeRepository {
     }
 
     override suspend fun save(recipe: Recipe, ownerId: String?) = query {
-        write(recipe, ownerId, version = (lockedVersion(recipe.id) ?: 0) + 1)
+        write(recipe, ownerId, version = (lockedSave(recipe.id)?.version ?: 0) + 1, key = null)
     }
 
-    override suspend fun update(recipe: Recipe): UpdateResult = query {
-        // The row lock makes two edits of the same version wait in turn: the second then sees the first's version.
-        when (lockedVersion(recipe.id)) {
-            null -> UpdateResult.Missing
-            recipe.version -> UpdateResult.Saved.also { write(recipe, ownerId = null, version = recipe.version + 1) }
-            else -> UpdateResult.Stale
+    override suspend fun create(recipe: Recipe, ownerId: String, key: SaveKey?): CreateResult = query {
+        val existing = key?.let {
+            lockKey(ownerId, it)
+            createdBy(ownerId, it)
+        }
+        if (existing == null) {
+            write(recipe, ownerId, version = 1, key)
+            CreateResult(recipe.id, stale = false)
+        } else {
+            val result = replace(recipe.copy(id = existing), from = null, key)
+            CreateResult(existing, stale = result == UpdateResult.Stale)
         }
     }
 
-    /** Recipe [id]'s stored version, locking its row until the transaction ends; null if there's none. */
-    private fun lockedVersion(id: String): Int? =
-        RecipesTable.select(RecipesTable.version)
+    override suspend fun createdId(ownerId: String, key: SaveKey): String? = query { createdBy(ownerId, key) }
+
+    override suspend fun update(recipe: Recipe, key: SaveKey?): UpdateResult = query {
+        replace(recipe, from = recipe.version, key)
+    }
+
+    /** Saves [recipe] over the stored one if [decide] allows it. Call it inside a transaction. */
+    private fun replace(recipe: Recipe, from: Int?, key: SaveKey?): UpdateResult {
+        // The row lock makes two edits of the same version wait in turn: the second then sees the first's version.
+        val last = lockedSave(recipe.id) ?: return UpdateResult.Missing
+        return when (last.decide(from, key)) {
+            SaveDecision.Write -> UpdateResult.Saved.also { write(recipe, ownerId = null, version = last.version + 1, key) }
+            SaveDecision.Superseded -> UpdateResult.Saved
+            SaveDecision.Stale -> UpdateResult.Stale
+        }
+    }
+
+    /**
+     * Makes other calls with this [key] wait until the transaction ends. A
+     * retry can arrive while the first attempt is still being saved, when
+     * there's no row to lock yet.
+     */
+    private fun lockKey(ownerId: String, key: SaveKey) {
+        TransactionManager.current().exec(
+            "SELECT pg_advisory_xact_lock(hashtextextended(?, 0))",
+            listOf(TextColumnType() to "${key.id} $ownerId"),
+        )
+    }
+
+    private fun createdBy(ownerId: String, key: SaveKey): String? =
+        RecipesTable.select(RecipesTable.id)
+            .where { (RecipesTable.ownerId eq ownerId) and (RecipesTable.createdKey eq key.id) }
+            .singleOrNull()
+            ?.get(RecipesTable.id)
+
+    /** Recipe [id]'s last save, locking its row until the transaction ends; null if there's no such recipe. */
+    private fun lockedSave(id: String): LastSave? =
+        RecipesTable.select(RecipesTable.version, RecipesTable.saveKey, RecipesTable.saveAttempt)
             .where { RecipesTable.id eq id }
             .forUpdate()
             .singleOrNull()
-            ?.get(RecipesTable.version)
+            ?.let { row ->
+                val attempt = row[RecipesTable.saveAttempt]
+                LastSave(row[RecipesTable.version], row[RecipesTable.saveKey]?.let { SaveKey(it, checkNotNull(attempt)) })
+            }
 
-    /** Adds or replaces [recipe] as [version]. Call it inside a transaction. */
-    private fun write(recipe: Recipe, ownerId: String?, version: Int) {
+    /** Adds or replaces [recipe] as [version], saved by the form [key]. Call it inside a transaction. */
+    private fun write(recipe: Recipe, ownerId: String?, version: Int, key: SaveKey?) {
         val normalized = recipe.normalized()
-        // The owner is set when the row is added and kept when it's replaced.
-        RecipesTable.upsert(onUpdateExclude = listOf(RecipesTable.ownerId)) {
+        // The owner and the form that added it are set when the row is added and kept when it's replaced.
+        RecipesTable.upsert(onUpdateExclude = listOf(RecipesTable.ownerId, RecipesTable.createdKey)) {
             it[id] = recipe.id
             it[title] = recipe.title
             it[notes] = recipe.notes
@@ -201,6 +264,9 @@ class PostgresRecipeRepository(dataSource: DataSource) : RecipeRepository {
             it[totalMinutes] = recipe.totalMinutes
             it[RecipesTable.ownerId] = ownerId
             it[RecipesTable.version] = version
+            it[createdKey] = key?.id
+            it[saveKey] = key?.id
+            it[saveAttempt] = key?.attempt
         }
         // Replace the whole lists: simpler than diffing, and keeps positions 0..n-1.
         IngredientsTable.deleteWhere { recipeId eq recipe.id }
