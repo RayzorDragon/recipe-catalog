@@ -36,6 +36,9 @@ import io.github.rayzordragon.recipecatalog.FieldError
 import io.github.rayzordragon.recipecatalog.FieldErrorCode
 import io.github.rayzordragon.recipecatalog.IngredientUnit
 import io.github.rayzordragon.recipecatalog.testing.LARGEST_SUPPORTED_TEXT_SCALE
+import io.github.rayzordragon.recipecatalog.Allergen
+import io.github.rayzordragon.recipecatalog.DietaryLabel
+import io.github.rayzordragon.recipecatalog.LabelConflict
 import io.github.rayzordragon.recipecatalog.Recipe
 import io.github.rayzordragon.recipecatalog.testing.ScreenTest
 import io.github.rayzordragon.recipecatalog.testing.assertNoTextCutOff
@@ -51,12 +54,16 @@ import kotlin.test.assertEquals
 import org.jetbrains.compose.resources.getPluralString
 import org.jetbrains.compose.resources.getString
 import recipecatalog.app.feature.recipes.generated.resources.Res
+import recipecatalog.app.feature.recipes.generated.resources.dietary_label_vegan
 import recipecatalog.app.feature.recipes.generated.resources.edit_recipe_conflict_keep_mine
 import recipecatalog.app.feature.recipes.generated.resources.edit_recipe_conflict_load_saved
 import recipecatalog.app.feature.recipes.generated.resources.edit_recipe_conflict_text
 import recipecatalog.app.feature.recipes.generated.resources.edit_recipe_conflict_title
 import recipecatalog.app.feature.recipes.generated.resources.edit_recipe_title
 import recipecatalog.app.feature.recipes.generated.resources.new_recipe_add_equipment
+import recipecatalog.app.feature.recipes.generated.resources.label_conflict_line
+import recipecatalog.app.feature.recipes.generated.resources.label_conflict_save
+import recipecatalog.app.feature.recipes.generated.resources.label_conflict_title
 import recipecatalog.app.feature.recipes.generated.resources.new_recipe_add_ingredient
 import recipecatalog.app.feature.recipes.generated.resources.new_recipe_add_step
 import recipecatalog.app.feature.recipes.generated.resources.new_recipe_amount_invalid
@@ -901,6 +908,52 @@ class RecipeFormScreenTest : ScreenTest() {
         val state = filled.copy(otherErrors = FieldErrorCode.entries.map { FieldError("field", it, "Server text") })
 
         val screen = setContentInLongerText { RecipeFormScreen(state, onBack = {}) }
+
+        screen.assertTextFits()
+    }
+
+    // The warning about dietary labels (RC-31).
+
+    private val contradicted = filled.copy(
+        labelConflicts = listOf(
+            LabelConflict(DietaryLabel.VEGAN, listOf(Allergen.MILK, Allergen.EGGS)),
+            LabelConflict(DietaryLabel.NUT_FREE, listOf(Allergen.TREE_NUTS)),
+        ),
+    )
+
+    @Test
+    fun content_labelsContradicted_saysWhichAndSavesAnyway() = runComposeUiTest {
+        var saves = 0
+        setContent { RecipeFormScreen(contradicted, onBack = {}, onSaveDespiteLabels = { saves++ }) }
+
+        onNodeWithText(getString(Res.string.label_conflict_title)).assertIsDisplayed()
+        onNodeWithText(getString(Res.string.label_conflict_line, getString(Res.string.dietary_label_vegan), "milk, eggs")).assertIsDisplayed()
+        onNodeWithText(getString(Res.string.label_conflict_save)).performClick()
+
+        assertEquals(1, saves)
+    }
+
+    @Test
+    fun content_labelsContradictedKeepEditing_reportsIt() = runComposeUiTest {
+        var dismissals = 0
+        setContent { RecipeFormScreen(contradicted, onBack = {}, onDismissLabelConflicts = { dismissals++ }) }
+
+        onNodeWithText(getString(Res.string.recipe_form_leave_keep_editing)).performClick()
+
+        assertEquals(1, dismissals)
+    }
+
+    @Test
+    fun content_labelsContradictedAt200Percent_cutsNoTextOff() = runComposeUiTest {
+        setContent { AtTextScale(LARGEST_SUPPORTED_TEXT_SCALE) { RecipeFormScreen(contradicted, onBack = {}) } }
+
+        onNodeWithText(getString(Res.string.label_conflict_title)).assertIsDisplayed()
+        assertNoTextCutOff()
+    }
+
+    @Test
+    fun content_labelsContradictedInLongerText_textFits() = runComposeUiTest {
+        val screen = setContentInLongerText { RecipeFormScreen(contradicted, onBack = {}) }
 
         screen.assertTextFits()
     }

@@ -32,6 +32,11 @@ fun Recipe.validate(): List<FieldError> = buildList {
     tags.forEachIndexed { index, tag ->
         if (tag.isBlank()) add(FieldError("tags[$index]", FieldErrorCode.TAG_EMPTY, "A tag can't be empty."))
     }
+    val unknownLabels = dietaryLabels.filter { DietaryLabel.fromCode(it) == null }
+    if (unknownLabels.isNotEmpty()) {
+        val codes = DietaryLabel.entries.joinToString { it.code }
+        add(FieldError("dietaryLabels", FieldErrorCode.INVALID_DIETARY_LABEL, "Unknown dietary label \"${unknownLabels.first()}\". Use any of: $codes."))
+    }
     listOf("prepMinutes" to prepMinutes, "cookMinutes" to cookMinutes, "totalMinutes" to totalMinutes)
         .forEach { (field, minutes) ->
             if (minutes != null && minutes < 0) {
@@ -90,5 +95,10 @@ private fun Ingredient.validate(path: String): List<FieldError> = buildList {
     }
     if (recipeId != null && recipeId.isBlank()) {
         add(FieldError("$path.recipeId", FieldErrorCode.LINKED_RECIPE_ID_EMPTY, "A linked recipe needs an id. Leave it out for a plain ingredient."))
+    }
+    val unknownAllergens = allergens.filter { Allergen.fromCode(it) == null }
+    if (unknownAllergens.isNotEmpty()) {
+        val codes = Allergen.entries.joinToString { it.code }
+        add(FieldError("$path.allergens", FieldErrorCode.INVALID_ALLERGEN, "Unknown allergen \"${unknownAllergens.first()}\". Use any of: $codes."))
     }
 }

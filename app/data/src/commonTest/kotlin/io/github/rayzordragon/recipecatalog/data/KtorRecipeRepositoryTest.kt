@@ -136,6 +136,16 @@ class KtorRecipeRepositoryTest {
     }
 
     @Test
+    fun getRecipes_dietaryLabel_sendsItAsTheLabelParameter() = runTest {
+        val urls = mutableListOf<String>()
+        val repository = repositoryRespondingWith("[]", onRequestUrl = { urls += it })
+
+        repository.getRecipes(dietaryLabel = "gluten-free")
+
+        assertEquals(listOf("http://test-server/recipes?label=gluten-free"), urls)
+    }
+
+    @Test
     fun getRecipes_recipeHasTags_returnsThem() = runTest {
         val repository = repositoryRespondingWith("""[{"id":"a","title":"A","body":"","tags":["dessert","quick"]}]""")
 

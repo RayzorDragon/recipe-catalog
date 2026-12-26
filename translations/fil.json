@@ -1179,6 +1179,121 @@
       "english": "Same as phone",
       "text": "Kapareho ng phone",
       "status": "needs review"
+    },
+    "recipes/recipe_list_label_filter_empty": {
+      "english": "No recipes are labeled “%1$s”.",
+      "text": "Walang recipe na may label na “%1$s”.",
+      "status": "needs review"
+    },
+    "recipes/recipe_contains": {
+      "english": "Contains: %1$s",
+      "text": "Naglalaman ng: %1$s",
+      "status": "needs review"
+    },
+    "recipes/allergen_list_pair": {
+      "english": "%1$s, %2$s",
+      "text": "%1$s, %2$s",
+      "status": "needs review"
+    },
+    "recipes/recipe_allergens_note": {
+      "english": "Allergens and dietary labels are entered by users and aren’t guaranteed. Check the ingredients yourself.",
+      "text": "Ang mga allergen at dietary label ay inilalagay ng mga user at hindi garantisadong tama. Tingnan mo mismo ang mga sangkap.",
+      "status": "needs review"
+    },
+    "recipes/allergen_milk": {
+      "english": "milk",
+      "text": "gatas",
+      "status": "needs review"
+    },
+    "recipes/allergen_eggs": {
+      "english": "eggs",
+      "text": "itlog",
+      "status": "needs review"
+    },
+    "recipes/allergen_fish": {
+      "english": "fish",
+      "text": "isda",
+      "status": "needs review"
+    },
+    "recipes/allergen_shellfish": {
+      "english": "shellfish",
+      "text": "shellfish",
+      "status": "needs review"
+    },
+    "recipes/allergen_tree_nuts": {
+      "english": "tree nuts",
+      "text": "tree nuts",
+      "status": "needs review"
+    },
+    "recipes/allergen_peanuts": {
+      "english": "peanuts",
+      "text": "mani",
+      "status": "needs review"
+    },
+    "recipes/allergen_wheat": {
+      "english": "wheat",
+      "text": "trigo",
+      "status": "needs review"
+    },
+    "recipes/allergen_soy": {
+      "english": "soy",
+      "text": "soy",
+      "status": "needs review"
+    },
+    "recipes/allergen_sesame": {
+      "english": "sesame",
+      "text": "linga",
+      "status": "needs review"
+    },
+    "recipes/dietary_label_vegan": {
+      "english": "Vegan",
+      "text": "Vegan",
+      "status": "needs review"
+    },
+    "recipes/dietary_label_vegetarian": {
+      "english": "Vegetarian",
+      "text": "Vegetarian",
+      "status": "needs review"
+    },
+    "recipes/dietary_label_gluten_free": {
+      "english": "Gluten-free",
+      "text": "Gluten-free",
+      "status": "needs review"
+    },
+    "recipes/dietary_label_dairy_free": {
+      "english": "Dairy-free",
+      "text": "Dairy-free",
+      "status": "needs review"
+    },
+    "recipes/dietary_label_nut_free": {
+      "english": "Nut-free",
+      "text": "Nut-free",
+      "status": "needs review"
+    },
+    "recipes/label_conflict_title": {
+      "english": "Labels don’t match the ingredients",
+      "text": "Hindi tugma ang mga label sa mga sangkap",
+      "status": "needs review"
+    },
+    "recipes/label_conflict_line": {
+      "english": "This recipe is labeled “%1$s”, but its ingredients contain %2$s.",
+      "text": "May label na “%1$s” ang recipe na ito, pero naglalaman ang mga sangkap nito ng %2$s.",
+      "status": "needs review"
+    },
+    "recipes/label_conflict_save": {
+      "english": "Save anyway",
+      "text": "I-save pa rin",
+      "status": "needs review"
+    },
+    "recipes/new_recipe_error_allergen": {
+      "english": "Choose allergens from the list",
+      "text": "Pumili ng allergen mula sa listahan",
+      "status": "needs review"
+    },
+    "recipes/new_recipe_error_dietary_label": {
+      "english": "Choose dietary labels from the list",
+      "text": "Pumili ng dietary label mula sa listahan",
+      "status": "needs review"
     }
   }
 }

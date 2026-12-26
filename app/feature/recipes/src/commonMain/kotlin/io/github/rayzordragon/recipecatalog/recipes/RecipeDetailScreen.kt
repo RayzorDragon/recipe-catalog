@@ -102,8 +102,8 @@ fun RecipeDetailScreen(
 
 /**
  * The recipe's content: how many it serves, how long it takes and the
- * [language] it's written in (by name, RC-108), the special
- * equipment it needs, its ingredient list and numbered steps, its text, and its
+ * [language] it's written in (by name, RC-108), its dietary labels and
+ * allergens (RC-31), the special equipment it needs, its ingredient list and numbered steps, its text, and its
  * notes and source, and the recipes that use it. Sections the recipe has no
  * content for are left out, not shown empty. Servings, yield and ingredient
  * amounts are shown at [scale]; a recipe with no amounts to scale has no
@@ -152,6 +152,10 @@ private fun RecipeContent(
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
+            Spacer(Modifier.height(MaterialTheme.spacing.medium))
+        }
+        if (recipe.hasAllergenInfo()) {
+            AllergenInfo(recipe)
             Spacer(Modifier.height(MaterialTheme.spacing.medium))
         }
         val equipment = recipe.equipment.filter { it.isNotBlank() }

@@ -95,6 +95,40 @@ class ApplicationTest {
     }
 
     @Test
+    fun getRecipes_labelParameter_returnsOnlyRecipesWithThatLabel() = testApplication {
+        val salad = Recipe("salad", "Salad", dietaryLabels = listOf("vegan"))
+        val cake = Recipe("cake", "Cake", dietaryLabels = listOf("nut-free"))
+        application { module(FakeRecipeRepository(listOf(salad, cake))) }
+
+        val response = client.get("/recipes?label=Vegan")
+
+        assertEquals(listOf(salad), Json.decodeFromString<List<Recipe>>(response.bodyAsText()))
+    }
+
+    @Test
+    fun getRecipes_unknownLabel_returnsNothing() = testApplication {
+        application { module(FakeRecipeRepository(sampleRecipes)) }
+
+        val response = client.get("/recipes?label=keto")
+
+        assertEquals(emptyList(), Json.decodeFromString<List<Recipe>>(response.bodyAsText()))
+    }
+
+    @Test
+    fun receiveValidRecipe_unknownAllergen_returns400NamingTheIngredient() = testValidation {
+        val body = """{"id":"a","title":"A","ingredients":[{"name":"bread","allergens":["gluten"]}],"steps":["Bake."],"servings":4}"""
+
+        val response = client.post("/validate") {
+            contentType(ContentType.Application.Json)
+            setBody(body)
+        }
+
+        assertEquals(HttpStatusCode.BadRequest, response.status)
+        val error = Json.decodeFromString<ApiError>(response.bodyAsText()).errors.single()
+        assertEquals("ingredients[0].allergens" to "INVALID_ALLERGEN", error.field to error.code)
+    }
+
+    @Test
     fun receiveValidRecipe_tagsInMixedCase_passesThemNormalized() = testValidation {
         val body = """{"id":"a","title":"A","body":"","ingredients":[{"name":"milk"}],"steps":["Bake."],"servings":4,"tags":["Dessert","dessert "]}"""
 

@@ -8,6 +8,7 @@ import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsNotSelected
 import androidx.compose.ui.test.assertIsSelected
+import androidx.compose.ui.test.getBoundsInRoot
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasProgressBarRangeInfo
 import androidx.compose.ui.test.hasText
@@ -30,6 +31,8 @@ import org.jetbrains.compose.resources.getString
 import recipecatalog.app.feature.recipes.generated.resources.Res
 import recipecatalog.app.feature.recipes.generated.resources.account_open
 import recipecatalog.app.feature.recipes.generated.resources.clear_filter
+import recipecatalog.app.feature.recipes.generated.resources.dietary_label_gluten_free
+import recipecatalog.app.feature.recipes.generated.resources.dietary_label_vegan
 import recipecatalog.app.feature.recipes.generated.resources.error_too_many_requests
 import recipecatalog.app.feature.recipes.generated.resources.new_recipe_open
 import recipecatalog.app.feature.recipes.generated.resources.recipe_list_add_first
@@ -44,6 +47,7 @@ import recipecatalog.app.feature.recipes.generated.resources.recipe_list_empty_s
 import recipecatalog.app.feature.recipes.generated.resources.recipe_list_error_network
 import recipecatalog.app.feature.recipes.generated.resources.recipe_list_error_server
 import recipecatalog.app.feature.recipes.generated.resources.recipe_list_filter_empty
+import recipecatalog.app.feature.recipes.generated.resources.recipe_list_label_filter_empty
 import recipecatalog.app.feature.recipes.generated.resources.recipe_list_loading
 import recipecatalog.app.feature.recipes.generated.resources.recipe_list_sign_in
 import recipecatalog.app.feature.recipes.generated.resources.recipe_list_title
@@ -272,6 +276,70 @@ class RecipeListScreenTest : ScreenTest() {
         }
 
         assertNoTextCutOff()
+    }
+
+    // Dietary labels (RC-31).
+
+    private val labeled = RecipeListUiState.Success(listOf(pancakes), tags = listOf("breakfast"), dietaryLabels = listOf("vegan", "gluten-free"))
+
+    @Test
+    fun content_recipesWithLabels_showsTheirChipsBeforeTheTags() = runComposeUiTest {
+        setContent { RecipeListScreen(labeled.copy(selectedLabel = "vegan"), onRetry = {}, onRecipeClick = {}) }
+
+        val vegan = onNodeWithText(getString(Res.string.dietary_label_vegan)).assertIsSelected()
+        val glutenFree = onNodeWithText(getString(Res.string.dietary_label_gluten_free)).assertIsNotSelected()
+        val tag = onNodeWithText("breakfast").assertIsNotSelected()
+        val lefts = listOf(vegan, glutenFree, tag).map { it.getBoundsInRoot().left }
+        assertEquals(lefts.sorted(), lefts)
+    }
+
+    @Test
+    fun labelChip_click_raisesItsCode() = runComposeUiTest {
+        val clicked = mutableListOf<String>()
+        setContent { RecipeListScreen(labeled, onRetry = {}, onRecipeClick = {}, onLabelClick = { clicked += it }) }
+
+        onNodeWithText(getString(Res.string.dietary_label_gluten_free)).performClick()
+
+        assertEquals(listOf("gluten-free"), clicked)
+    }
+
+    @Test
+    fun content_tagSpelledLikeALabelCode_showsBothChips() = runComposeUiTest {
+        val state = RecipeListUiState.Success(listOf(pancakes), tags = listOf("vegan"), dietaryLabels = listOf("vegan"))
+
+        setContent { RecipeListScreen(state, onRetry = {}, onRecipeClick = {}) }
+
+        onNodeWithText("vegan").assertIsDisplayed()
+        onNodeWithText(getString(Res.string.dietary_label_vegan)).assertIsDisplayed()
+    }
+
+    @Test
+    fun content_labelFilterMatchesNothing_namesTheLabel() = runComposeUiTest {
+        val state = labeled.copy(recipes = emptyList(), selectedLabel = "vegan")
+
+        setContent { RecipeListScreen(state, onRetry = {}, onRecipeClick = {}) }
+
+        val vegan = getString(Res.string.dietary_label_vegan)
+        onNodeWithText(getString(Res.string.recipe_list_label_filter_empty, vegan)).assertIsDisplayed()
+        onNodeWithText(getString(Res.string.clear_filter)).assertIsDisplayed()
+    }
+
+    @Test
+    fun content_labelsAt200Percent_cutsNoTextOff() = runComposeUiTest {
+        val state = labeled.copy(recipes = emptyList(), selectedLabel = "vegan")
+
+        setContent { AtTextScale(LARGEST_SUPPORTED_TEXT_SCALE) { RecipeListScreen(state, onRetry = {}, onRecipeClick = {}) } }
+
+        assertNoTextCutOff()
+    }
+
+    @Test
+    fun content_labelFilterMatchesNothingInLongerText_textFits() = runComposeUiTest {
+        val state = labeled.copy(recipes = emptyList(), selectedLabel = "vegan")
+
+        val screen = setContentInLongerText { RecipeListScreen(state, onRetry = {}, onRecipeClick = {}) }
+
+        screen.assertTextFits()
     }
 
     // Unsaved drafts (RC-53).

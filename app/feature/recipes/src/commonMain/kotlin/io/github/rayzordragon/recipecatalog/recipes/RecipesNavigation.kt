@@ -88,6 +88,7 @@ fun RecipeListRoute(
         onRetry = viewModel::load,
         onRecipeClick = { onOpenRecipe(it.id) },
         onTagClick = viewModel::selectTag,
+        onLabelClick = viewModel::selectLabel,
         onClearFilter = viewModel::clearFilter,
         onAccountClick = onOpenAccount,
         onSettingsClick = onOpenSettings,
@@ -201,6 +202,8 @@ fun RecipeFormRoute(recipeId: String?, onSaved: (recipeId: String) -> Unit, onBa
         onKeepMyChanges = viewModel::keepMyChanges,
         onLoadSavedVersion = viewModel::loadSavedVersion,
         onDismissConflict = viewModel::dismissConflict,
+        onSaveDespiteLabels = viewModel::saveDespiteLabels,
+        onDismissLabelConflicts = viewModel::dismissLabelConflicts,
         unsavedChangesCallbacks = remember(viewModel) {
             UnsavedChangesCallbacks(
                 onSaveAndLeave = viewModel::saveAndLeave,

@@ -24,12 +24,13 @@ import kotlinx.coroutines.flow.asSharedFlow
 /** Source of recipes for the app. */
 interface RecipeRepository {
     /**
-     * Fetches all recipes, or with a [tag] only those that have it (the server
-     * filters).
+     * Fetches all recipes, or with a [tag] only those that have it, or with a
+     * [dietaryLabel] (a `DietaryLabel.code`, RC-31) only those labeled with it.
+     * The server filters.
      *
      * @throws DataException if the server can't be reached or answers with an error.
      */
-    suspend fun getRecipes(tag: String? = null): List<Recipe>
+    suspend fun getRecipes(tag: String? = null, dietaryLabel: String? = null): List<Recipe>
 
     /**
      * Fetches the recipe with [id]. When signed in, it sends the sign-in token,
@@ -93,9 +94,10 @@ class KtorRecipeRepository(
     private val _changes = MutableSharedFlow<Unit>(extraBufferCapacity = 1)
     override val changes: Flow<Unit> = _changes.asSharedFlow()
 
-    override suspend fun getRecipes(tag: String?): List<Recipe> = runCatchingData {
+    override suspend fun getRecipes(tag: String?, dietaryLabel: String?): List<Recipe> = runCatchingData {
         client.get("$baseUrl/recipes") {
             if (tag != null) parameter("tag", tag)
+            if (dietaryLabel != null) parameter("label", dietaryLabel)
         }.body()
     }
 

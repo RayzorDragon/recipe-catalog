@@ -2,7 +2,10 @@ package io.github.rayzordragon.recipecatalog.recipes
 
 import io.github.rayzordragon.recipecatalog.FieldError
 import io.github.rayzordragon.recipecatalog.FieldErrorCode
+import io.github.rayzordragon.recipecatalog.Allergen
+import io.github.rayzordragon.recipecatalog.DietaryLabel
 import io.github.rayzordragon.recipecatalog.Ingredient
+import io.github.rayzordragon.recipecatalog.LabelConflict
 import io.github.rayzordragon.recipecatalog.Recipe
 import io.github.rayzordragon.recipecatalog.SaveKey
 import io.github.rayzordragon.recipecatalog.RecipeSource
@@ -58,7 +61,7 @@ class RecipeFormViewModelTest {
         /** The key of every save, new or edit, in order. */
         val keys = mutableListOf<SaveKey>()
 
-        override suspend fun getRecipes(tag: String?): List<Recipe> {
+        override suspend fun getRecipes(tag: String?, dietaryLabel: String?): List<Recipe> {
             listError?.let { throw DataException(it) }
             return listed
         }
@@ -562,7 +565,7 @@ class RecipeFormViewModelTest {
         title = "Tomato Soup",
         ingredients = listOf(
             Ingredient("tomatoes", quantity = 1.75, unit = "cup", note = "chopped"),
-            Ingredient("stock", quantity = 0.333, unit = "cup", recipeId = "stock-recipe"),
+            Ingredient("stock", quantity = 0.333, unit = "cup", recipeId = "stock-recipe", linkedAllergens = listOf("fish")),
             Ingredient("salt"),
         ),
         steps = listOf("Simmer.", "Blend."),
@@ -570,6 +573,7 @@ class RecipeFormViewModelTest {
         language = "es",
         notes = "Better the next day.",
         tags = listOf("soup"),
+        dietaryLabels = listOf("dairy-free"),
         prepMinutes = 10,
         version = 3,
         canEdit = true,
@@ -1363,5 +1367,113 @@ class RecipeFormViewModelTest {
         assertEquals("new-id" to 2, sent.id to sent.version)
         assertEquals("Tomato Soup", sent.title)
         assertEquals("new-id", viewModel.uiState.value.savedRecipeId)
+    }
+
+    // The warning about dietary labels (RC-31).
+
+    private val veganCake = Recipe(
+        id = "cake",
+        title = "Cake",
+        ingredients = listOf(
+            Ingredient("flour", allergens = listOf("wheat")),
+            Ingredient("butter", allergens = listOf("milk")),
+            Ingredient("custard", recipeId = "custard", linkedAllergens = listOf("milk", "eggs")),
+        ),
+        steps = listOf("Bake."),
+        servings = 8,
+        dietaryLabels = listOf("vegan"),
+    )
+
+    private val milkAndEggs = listOf(LabelConflict(DietaryLabel.VEGAN, listOf(Allergen.MILK, Allergen.EGGS)))
+
+    @Test
+    fun save_veganWithMilkAndEggs_warnsAndSendsNothing() = runTest(dispatcher) {
+        val repository = FakeRepository(stored = veganCake)
+        val viewModel = newForm(repository, "cake")
+        advanceUntilIdle()
+
+        viewModel.save()
+        advanceUntilIdle()
+
+        assertEquals(milkAndEggs, viewModel.uiState.value.labelConflicts)
+        assertFalse(viewModel.uiState.value.saving)
+        assertEquals(emptyList(), repository.updated)
+    }
+
+    @Test
+    fun saveDespiteLabels_afterTheWarning_savesTheRecipeWithItsLabelsAndAllergens() = runTest(dispatcher) {
+        val repository = FakeRepository(stored = veganCake)
+        val viewModel = newForm(repository, "cake")
+        advanceUntilIdle()
+        viewModel.save()
+
+        viewModel.saveDespiteLabels()
+        advanceUntilIdle()
+
+        assertEquals(listOf(veganCake), repository.updated)
+        assertEquals(emptyList(), viewModel.uiState.value.labelConflicts)
+        assertEquals("cake", viewModel.uiState.value.savedRecipeId)
+    }
+
+    @Test
+    fun dismissLabelConflicts_afterTheWarning_staysOnTheFormUnsaved() = runTest(dispatcher) {
+        val repository = FakeRepository(stored = veganCake)
+        val viewModel = newForm(repository, "cake")
+        advanceUntilIdle()
+        viewModel.setTitle("Birthday Cake")
+        viewModel.save()
+
+        viewModel.dismissLabelConflicts()
+        advanceUntilIdle()
+
+        val state = viewModel.uiState.value
+        assertEquals(emptyList(), state.labelConflicts)
+        assertEquals("Birthday Cake", state.title)
+        assertNull(state.savedRecipeId)
+        assertEquals(emptyList(), repository.updated)
+    }
+
+    @Test
+    fun save_contradictingIngredientsRemoved_savesWithoutAWarning() = runTest(dispatcher) {
+        val repository = FakeRepository(stored = veganCake)
+        val viewModel = newForm(repository, "cake")
+        advanceUntilIdle()
+        viewModel.removeIngredient(1)
+        viewModel.removeIngredient(2)
+
+        viewModel.save()
+        advanceUntilIdle()
+
+        assertEquals(listOf(veganCake.copy(ingredients = veganCake.ingredients.take(1))), repository.updated)
+    }
+
+    @Test
+    fun saveAndLeave_veganWithMilkAndEggs_warnsFirst() = runTest(dispatcher) {
+        val repository = FakeRepository(stored = veganCake)
+        val viewModel = newForm(repository, "cake")
+        advanceUntilIdle()
+        viewModel.setTitle("Birthday Cake")
+        viewModel.back()
+
+        viewModel.saveAndLeave()
+        advanceUntilIdle()
+
+        assertEquals(milkAndEggs, viewModel.uiState.value.labelConflicts)
+        assertFalse(viewModel.uiState.value.leaving)
+        assertEquals(emptyList(), repository.updated)
+    }
+
+    @Test
+    fun save_restoredDraftOfALabeledRecipe_stillWarns() = runTest(dispatcher) {
+        val first = newForm(FakeRepository(stored = veganCake), "cake")
+        advanceUntilIdle()
+        first.setTitle("Birthday Cake")
+        advanceUntilIdle()
+        val reopened = newForm(FakeRepository(loadError = DataError.Network), "cake")
+        advanceUntilIdle()
+
+        reopened.save()
+
+        assertEquals(milkAndEggs, reopened.uiState.value.labelConflicts)
     }
 }
