@@ -6,6 +6,7 @@ import io.ktor.server.application.*
 import io.ktor.server.engine.*
 import io.ktor.server.netty.*
 import io.ktor.server.plugins.contentnegotiation.*
+import io.ktor.server.request.*
 import io.ktor.server.response.*
 import io.ktor.server.routing.*
 import java.util.UUID
@@ -18,7 +19,7 @@ fun main() {
     val recipes = PostgresRecipeRepository(dataSource)
     embeddedServer(Netty, port = port, host = "0.0.0.0") {
         monitor.subscribe(ApplicationStopped) { dataSource.close() }
-        module(recipes, RateLimitConfig.fromEnvironment(), FirebaseAuthConfig.fromEnvironment())
+        module(recipes, PostgresUserRepository(dataSource), RateLimitConfig.fromEnvironment(), FirebaseAuthConfig.fromEnvironment())
     }.start(wait = true)
 }
 
@@ -35,6 +36,7 @@ fun portFrom(value: String?): Int {
 
 fun Application.module(
     recipes: RecipeRepository,
+    users: UserRepository,
     rateLimits: RateLimitConfig = RateLimitConfig(),
     auth: FirebaseAuthConfig = FirebaseAuthConfig(projectId = null),
 ) {
@@ -114,7 +116,17 @@ fun Application.module(
                     UpdateResult.Missing -> call.respond(HttpStatusCode.NotFound)
                 }
             }
+            put("/me/preferred-language") {
+                // RC-73: the app sends its language when the user sets or changes it.
+                val language = call.receive<PreferredLanguage>().preferredLanguage
+                if (!isLanguageTag(language)) {
+                    val error = FieldError("preferredLanguage", FieldErrorCode.INVALID_LANGUAGE, INVALID_LANGUAGE_MESSAGE)
+                    call.respond(HttpStatusCode.BadRequest, ApiError(ApiErrorCode.INVALID_REQUEST, errors = listOf(error)))
+                    return@put
+                }
+                users.savePreferredLanguage(call.firebaseUser.uid, language)
+                call.respond(HttpStatusCode.NoContent)
+            }
         }
-
     }
 }

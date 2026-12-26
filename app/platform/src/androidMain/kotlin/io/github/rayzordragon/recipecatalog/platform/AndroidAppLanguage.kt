@@ -50,6 +50,13 @@ class AndroidAppLanguage(private val context: Context) : AppLanguage {
         }
     }
 
+    /**
+     * The first of the process's languages. Android 13+ puts the app's own
+     * setting there and [applyTo] a choice made in the app. `Locale.getDefault()`
+     * can be a later one, when the app has no text in the first.
+     */
+    override fun current(): String = LocaleList.getDefault()[0].toLanguageTag()
+
     override fun choose(languageTag: String?) {
         preferences.edit().putString(KEY_LANGUAGE, languageTag).apply()
         _chosen.value = languageTag

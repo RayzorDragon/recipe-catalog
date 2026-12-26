@@ -15,7 +15,7 @@ import kotlin.test.*
 class ApplicationTest {
 
     private fun testApp(block: suspend ApplicationTestBuilder.() -> Unit) = testApplication {
-        application { module(FakeRecipeRepository(sampleRecipes)) }
+        application { module(FakeRecipeRepository(sampleRecipes), FakeUserRepository()) }
         block()
     }
 
@@ -62,7 +62,7 @@ class ApplicationTest {
     fun getRecipes_tagParameter_returnsOnlyRecipesWithThatTag() = testApplication {
         val cake = Recipe("cake", "Cake", "", tags = listOf("dessert"))
         val soup = Recipe("soup", "Soup", "", tags = listOf("dinner"))
-        application { module(FakeRecipeRepository(listOf(cake, soup))) }
+        application { module(FakeRecipeRepository(listOf(cake, soup)), FakeUserRepository()) }
 
         val response = client.get("/recipes?tag=%20Dessert")
 
@@ -98,7 +98,7 @@ class ApplicationTest {
     fun getRecipes_labelParameter_returnsOnlyRecipesWithThatLabel() = testApplication {
         val salad = Recipe("salad", "Salad", dietaryLabels = listOf("vegan"))
         val cake = Recipe("cake", "Cake", dietaryLabels = listOf("nut-free"))
-        application { module(FakeRecipeRepository(listOf(salad, cake))) }
+        application { module(FakeRecipeRepository(listOf(salad, cake)), FakeUserRepository()) }
 
         val response = client.get("/recipes?label=Vegan")
 
@@ -107,7 +107,7 @@ class ApplicationTest {
 
     @Test
     fun getRecipes_unknownLabel_returnsNothing() = testApplication {
-        application { module(FakeRecipeRepository(sampleRecipes)) }
+        application { module(FakeRecipeRepository(sampleRecipes), FakeUserRepository()) }
 
         val response = client.get("/recipes?label=keto")
 
@@ -152,7 +152,7 @@ class ApplicationTest {
                 Ingredient("salt", note = "to taste"),
             ),
         )
-        application { module(FakeRecipeRepository(listOf(recipe))) }
+        application { module(FakeRecipeRepository(listOf(recipe)), FakeUserRepository()) }
 
         val response = client.get("/recipes")
 
@@ -171,7 +171,7 @@ class ApplicationTest {
             ingredients = listOf(Ingredient("pie crust", quantity = 1.0, recipeId = "pie-crust"), Ingredient("apples", 6.0)),
             usedIn = listOf(RecipeReference("dessert-box", "Dessert Box")),
         )
-        application { module(FakeRecipeRepository(listOf(applePie))) }
+        application { module(FakeRecipeRepository(listOf(applePie)), FakeUserRepository()) }
 
         val response = client.get("/recipes/apple-pie")
 
@@ -185,7 +185,7 @@ class ApplicationTest {
     @Test
     fun getRecipes_recipeWithSteps_returnsThemAsAnOrderedArrayOfStrings() = testApplication {
         val recipe = Recipe("soup", "Soup", "", steps = listOf("Chop.", "Simmer.", "Serve."))
-        application { module(FakeRecipeRepository(listOf(recipe))) }
+        application { module(FakeRecipeRepository(listOf(recipe)), FakeUserRepository()) }
 
         val response = client.get("/recipes")
 
@@ -252,7 +252,7 @@ class ApplicationTest {
 
     @Test
     fun getRecipes_recipeWithoutNotesOrSource_sendsThemAsNullAndLanguageAsEn() = testApplication {
-        application { module(FakeRecipeRepository(listOf(Recipe("a", "A", "")))) }
+        application { module(FakeRecipeRepository(listOf(Recipe("a", "A", ""))), FakeUserRepository()) }
 
         val response = client.get("/recipes")
 
@@ -318,7 +318,7 @@ class ApplicationTest {
     /** The app plus a stand-in route that only calls [receiveValidRecipe], as `POST /recipes` does. */
     private fun testValidation(block: suspend ApplicationTestBuilder.() -> Unit) = testApplication {
         application {
-            module(FakeRecipeRepository())
+            module(FakeRecipeRepository(), FakeUserRepository())
             routing {
                 post("/validate") {
                     val recipe = call.receiveValidRecipe() ?: return@post

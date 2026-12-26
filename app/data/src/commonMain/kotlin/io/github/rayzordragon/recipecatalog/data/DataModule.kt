@@ -12,11 +12,12 @@ import org.koin.dsl.module
  * @param apiBaseUrl address of the recipe server, chosen by each app per build type.
  * @param settingsPath where the settings file lives, an absolute path chosen
  * by each platform. One DataStore per file and process, hence a single; the
- * unsaved recipe drafts (RC-53) share it.
+ * unsaved recipe drafts (RC-53) and the last language sent (RC-73) share it.
  */
 fun dataModule(apiBaseUrl: String, settingsPath: String) = module {
     single { createHttpClient() }
     single<RecipeRepository> { KtorRecipeRepository(get(), apiBaseUrl, get()) }
+    single<UserRepository> { KtorUserRepository(get(), apiBaseUrl, get(), get()) }
     single { createSettingsDataStore(settingsPath) }
     single<SettingsRepository> { DataStoreSettingsRepository(get()) }
     single<DraftRepository> { DataStoreDraftRepository(get()) }

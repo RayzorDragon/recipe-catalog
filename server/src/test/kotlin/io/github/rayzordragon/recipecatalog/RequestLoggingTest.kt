@@ -24,7 +24,7 @@ class RequestLoggingTest {
     }
 
     private fun testApp(block: suspend ApplicationTestBuilder.() -> Unit) = testApplication {
-        application { module(FakeRecipeRepository(sampleRecipes)) }
+        application { module(FakeRecipeRepository(sampleRecipes), FakeUserRepository()) }
         block()
     }
 

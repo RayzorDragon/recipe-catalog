@@ -47,18 +47,14 @@ fun Recipe.validate(): List<FieldError> = buildList {
     if (totalMinutes != null && totalMinutes >= 0 && totalMinutes < sum) {
         add(FieldError("totalMinutes", FieldErrorCode.TOTAL_TIME_TOO_SHORT, "Total time can't be less than prep and cook time together ($sum minutes)."))
     }
-    if (!LANGUAGE_TAG.matches(language)) {
-        add(FieldError("language", FieldErrorCode.INVALID_LANGUAGE, "Language must be a code like \"en\" or \"pt-BR\"."))
+    if (!isLanguageTag(language)) {
+        add(FieldError("language", FieldErrorCode.INVALID_LANGUAGE, INVALID_LANGUAGE_MESSAGE))
     }
     source?.let { addAll(it.validate("source")) }
 }
 
-/**
- * The BCP 47 tags the app needs: a 2–3 letter language, then optionally a
- * script (`zh-Hant`) and a region (`pt-BR`, `es-419`). Case matters, as the
- * standard writes it, so each language has one spelling.
- */
-private val LANGUAGE_TAG = Regex("[a-z]{2,3}(-[A-Z][a-z]{3})?(-([A-Z]{2}|[0-9]{3}))?")
+/** Goes with [FieldErrorCode.INVALID_LANGUAGE]. */
+const val INVALID_LANGUAGE_MESSAGE = "Language must be a code like \"en\" or \"pt-BR\"."
 
 /** An http or https address with a host, and nothing that can't appear in a URL. */
 private val WEB_URL = Regex("https?://[^\\s/?#]+[^\\s]*", RegexOption.IGNORE_CASE)

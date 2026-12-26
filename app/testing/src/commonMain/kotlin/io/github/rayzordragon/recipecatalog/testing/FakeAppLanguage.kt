@@ -9,8 +9,11 @@ class FakeAppLanguage(
     override val setInPhoneSettings: Boolean = false,
     override val opensLanguagePage: Boolean = true,
     chosen: String? = null,
+    var phoneLanguage: String = "en-US",
 ) : AppLanguage {
     override val chosen = MutableStateFlow(chosen)
+
+    override fun current(): String = chosen.value ?: phoneLanguage
 
     var phoneSettingsOpened = 0
         private set

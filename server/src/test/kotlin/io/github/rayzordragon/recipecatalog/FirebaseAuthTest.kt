@@ -26,7 +26,7 @@ class FirebaseAuthTest {
         block: suspend ApplicationTestBuilder.() -> Unit,
     ) = testApplication {
         application {
-            module(FakeRecipeRepository(sampleRecipes), rateLimits, auth)
+            module(FakeRecipeRepository(sampleRecipes), FakeUserRepository(), rateLimits, auth)
             routing {
                 requireSignIn {
                     post("/guarded") { call.respondText("saved by ${call.firebaseUser.uid}") }

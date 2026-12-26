@@ -37,6 +37,13 @@ interface AppLanguage {
      */
     val chosen: StateFlow<String?>
 
+    /**
+     * The language the user wants now, as a BCP 47 tag: the one chosen for the
+     * app, in it or in the phone's settings, otherwise the phone's first
+     * language, even when the app has no text in it (RC-73).
+     */
+    fun current(): String
+
     /** Shows the app in [languageTag], one of [languages], or in the phone's language for null. */
     fun choose(languageTag: String?)
 

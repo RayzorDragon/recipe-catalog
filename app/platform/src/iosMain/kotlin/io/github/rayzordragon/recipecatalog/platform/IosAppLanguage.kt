@@ -2,7 +2,9 @@ package io.github.rayzordragon.recipecatalog.platform
 
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
+import platform.Foundation.NSLocale
 import platform.Foundation.NSURL
+import platform.Foundation.preferredLanguages
 import platform.UIKit.UIApplication
 import platform.UIKit.UIApplicationOpenSettingsURLString
 
@@ -19,6 +21,8 @@ class IosAppLanguage : AppLanguage {
     override val opensLanguagePage: Boolean = false
 
     override val chosen: StateFlow<String?> = MutableStateFlow(null)
+
+    override fun current(): String = NSLocale.preferredLanguages.firstOrNull() as? String ?: "en"
 
     /** Not used: only the Settings app changes it. */
     override fun choose(languageTag: String?) = Unit

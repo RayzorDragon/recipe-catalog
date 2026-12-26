@@ -11,7 +11,8 @@ import kotlinx.serialization.Serializable
  *
  * @param code an [ApiErrorCode] name; null only from a server older than RC-68.
  * @param message what went wrong, in English, for codes the app doesn't know.
- * @param errors with [ApiErrorCode.INVALID_RECIPE]: every invalid field.
+ * @param errors with [ApiErrorCode.INVALID_RECIPE]: every invalid field. With
+ *   [ApiErrorCode.INVALID_REQUEST]: the field that couldn't be used, when that's known.
  * @param current with [ApiErrorCode.EDIT_CONFLICT]: the recipe as it's stored now.
  */
 @Serializable
@@ -30,7 +31,7 @@ enum class ApiErrorCode(val message: String) {
     /** Some of the recipe's fields are invalid; [ApiError.errors] says which. */
     INVALID_RECIPE("Some of the recipe's fields are invalid."),
 
-    /** The body isn't a recipe at all: broken JSON, or a value of the wrong type. */
+    /** The body isn't what the route takes: broken JSON, or a value of the wrong type. */
     INVALID_REQUEST("The request couldn't be read."),
 
     /** The recipe was saved since this edit started; [ApiError.current] is what's stored. */

@@ -20,6 +20,7 @@ kotlin {
         commonMain.dependencies {
             // Each platform's entry point passes its services to `App`.
             api(project(":app:platform"))
+            implementation(project(":core"))
             implementation(project(":app:data"))
             implementation(project(":app:designsystem"))
             implementation(project(":app:feature:account"))
