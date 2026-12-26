@@ -1,12 +1,14 @@
 package io.github.rayzordragon.recipecatalog.data
 
 import io.github.rayzordragon.recipecatalog.Recipe
+import io.github.rayzordragon.recipecatalog.SaveKey
 import io.github.rayzordragon.recipecatalog.platform.AuthService
 import io.ktor.client.HttpClient
 import io.ktor.client.call.body
 import io.ktor.client.request.HttpRequestBuilder
 import io.ktor.client.request.bearerAuth
 import io.ktor.client.request.get
+import io.ktor.client.request.header
 import io.ktor.client.request.parameter
 import io.ktor.client.request.post
 import io.ktor.client.request.put
@@ -42,23 +44,30 @@ interface RecipeRepository {
      * Adds [recipe] as the signed-in user's (RC-45). The server picks its id,
      * so the one in [recipe] is ignored. Returns the recipe as stored.
      *
-     * @throws DataException with [DataError.Invalid] naming the fields the
+     * [key] is the form's (RC-126): calling again with its next attempt, after
+     * a failure that may have come too late to stop the save, goes over the
+     * recipe that was added instead of adding another.
+     *
+     * @throws DataException with [DataError.Conflict] holding the stored recipe
+     *   when an earlier attempt added it and it was changed elsewhere since,
+     *   [DataError.Invalid] naming the fields the
      *   server rejected, [DataError.Unauthorized] when signed out, or another
      *   [DataError] if the server can't be reached or fails.
      */
-    suspend fun createRecipe(recipe: Recipe): Recipe
+    suspend fun createRecipe(recipe: Recipe, key: SaveKey): Recipe
 
     /**
      * Saves [recipe] over the stored one with its id (RC-46). [Recipe.version]
-     * must be the version the edit started from. Returns the recipe as stored,
-     * one version on.
+     * must be the version the edit started from. [key] is the form's: an attempt
+     * after one that was stored after all isn't a conflict (RC-126). Returns
+     * the recipe as stored, with its new version.
      *
      * @throws DataException with [DataError.Conflict] holding the stored recipe
      *   when it was saved since that version, [DataError.Invalid] naming the
      *   fields the server rejected, [DataError.Unauthorized] when signed out or
      *   not the owner, or another [DataError] if the server can't be reached or fails.
      */
-    suspend fun updateRecipe(recipe: Recipe): Recipe
+    suspend fun updateRecipe(recipe: Recipe, key: SaveKey): Recipe
 
     /**
      * Emits after this repository changed the recipes, such as [createRecipe] or [updateRecipe],
@@ -98,10 +107,11 @@ class KtorRecipeRepository(
         }.body()
     }
 
-    override suspend fun createRecipe(recipe: Recipe): Recipe = runCatchingData {
+    override suspend fun createRecipe(recipe: Recipe, key: SaveKey): Recipe = runCatchingData {
         val token = authService.idToken() ?: throw DataException(DataError.Unauthorized)
         val created: Recipe = client.post("$baseUrl/recipes") {
             bearerAuth(token)
+            saveKey(key)
             contentType(ContentType.Application.Json)
             setBody(recipe)
         }.body()
@@ -109,16 +119,22 @@ class KtorRecipeRepository(
         created
     }
 
-    override suspend fun updateRecipe(recipe: Recipe): Recipe = runCatchingData {
+    override suspend fun updateRecipe(recipe: Recipe, key: SaveKey): Recipe = runCatchingData {
         val token = authService.idToken() ?: throw DataException(DataError.Unauthorized)
         val saved: Recipe = client.put(baseUrl) {
             recipeUrl(recipe.id)
             bearerAuth(token)
+            saveKey(key)
             contentType(ContentType.Application.Json)
             setBody(recipe)
         }.body()
         _changes.tryEmit(Unit)
         saved
+    }
+
+    private fun HttpRequestBuilder.saveKey(key: SaveKey) {
+        header(SaveKey.ID_HEADER, key.id)
+        header(SaveKey.ATTEMPT_HEADER, key.attempt)
     }
 
     // Encoded by hand: appendPathSegments would split an id containing "/" into two segments.

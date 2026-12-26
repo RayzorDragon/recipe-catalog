@@ -1,6 +1,7 @@
 package io.github.rayzordragon.recipecatalog.recipes
 
 import io.github.rayzordragon.recipecatalog.Recipe
+import io.github.rayzordragon.recipecatalog.SaveKey
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNotEquals
@@ -16,6 +17,7 @@ class RecipeFormDraftTest {
         steps = listOf(StepDraft(0, "Simmer.")),
         details = RecipeDetailsDraft(notes = "Spicy", cook = DurationDraft("1", "x"), tags = listOf("soup"), tagInput = "win"),
         base = Recipe(id = "soup", title = "Soup", version = 2),
+        saveKey = SaveKey("7d0f4c3e-2f43-4f7a-9d3b-0f6a5a1c9e21", 2),
     )
 
     @Test
@@ -34,6 +36,15 @@ class RecipeFormDraftTest {
         val decoded = RecipeFormDraft.decode(text)
 
         assertNull(decoded)
+    }
+
+    @Test
+    fun decode_draftFromBeforeSaveKeys_hasNone() {
+        val text = """{"title":"Soup","servings":"4","languageTag":"es","ingredients":[],"steps":[],"details":{}}"""
+
+        val decoded = RecipeFormDraft.decode(text)
+
+        assertEquals(RecipeFormDraft("Soup", "4", "es", emptyList(), emptyList(), RecipeDetailsDraft()), decoded)
     }
 
     @Test

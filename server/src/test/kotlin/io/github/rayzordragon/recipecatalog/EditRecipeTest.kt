@@ -38,9 +38,14 @@ class EditRecipeTest {
         recipe: Recipe,
         id: String = recipe.id,
         token: String? = keys.token(uid = "ada"),
+        key: SaveKey? = null,
     ): HttpResponse =
         put("/recipes/$id") {
             if (token != null) bearerAuth(token)
+            if (key != null) {
+                header(SaveKey.ID_HEADER, key.id)
+                header(SaveKey.ATTEMPT_HEADER, key.attempt)
+            }
             contentType(ContentType.Application.Json)
             setBody(recipe)
         }
@@ -154,5 +159,31 @@ class EditRecipeTest {
         val recipe = json.read(sampleRecipes.first().id, token = keys.token(uid = "ada"))
 
         assertFalse(recipe.canEdit)
+    }
+
+    // Retries (RC-126): the app gave up on an edit that was stored.
+
+    private val form = "7d0f4c3e-2f43-4f7a-9d3b-0f6a5a1c9e21"
+
+    @Test
+    fun putRecipe_retryAfterAStoredEdit_returns200WithTheLatestText() = testApp { json ->
+        json.edit(edited, key = SaveKey(form, 1))
+
+        val response = json.edit(edited.copy(title = "Smoky Tomato Soup"), key = SaveKey(form, 2))
+
+        assertEquals(HttpStatusCode.OK, response.status)
+        assertEquals("Smoky Tomato Soup", response.body<Recipe>().title)
+        assertEquals("Smoky Tomato Soup", runBlocking { recipes.byId(soup.id) }?.title)
+    }
+
+    @Test
+    fun putRecipe_retryAfterAnEditElsewhere_returns409() = testApp { json ->
+        json.edit(edited, key = SaveKey(form, 1))
+        json.edit(soup.copy(title = "Edited on a tablet", version = 2), key = SaveKey("1b9d6bcd-bbfd-4b2d-9b5d-ab8dfbbd4bed", 1))
+
+        val response = json.edit(edited, key = SaveKey(form, 2))
+
+        assertEquals(HttpStatusCode.Conflict, response.status)
+        assertEquals("Edited on a tablet", response.body<ApiError>().current?.title)
     }
 }
