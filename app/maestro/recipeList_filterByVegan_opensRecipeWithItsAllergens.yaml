@@ -1,0 +1,40 @@
+# End-to-end flow (RC-31): filtering the list by a dietary label leaves only
+# the recipes with it, and a recipe sums up its allergens, those of the recipe
+# it's made from included. Needs the fixture app/maestro/fixtures/allergens.sql
+# loaded after the server has started; see README "End-to-end tests".
+# Android by default; iOS with -e APP_ID=io.github.rayzordragon.recipecatalog.RecipeCatalog
+appId: io.github.rayzordragon.recipecatalog
+name: Recipe list - filter by vegan - opens recipe with its allergens
+---
+- launchApp:
+    appId: ${APP_ID || 'io.github.rayzordragon.recipecatalog'}
+    clearState: true
+    permissions:
+      all: allow
+
+# Up to 60 s: a cold launch on a busy CI runner can be slow (RC-119).
+- extendedWaitUntil:
+    visible: "Buttermilk Pancakes"
+    timeout: 60000
+    label: "List shows the recipes from the server"
+
+- tapOn:
+    text: "Vegan"
+    label: "Filter by the Vegan label"
+- extendedWaitUntil:
+    notVisible: "Buttermilk Pancakes"
+    timeout: 15000
+    label: "Recipes without the label are gone"
+- assertVisible: "Fruit Tart"
+- takeScreenshot: filteredByVegan
+
+- tapOn:
+    text: "Fruit Tart"
+    label: "Open Fruit Tart"
+- extendedWaitUntil:
+    visible: "Contains: milk, eggs, wheat"
+    timeout: 15000
+    label: "Milk and eggs come from the linked pastry cream"
+- assertVisible: "Vegan"
+- assertVisible: "Allergens and dietary labels are entered by users.*"
+- takeScreenshot: fruitTartAllergens

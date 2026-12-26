@@ -429,6 +429,113 @@ class PostgresRecipeRepositoryTest {
         assertEquals(listOf("summer"), recipes.byId("a")?.tags)
     }
 
+    // Allergens and dietary labels (RC-31).
+
+    @Test
+    fun save_allergensAndLabels_storesEachOnceInOrder() = withRepository { recipes ->
+        val custard = Recipe(
+            "custard",
+            "Custard",
+            ingredients = listOf(Ingredient("custard powder", allergens = listOf("eggs", "milk", "eggs")), Ingredient("sugar")),
+            dietaryLabels = listOf("nut-free", "vegetarian"),
+        )
+
+        recipes.save(custard)
+
+        val stored = recipes.byId("custard")
+        assertEquals(listOf(listOf("milk", "eggs"), emptyList()), stored?.ingredients?.map { it.allergens })
+        assertEquals(listOf("vegetarian", "nut-free"), stored?.dietaryLabels)
+    }
+
+    @Test
+    fun save_existingRecipe_replacesItsAllergensAndLabels() = withRepository { recipes ->
+        recipes.save(Recipe("a", "A", ingredients = listOf(Ingredient("milk", allergens = listOf("milk"))), dietaryLabels = listOf("vegetarian")))
+        val edited = Recipe("a", "A", ingredients = listOf(Ingredient("soy milk", allergens = listOf("soy"))), dietaryLabels = listOf("vegan"))
+
+        recipes.save(edited)
+
+        val stored = recipes.byId("a")
+        assertEquals(listOf("soy"), stored?.containedAllergens())
+        assertEquals(listOf("vegan"), stored?.dietaryLabels)
+    }
+
+    /** A tart made from a crust, made from a butter mix: links two deep. */
+    private suspend fun saveTart(recipes: RecipeRepository) {
+        recipes.save(Recipe("mix", "Butter Mix", ingredients = listOf(Ingredient("butter", allergens = listOf("milk")))))
+        recipes.save(
+            Recipe("crust", "Crust", ingredients = listOf(Ingredient("butter mix", recipeId = "mix"), Ingredient("flour", allergens = listOf("wheat")))),
+        )
+        recipes.save(
+            Recipe("tart", "Tart", ingredients = listOf(Ingredient("crust", recipeId = "crust"), Ingredient("eggs", allergens = listOf("eggs")))),
+        )
+    }
+
+    @Test
+    fun byId_linkedRecipesHaveAllergens_carriesThemUpFromEveryLevel() = withRepository { recipes ->
+        saveTart(recipes)
+
+        val tart = recipes.byId("tart")
+
+        assertEquals(listOf(listOf("milk", "wheat"), emptyList()), tart?.ingredients?.map { it.linkedAllergens })
+        assertEquals(listOf("milk", "eggs", "wheat"), tart?.containedAllergens())
+    }
+
+    @Test
+    fun all_linkedRecipesHaveAllergens_carriesThemUpAsByIdDoes() = withRepository { recipes ->
+        saveTart(recipes)
+
+        val all = recipes.all().associateBy { it.id }
+
+        assertEquals(
+            mapOf("mix" to listOf("milk"), "crust" to listOf("milk", "wheat"), "tart" to listOf("milk", "eggs", "wheat")),
+            listOf("mix", "crust", "tart").associateWith { all.getValue(it).containedAllergens() },
+        )
+    }
+
+    @Test
+    fun byId_linkedRecipeLosesAnAllergen_dropsItFromTheParentToo() = withRepository { recipes ->
+        saveTart(recipes)
+        recipes.save(Recipe("mix", "Margarine Mix", ingredients = listOf(Ingredient("margarine"))))
+
+        val tart = recipes.byId("tart")
+
+        assertEquals(listOf("eggs", "wheat"), tart?.containedAllergens())
+    }
+
+    @Test
+    fun save_linkedAllergensSentByTheApp_ignoresThem() = withRepository { recipes ->
+        recipes.save(Recipe("crust", "Crust"))
+
+        recipes.save(Recipe("tart", "Tart", ingredients = listOf(Ingredient("crust", recipeId = "crust", linkedAllergens = listOf("fish")))))
+
+        assertEquals(emptyList(), recipes.byId("tart")?.containedAllergens())
+    }
+
+    @Test
+    fun byId_storedLinksFormALoop_stillReturnsTheRecipe() = withRepository { recipes ->
+        recipes.save(Recipe("a", "A", ingredients = listOf(Ingredient("milk", allergens = listOf("milk")))))
+        recipes.save(Recipe("b", "B", ingredients = listOf(Ingredient("a", recipeId = "a"), Ingredient("eggs", allergens = listOf("eggs")))))
+        // The write routes reject this; the repository doesn't check.
+        recipes.save(Recipe("a", "A", ingredients = listOf(Ingredient("b", recipeId = "b"), Ingredient("milk", allergens = listOf("milk")))))
+
+        val a = recipes.byId("a")
+
+        assertEquals(listOf("milk", "eggs"), a?.containedAllergens())
+    }
+
+    @Test
+    fun all_dietaryLabel_returnsOnlyRecipesLabeledWithIt() = withRepository { recipes ->
+        recipes.save(Recipe("salad", "Salad", dietaryLabels = listOf("vegan", "nut-free"), tags = listOf("dinner")))
+        recipes.save(Recipe("cake", "Cake", dietaryLabels = listOf("nut-free")))
+        recipes.save(Recipe("stew", "Stew", dietaryLabels = listOf("vegan")))
+
+        val vegan = recipes.all(dietaryLabel = "vegan")
+        val veganDinner = recipes.all(tag = "dinner", dietaryLabel = "vegan")
+
+        assertEquals(listOf("salad", "stew"), vegan.map { it.id })
+        assertEquals(listOf("salad"), veganDinner.map { it.id })
+    }
+
     @Test
     fun all_tag_returnsOnlyRecipesWithThatTagInAddedOrder() = withRepository { recipes ->
         recipes.save(Recipe("cake", "Cake", "", tags = listOf("dessert")))

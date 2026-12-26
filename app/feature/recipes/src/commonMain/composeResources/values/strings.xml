@@ -29,7 +29,9 @@
     <string name="retry">Retry</string>
     <!-- Recipe list filtered by a tag when no recipe has that tag. %1$s is the tag, e.g. “dessert”. -->
     <string name="recipe_list_filter_empty">No recipes are tagged “%1$s”.</string>
-    <!-- Button that stops filtering the recipe list by a tag and shows all recipes again. Keep it short. -->
+    <!-- Recipe list filtered by a dietary label when no recipe has that label. %1$s is the label, e.g. “Vegan”. -->
+    <string name="recipe_list_label_filter_empty">No recipes are labeled “%1$s”.</string>
+    <!-- Button that stops filtering the recipe list by a tag or dietary label and shows all recipes again. Keep it short. -->
     <string name="clear_filter">Clear filter</string>
 
     <!-- Recipe detail, loaded by id (RC-112) -->
@@ -70,6 +72,49 @@
     <string name="recipe_steps_heading">Steps</string>
     <!-- The number in front of each cooking step, “1.”. %1$d is the number. -->
     <string name="step_number">%1$d.</string>
+
+    <!-- Allergens and dietary labels (RC-31): what a recipe contains, and who it suits -->
+
+    <!-- On a recipe, the allergens in its ingredients, “Contains: milk, eggs”. %1$s is the list. People with allergies rely on this, so use the word food packaging uses. -->
+    <string name="recipe_contains">Contains: %1$s</string>
+    <!-- Joins allergens into a list, “milk, eggs”. %1$s is the list so far, %2$s the next allergen. Usually stays the same in every language. -->
+    <string name="allergen_list_pair">%1$s, %2$s</string>
+    <!-- Small text under a recipe’s allergens and dietary labels. “Labels” are both of those. It must be clear that they can be wrong. -->
+    <string name="recipe_allergens_note">Allergens and dietary labels are entered by users and aren’t guaranteed. Check the ingredients yourself.</string>
+    <!-- An allergen, in a list after “Contains:”. Milk and anything made from it. -->
+    <string name="allergen_milk">milk</string>
+    <!-- An allergen, in a list after “Contains:”. -->
+    <string name="allergen_eggs">eggs</string>
+    <!-- An allergen, in a list after “Contains:”. -->
+    <string name="allergen_fish">fish</string>
+    <!-- An allergen, in a list after “Contains:”. Shrimp, crab, lobster and the like. -->
+    <string name="allergen_shellfish">shellfish</string>
+    <!-- An allergen, in a list after “Contains:”. Almonds, walnuts, cashews and the like; not peanuts. -->
+    <string name="allergen_tree_nuts">tree nuts</string>
+    <!-- An allergen, in a list after “Contains:”. -->
+    <string name="allergen_peanuts">peanuts</string>
+    <!-- An allergen, in a list after “Contains:”. -->
+    <string name="allergen_wheat">wheat</string>
+    <!-- An allergen, in a list after “Contains:”. -->
+    <string name="allergen_soy">soy</string>
+    <!-- An allergen, in a list after “Contains:”. -->
+    <string name="allergen_sesame">sesame</string>
+    <!-- A dietary label on a recipe, and a button that filters the recipe list by it. No animal products at all. Keep it short, about 16 letters. -->
+    <string name="dietary_label_vegan">Vegan</string>
+    <!-- A dietary label on a recipe, and a button that filters the recipe list by it. No meat or fish. Keep it short, about 16 letters. -->
+    <string name="dietary_label_vegetarian">Vegetarian</string>
+    <!-- A dietary label on a recipe, and a button that filters the recipe list by it. Keep it short, about 16 letters. -->
+    <string name="dietary_label_gluten_free">Gluten-free</string>
+    <!-- A dietary label on a recipe, and a button that filters the recipe list by it. No milk or anything made from it. Keep it short, about 16 letters. -->
+    <string name="dietary_label_dairy_free">Dairy-free</string>
+    <!-- A dietary label on a recipe, and a button that filters the recipe list by it. No tree nuts or peanuts. Keep it short, about 16 letters. -->
+    <string name="dietary_label_nut_free">Nut-free</string>
+    <!-- Title of a warning shown when saving a recipe whose ingredients contradict its dietary labels, such as a vegan recipe with eggs. -->
+    <string name="label_conflict_title">Labels don’t match the ingredients</string>
+    <!-- In that warning, one line for each dietary label that doesn’t fit. %1$s is the label, e.g. “Vegan”; %2$s is a list of allergens, e.g. “milk, eggs”. -->
+    <string name="label_conflict_line">This recipe is labeled “%1$s”, but its ingredients contain %2$s.</string>
+    <!-- Button in that warning that saves the recipe as it is. Keep it short, about 20 letters. -->
+    <string name="label_conflict_save">Save anyway</string>
 
     <!-- Languages (RC-108): people see names, never codes like pt-BR -->
 
@@ -243,6 +288,10 @@
     <string name="new_recipe_error_link_missing">The recipe this ingredient links to is missing</string>
     <!-- Recipe form: error on an ingredient that is itself another recipe, when that recipe in turn uses the one being edited. -->
     <string name="new_recipe_error_link_loop">The recipe this ingredient links to uses this recipe itself, so they’d go round in a loop</string>
+    <!-- Recipe form: error on an ingredient flagged with an allergen the server doesn’t know. -->
+    <string name="new_recipe_error_allergen">Choose allergens from the list</string>
+    <!-- Recipe form: error when the recipe has a dietary label, such as “Vegan”, that the server doesn’t know. -->
+    <string name="new_recipe_error_dietary_label">Choose dietary labels from the list</string>
     <!-- Recipe form: error when saving fails because the phone has no connection. Nothing typed is lost. -->
     <string name="new_recipe_error_network">Couldn’t reach the server, so it isn’t saved yet. Your changes are kept on this device; save again once you’re online.</string>
     <!-- Recipe form: error when saving fails because the person is no longer signed in. -->

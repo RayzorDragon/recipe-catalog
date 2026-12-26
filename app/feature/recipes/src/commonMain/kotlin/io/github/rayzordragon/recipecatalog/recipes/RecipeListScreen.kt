@@ -38,6 +38,7 @@ import io.github.rayzordragon.recipecatalog.designsystem.LoadingState
 import io.github.rayzordragon.recipecatalog.designsystem.MessageState
 import io.github.rayzordragon.recipecatalog.designsystem.StateAction
 import io.github.rayzordragon.recipecatalog.designsystem.spacing
+import org.jetbrains.compose.resources.DrawableResource
 import org.jetbrains.compose.resources.painterResource
 import org.jetbrains.compose.resources.stringResource
 import recipecatalog.app.feature.recipes.generated.resources.Res
@@ -46,12 +47,14 @@ import recipecatalog.app.feature.recipes.generated.resources.clear_filter
 import recipecatalog.app.feature.recipes.generated.resources.ic_account
 import recipecatalog.app.feature.recipes.generated.resources.ic_add
 import recipecatalog.app.feature.recipes.generated.resources.ic_check
+import recipecatalog.app.feature.recipes.generated.resources.ic_dietary_label
 import recipecatalog.app.feature.recipes.generated.resources.ic_settings
 import recipecatalog.app.feature.recipes.generated.resources.new_recipe_open
 import recipecatalog.app.feature.recipes.generated.resources.recipe_list_add_first
 import recipecatalog.app.feature.recipes.generated.resources.recipe_list_empty
 import recipecatalog.app.feature.recipes.generated.resources.recipe_list_empty_signed_out
 import recipecatalog.app.feature.recipes.generated.resources.recipe_list_filter_empty
+import recipecatalog.app.feature.recipes.generated.resources.recipe_list_label_filter_empty
 import recipecatalog.app.feature.recipes.generated.resources.recipe_list_loading
 import recipecatalog.app.feature.recipes.generated.resources.recipe_list_sign_in
 import recipecatalog.app.feature.recipes.generated.resources.recipe_list_title
@@ -61,7 +64,8 @@ import recipecatalog.app.feature.recipes.generated.resources.settings_open
  * The recipe list, or the shared loading, empty or error state (RC-62): the
  * empty list offers to add the first recipe, or to sign in first; a failed
  * load says whether the server was reached and offers Retry.
- * When recipes have tags, a row of chips above the list filters by one tag;
+ * When recipes have dietary labels (RC-31) or tags, a row of chips above the
+ * list filters by one of them;
  * a filter that matches nothing says so and offers to clear it. The top bar's
  * account button opens the Account screen. Forms left unsaved when the app
  * closed are listed above it all, to open or discard (RC-53).
@@ -73,6 +77,7 @@ fun RecipeListScreen(
     onRetry: () -> Unit,
     onRecipeClick: (Recipe) -> Unit,
     onTagClick: (String) -> Unit = {},
+    onLabelClick: (code: String) -> Unit = {},
     onClearFilter: () -> Unit = {},
     onAccountClick: () -> Unit = {},
     onSettingsClick: () -> Unit = {},
@@ -127,15 +132,23 @@ fun RecipeListScreen(
                         is RecipeListUiState.Loading -> LoadingState(stringResource(Res.string.recipe_list_loading))
                         is RecipeListUiState.Error -> LoadError(uiState.error, LoadSubject.Recipes, onRetry)
                         is RecipeListUiState.Success -> Column(Modifier.fillMaxSize()) {
-                            if (uiState.tags.isNotEmpty()) {
-                                TagFilter(uiState.tags, uiState.selectedTag, onTagClick)
+                            if (uiState.dietaryLabels.isNotEmpty() || uiState.tags.isNotEmpty()) {
+                                RecipeFilters(uiState, onLabelClick, onTagClick)
                             }
                             Box(Modifier.fillMaxSize()) {
                                 when {
                                     uiState.isFiltering -> LoadingState(stringResource(Res.string.recipe_list_loading))
                                     uiState.recipes.isNotEmpty() -> RecipeList(uiState.recipes, onRecipeClick)
-                                    uiState.selectedTag != null ->
-                                        NoMatches(uiState.selectedTag, onClearFilter, Modifier.align(Alignment.Center))
+                                    uiState.selectedLabel != null -> NoMatches(
+                                        stringResource(Res.string.recipe_list_label_filter_empty, dietaryLabelText(uiState.selectedLabel)),
+                                        onClearFilter,
+                                        Modifier.align(Alignment.Center),
+                                    )
+                                    uiState.selectedTag != null -> NoMatches(
+                                        stringResource(Res.string.recipe_list_filter_empty, uiState.selectedTag),
+                                        onClearFilter,
+                                        Modifier.align(Alignment.Center),
+                                    )
                                     else -> NoRecipes(uiState.canCreateRecipe, onNewRecipeClick, onAccountClick)
                                 }
                             }
@@ -148,48 +161,53 @@ fun RecipeListScreen(
 }
 
 /**
- * One chip per tag, scrolling sideways. The selected one has a check mark as
- * well as its colour, so it doesn't rely on colour alone. Tapping it again
- * turns the filter off.
+ * One chip per dietary label, then one per tag, scrolling sideways. A leaf
+ * tells the labels apart from tags. The selected chip has a check mark as well
+ * as its colour, so it doesn't rely on colour alone. Tapping it again turns
+ * the filter off.
  */
 @Composable
-private fun TagFilter(tags: List<String>, selectedTag: String?, onTagClick: (String) -> Unit) {
+private fun RecipeFilters(uiState: RecipeListUiState.Success, onLabelClick: (code: String) -> Unit, onTagClick: (String) -> Unit) {
     LazyRow(
         contentPadding = PaddingValues(horizontal = MaterialTheme.spacing.medium),
         horizontalArrangement = Arrangement.spacedBy(MaterialTheme.spacing.small),
     ) {
-        items(tags, key = { it }) { tag ->
-            val selected = tag == selectedTag
-            FilterChip(
-                selected = selected,
-                onClick = { onTagClick(tag) },
-                label = { Text(tag) },
-                leadingIcon = if (selected) {
-                    {
-                        // Decorative: screen readers already hear that the chip is selected.
-                        Icon(
-                            painterResource(Res.drawable.ic_check),
-                            contentDescription = null,
-                            modifier = Modifier.size(FilterChipDefaults.IconSize),
-                        )
-                    }
-                } else {
-                    null
-                },
-            )
+        // Keys say which kind they are: a cook can add a tag that reads like a label's code.
+        items(uiState.dietaryLabels, key = { "label $it" }) { code -> // not translated: list key
+            RecipeFilterChip(dietaryLabelText(code), code == uiState.selectedLabel, Res.drawable.ic_dietary_label) { onLabelClick(code) }
+        }
+        items(uiState.tags, key = { "tag $it" }) { tag -> // not translated: list key
+            RecipeFilterChip(tag, tag == uiState.selectedTag, icon = null) { onTagClick(tag) }
         }
     }
 }
 
+/** A filter chip with a check mark when [selected], otherwise with its [icon], if any. */
 @Composable
-private fun NoMatches(tag: String, onClearFilter: () -> Unit, modifier: Modifier = Modifier) {
+private fun RecipeFilterChip(text: String, selected: Boolean, icon: DrawableResource?, onClick: () -> Unit) {
+    val shownIcon = if (selected) Res.drawable.ic_check else icon
+    FilterChip(
+        selected = selected,
+        onClick = onClick,
+        label = { Text(text) },
+        leadingIcon = shownIcon?.let {
+            {
+                // Decorative: screen readers already hear the text and whether the chip is selected.
+                Icon(painterResource(it), contentDescription = null, modifier = Modifier.size(FilterChipDefaults.IconSize))
+            }
+        },
+    )
+}
+
+@Composable
+private fun NoMatches(message: String, onClearFilter: () -> Unit, modifier: Modifier = Modifier) {
     Column(
         modifier.padding(MaterialTheme.spacing.large),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(MaterialTheme.spacing.medium),
     ) {
         Text(
-            stringResource(Res.string.recipe_list_filter_empty, tag),
+            message,
             Modifier.fillMaxWidth(), // As in LoadingState: iOS clips centred one-line text at its own width.
             style = MaterialTheme.typography.bodyLarge,
             textAlign = TextAlign.Center,

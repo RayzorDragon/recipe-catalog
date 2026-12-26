@@ -8,10 +8,14 @@ import org.jetbrains.exposed.v1.core.SortOrder
 import org.jetbrains.exposed.v1.core.Table
 import org.jetbrains.exposed.v1.core.TextColumnType
 import org.jetbrains.exposed.v1.core.and
+import org.jetbrains.exposed.v1.core.anyFrom
 import org.jetbrains.exposed.v1.core.eq
 import org.jetbrains.exposed.v1.core.inSubQuery
 import org.jetbrains.exposed.v1.core.isNotNull
+import org.jetbrains.exposed.v1.core.statements.StatementType
+import org.jetbrains.exposed.v1.core.stringParam
 import org.jetbrains.exposed.v1.jdbc.Database
+import org.jetbrains.exposed.v1.jdbc.andWhere
 import org.jetbrains.exposed.v1.jdbc.batchInsert
 import org.jetbrains.exposed.v1.jdbc.deleteWhere
 import org.jetbrains.exposed.v1.jdbc.select
@@ -25,9 +29,10 @@ import javax.sql.DataSource
 interface RecipeRepository {
     /**
      * All recipes, in the order they were added. With a [tag], only the
-     * recipes that have it; pass it normalized ([normalizeTag]).
+     * recipes that have it; pass it normalized ([normalizeTag]). With a
+     * [dietaryLabel], a [DietaryLabel.code], only those labeled with it.
      */
-    suspend fun all(tag: String? = null): List<Recipe>
+    suspend fun all(tag: String? = null, dietaryLabel: String? = null): List<Recipe>
 
     suspend fun byId(id: String): Recipe?
 
@@ -35,7 +40,8 @@ interface RecipeRepository {
      * Adds [recipe], or replaces the one with the same id, ingredients, steps,
      * equipment and tags included. It's stored [normalized]: duplicate
      * equipment once, tags trimmed, lower-case and once each.
-     * [Recipe.usedIn] is ignored: it's read from the other recipes' links.
+     * [Recipe.usedIn] and [Ingredient.linkedAllergens] are ignored: they're
+     * read from the other recipes.
      *
      * An ingredient's [Ingredient.recipeId] must name a recipe that exists, or
      * the save fails and nothing is written. Self-links and loops aren't
@@ -81,7 +87,7 @@ enum class UpdateResult { Saved, Stale, Missing }
 /** What [RecipeRepository.create] did: [stale] when recipe [id] is the form's, but something else saved it since. */
 data class CreateResult(val id: String, val stale: Boolean)
 
-/** The `recipes` table, created by V1; V5 added notes, language and source, V6 servings and yield, V8 times, V10 the owner, V14 the version, V15 the save keys. */
+/** The `recipes` table, created by V1; V5 added notes, language and source, V6 servings and yield, V8 times, V10 the owner, V14 the version, V15 the save keys, V16 the dietary labels. */
 private object RecipesTable : Table("recipes") {
     val id = text("id")
     val title = text("title")
@@ -96,6 +102,7 @@ private object RecipesTable : Table("recipes") {
     val cookMinutes = integer("cook_minutes").nullable()
     val totalMinutes = integer("total_minutes").nullable()
     val ownerId = text("owner_id").nullable()
+    val dietaryLabels = array<String>("dietary_labels", TextColumnType())
     val version = integer("version")
     val createdKey = text("created_key").nullable()
     val saveKey = text("save_key").nullable()
@@ -104,7 +111,7 @@ private object RecipesTable : Table("recipes") {
     override val primaryKey = PrimaryKey(id)
 }
 
-/** The `recipe_ingredients` table, created by the V3 migration; V11 added the link to a component recipe. */
+/** The `recipe_ingredients` table, created by the V3 migration; V11 added the link to a component recipe, V16 the allergens. */
 private object IngredientsTable : Table("recipe_ingredients") {
     val recipeId = text("recipe_id")
     val position = integer("position")
@@ -113,6 +120,7 @@ private object IngredientsTable : Table("recipe_ingredients") {
     val unit = text("unit").nullable()
     val note = text("note").nullable()
     val linkedRecipeId = text("linked_recipe_id").nullable()
+    val allergens = array<String>("allergens", TextColumnType())
     override val primaryKey = PrimaryKey(recipeId, position)
 }
 
@@ -142,18 +150,18 @@ private object StepsTable : Table("recipe_steps") {
 class PostgresRecipeRepository(dataSource: DataSource) : RecipeRepository {
     private val database = Database.connect(dataSource)
 
-    override suspend fun all(tag: String?): List<Recipe> = query {
+    override suspend fun all(tag: String?, dietaryLabel: String?): List<Recipe> = query {
         val ingredients = ingredientsByRecipe()
         val steps = stepsByRecipe()
         val equipment = equipmentByRecipe()
         val tags = tagsByRecipe()
         val usedIn = usedInByRecipe()
-        val rows = if (tag == null) {
-            RecipesTable.selectAll()
-        } else {
-            RecipesTable.selectAll().where {
-                RecipesTable.id inSubQuery TagsTable.select(TagsTable.recipeId).where { TagsTable.tag eq tag }
-            }
+        val rows = RecipesTable.selectAll()
+        if (tag != null) {
+            rows.andWhere { RecipesTable.id inSubQuery TagsTable.select(TagsTable.recipeId).where { TagsTable.tag eq tag } }
+        }
+        if (dietaryLabel != null) {
+            rows.andWhere { stringParam(dietaryLabel) eq anyFrom(RecipesTable.dietaryLabels) }
         }
         rows.orderBy(RecipesTable.addedOrder)
             .map {
@@ -262,6 +270,7 @@ class PostgresRecipeRepository(dataSource: DataSource) : RecipeRepository {
             it[prepMinutes] = recipe.prepMinutes
             it[cookMinutes] = recipe.cookMinutes
             it[totalMinutes] = recipe.totalMinutes
+            it[dietaryLabels] = normalized.dietaryLabels
             it[RecipesTable.ownerId] = ownerId
             it[RecipesTable.version] = version
             it[createdKey] = key?.id
@@ -270,7 +279,7 @@ class PostgresRecipeRepository(dataSource: DataSource) : RecipeRepository {
         }
         // Replace the whole lists: simpler than diffing, and keeps positions 0..n-1.
         IngredientsTable.deleteWhere { recipeId eq recipe.id }
-        IngredientsTable.batchInsert(recipe.ingredients.withIndex()) { (index, ingredient) ->
+        IngredientsTable.batchInsert(normalized.ingredients.withIndex()) { (index, ingredient) ->
             this[IngredientsTable.recipeId] = recipe.id
             this[IngredientsTable.position] = index
             this[IngredientsTable.name] = ingredient.name
@@ -278,6 +287,7 @@ class PostgresRecipeRepository(dataSource: DataSource) : RecipeRepository {
             this[IngredientsTable.unit] = ingredient.unit
             this[IngredientsTable.note] = ingredient.note
             this[IngredientsTable.linkedRecipeId] = ingredient.recipeId
+            this[IngredientsTable.allergens] = ingredient.allergens
         }
         StepsTable.deleteWhere { recipeId eq recipe.id }
         StepsTable.batchInsert(recipe.steps.withIndex()) { (index, step) ->
@@ -312,9 +322,46 @@ class PostgresRecipeRepository(dataSource: DataSource) : RecipeRepository {
         } else {
             IngredientsTable.selectAll().where { IngredientsTable.recipeId eq onlyRecipeId }
         }
+        val linkedAllergens = allergensByLinkedRecipe(onlyRecipeId)
         return rows
             .orderBy(IngredientsTable.recipeId to SortOrder.ASC, IngredientsTable.position to SortOrder.ASC)
-            .groupBy({ it[IngredientsTable.recipeId] }, { it.toIngredient() })
+            .groupBy(
+                { it[IngredientsTable.recipeId] },
+                { it.toIngredient(linkedAllergens[it[IngredientsTable.linkedRecipeId]].orEmpty()) },
+            )
+    }
+
+    /**
+     * For each recipe that ingredients link to (those of one recipe, or all if
+     * [onlyRecipeId] is null), the allergens in it and in every recipe it's
+     * made from in turn (RC-31). UNION drops recipes already reached, so it
+     * ends even if stored links ever form a loop.
+     */
+    private fun allergensByLinkedRecipe(onlyRecipeId: String?): Map<String, List<String>> {
+        val found = mutableMapOf<String, MutableSet<String>>()
+        TransactionManager.current().exec(
+            """
+            WITH RECURSIVE reached (linked_id, recipe_id) AS (
+                SELECT linked_recipe_id, linked_recipe_id
+                FROM recipe_ingredients
+                WHERE linked_recipe_id IS NOT NULL ${if (onlyRecipeId == null) "" else "AND recipe_id = ?"}
+                UNION
+                SELECT reached.linked_id, i.linked_recipe_id
+                FROM reached JOIN recipe_ingredients i ON i.recipe_id = reached.recipe_id
+                WHERE i.linked_recipe_id IS NOT NULL
+            )
+            SELECT DISTINCT reached.linked_id, allergen
+            FROM reached
+            JOIN recipe_ingredients i ON i.recipe_id = reached.recipe_id
+            CROSS JOIN LATERAL unnest(i.allergens) AS allergen
+            """.trimIndent(),
+            listOfNotNull(onlyRecipeId).map { TextColumnType() to it },
+            // Named, because Exposed guesses the kind from the first word and doesn't know WITH.
+            StatementType.SELECT,
+        ) { rows ->
+            while (rows.next()) found.getOrPut(rows.getString(1)) { mutableSetOf() } += rows.getString(2)
+        }
+        return found.mapValues { (_, allergens) -> allergens.inAllergenOrder() }
     }
 
     /** Step texts in order, grouped by recipe id: for one recipe, or all if [onlyRecipeId] is null. */
@@ -394,6 +441,7 @@ class PostgresRecipeRepository(dataSource: DataSource) : RecipeRepository {
         cookMinutes = this[RecipesTable.cookMinutes],
         totalMinutes = this[RecipesTable.totalMinutes],
         tags = tags,
+        dietaryLabels = this[RecipesTable.dietaryLabels],
         usedIn = usedIn,
         version = this[RecipesTable.version],
     )
@@ -402,12 +450,14 @@ class PostgresRecipeRepository(dataSource: DataSource) : RecipeRepository {
     private fun recipeSource(name: String?, author: String?, url: String?): RecipeSource? =
         if (name == null && author == null && url == null) null else RecipeSource(name, author, url)
 
-    private fun ResultRow.toIngredient() = Ingredient(
+    private fun ResultRow.toIngredient(linkedAllergens: List<String>) = Ingredient(
         name = this[IngredientsTable.name],
         quantity = this[IngredientsTable.quantity],
         unit = this[IngredientsTable.unit],
         note = this[IngredientsTable.note],
         recipeId = this[IngredientsTable.linkedRecipeId],
+        allergens = this[IngredientsTable.allergens],
+        linkedAllergens = linkedAllergens,
     )
 
     // JDBC blocks, so keep it off the server's request threads.

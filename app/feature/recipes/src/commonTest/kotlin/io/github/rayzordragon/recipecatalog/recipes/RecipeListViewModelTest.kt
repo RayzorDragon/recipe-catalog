@@ -37,15 +37,22 @@ class RecipeListViewModelTest {
 
     /**
      * Returns whatever [result] produces for the requested tag, so a test can
-     * switch between failing and succeeding. Remembers the tags asked for.
+     * switch between failing and succeeding. With a dietary label it picks from
+     * [labeled] instead, if given. Remembers the tags and labels asked for.
      */
-    private class FakeRepository(var result: (tag: String?) -> List<Recipe>) : RecipeRepository {
+    private class FakeRepository(
+        private val labeled: List<Recipe>? = null,
+        var result: (tag: String?) -> List<Recipe>,
+    ) : RecipeRepository {
         var calls = 0
         val requestedTags = mutableListOf<String?>()
-        override suspend fun getRecipes(tag: String?): List<Recipe> {
+        val requestedLabels = mutableListOf<String?>()
+        override suspend fun getRecipes(tag: String?, dietaryLabel: String?): List<Recipe> {
             calls++
             requestedTags += tag
-            return result(tag)
+            requestedLabels += dietaryLabel
+            val recipes = if (dietaryLabel != null && labeled != null) labeled else result(tag)
+            return recipes.filter { dietaryLabel == null || dietaryLabel in it.dietaryLabels }
         }
 
         override suspend fun getRecipe(id: String): Recipe = error("The list doesn't load single recipes")
@@ -246,6 +253,107 @@ class RecipeListViewModelTest {
         advanceUntilIdle()
         assertEquals(RecipeListUiState.Success(added), viewModel.uiState.value)
         assertEquals(2, repository.calls)
+    }
+
+    // Dietary labels (RC-31).
+
+    private val salad = Recipe("salad", "Salad", tags = listOf("dinner"), dietaryLabels = listOf("vegan", "nut-free"))
+    private val omelette = Recipe("omelette", "Omelette", dietaryLabels = listOf("vegetarian", "nut-free"))
+
+    @Test
+    fun init_recipesHaveLabels_offersEachOnceInTheListsOrder() = runTest(dispatcher) {
+        val viewModel = RecipeListViewModel(serverWith(omelette, salad), FakeAuthService(), drafts)
+
+        advanceUntilIdle()
+
+        val state = viewModel.uiState.value as RecipeListUiState.Success
+        assertEquals(listOf("vegan", "vegetarian", "nut-free"), state.dietaryLabels)
+        assertEquals(null, state.selectedLabel)
+    }
+
+    @Test
+    fun selectLabel_label_asksTheServerAndShowsOnlyItsRecipes() = runTest(dispatcher) {
+        val repository = serverWith(omelette, salad)
+        val viewModel = RecipeListViewModel(repository, FakeAuthService(), drafts)
+        advanceUntilIdle()
+
+        viewModel.selectLabel("vegan")
+        advanceUntilIdle()
+
+        assertEquals(listOf(null, "vegan"), repository.requestedLabels)
+        assertEquals(
+            RecipeListUiState.Success(
+                listOf(salad),
+                tags = listOf("dinner"),
+                dietaryLabels = listOf("vegan", "vegetarian", "nut-free"),
+                selectedLabel = "vegan",
+            ),
+            viewModel.uiState.value,
+        )
+    }
+
+    @Test
+    fun selectLabel_whileATagIsSelected_replacesIt() = runTest(dispatcher) {
+        val repository = serverWith(omelette, salad)
+        val viewModel = RecipeListViewModel(repository, FakeAuthService(), drafts)
+        advanceUntilIdle()
+        viewModel.selectTag("dinner")
+        advanceUntilIdle()
+
+        viewModel.selectLabel("vegetarian")
+        advanceUntilIdle()
+
+        val state = viewModel.uiState.value as RecipeListUiState.Success
+        assertEquals(listOf(omelette), state.recipes)
+        assertEquals(null to "vegetarian", state.selectedTag to state.selectedLabel)
+        assertEquals(null to "vegetarian", repository.requestedTags.last() to repository.requestedLabels.last())
+    }
+
+    @Test
+    fun selectTag_whileALabelIsSelected_replacesIt() = runTest(dispatcher) {
+        val viewModel = RecipeListViewModel(serverWith(omelette, salad), FakeAuthService(), drafts)
+        advanceUntilIdle()
+        viewModel.selectLabel("vegetarian")
+        advanceUntilIdle()
+
+        viewModel.selectTag("dinner")
+        advanceUntilIdle()
+
+        val state = viewModel.uiState.value as RecipeListUiState.Success
+        assertEquals(listOf(salad), state.recipes)
+        assertEquals("dinner" to null, state.selectedTag to state.selectedLabel)
+    }
+
+    @Test
+    fun selectLabel_theSelectedLabelAgain_showsAllRecipes() = runTest(dispatcher) {
+        val viewModel = RecipeListViewModel(serverWith(omelette, salad), FakeAuthService(), drafts)
+        advanceUntilIdle()
+        viewModel.selectLabel("vegan")
+        advanceUntilIdle()
+
+        viewModel.selectLabel("vegan")
+        advanceUntilIdle()
+
+        val state = viewModel.uiState.value as RecipeListUiState.Success
+        assertEquals(listOf(omelette, salad), state.recipes)
+        assertEquals(null, state.selectedLabel)
+    }
+
+    @Test
+    fun selectLabel_noRecipeHasItAnyMore_keepsOfferingItUntilCleared() = runTest(dispatcher) {
+        val repository = FakeRepository(labeled = emptyList()) { listOf(salad) }
+        val viewModel = RecipeListViewModel(repository, FakeAuthService(), drafts)
+        advanceUntilIdle()
+
+        viewModel.selectLabel("vegan")
+        advanceUntilIdle()
+
+        val state = viewModel.uiState.value as RecipeListUiState.Success
+        assertEquals(emptyList(), state.recipes)
+        assertEquals(listOf("vegan", "nut-free"), state.dietaryLabels)
+        viewModel.clearFilter()
+        advanceUntilIdle()
+        assertEquals(listOf(salad), (viewModel.uiState.value as RecipeListUiState.Success).recipes)
     }
 
     // Unsaved drafts (RC-53).

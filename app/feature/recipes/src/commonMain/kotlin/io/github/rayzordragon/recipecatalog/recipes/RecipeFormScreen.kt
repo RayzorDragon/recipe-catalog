@@ -73,7 +73,8 @@ import recipecatalog.app.feature.recipes.generated.resources.recipe_steps_headin
  * required is filled in; each field says what it still needs. Server errors
  * show next to their field. An edit first loads the recipe, with a retry if
  * that fails, and asks what to do if the recipe was saved elsewhere meanwhile
- * ([ConflictDialog]). Leaving with changes asks whether to save, discard or
+ * ([ConflictDialog]). Saving a recipe whose ingredients contradict its
+ * dietary labels warns first ([LabelConflictDialog], RC-31). Leaving with changes asks whether to save, discard or
  * keep editing ([LeaveDialog]); changes kept from last time are pointed out,
  * with a way to start over ([RestoredNote], RC-53).
  */
@@ -95,9 +96,14 @@ fun RecipeFormScreen(
     onKeepMyChanges: () -> Unit = {},
     onLoadSavedVersion: () -> Unit = {},
     onDismissConflict: () -> Unit = {},
+    onSaveDespiteLabels: () -> Unit = {},
+    onDismissLabelConflicts: () -> Unit = {},
     unsavedChangesCallbacks: UnsavedChangesCallbacks = UnsavedChangesCallbacks(),
 ) {
     if (uiState.conflict != null) ConflictDialog(onKeepMyChanges, onLoadSavedVersion, onDismissConflict)
+    if (uiState.labelConflicts.isNotEmpty()) {
+        LabelConflictDialog(uiState.labelConflicts, onSaveDespiteLabels, onDismissLabelConflicts)
+    }
     if (uiState.leaving) LeaveDialog(uiState.canSave, unsavedChangesCallbacks)
     Scaffold(
         topBar = {
