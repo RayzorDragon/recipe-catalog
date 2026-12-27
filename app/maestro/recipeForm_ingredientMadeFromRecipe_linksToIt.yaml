@@ -1,0 +1,83 @@
+# End-to-end flow (ADR 7, RC-121): a signed-in cook links an ingredient to
+# another recipe from the form, and the saved recipe opens it. Needs the Auth
+# Emulator and the server set up as in recipeForm_testCook_createsThenEditsRecipe,
+# and fixtures/linked-recipes.sql for Pie Crust; see README "End-to-end tests".
+# Android by default, iOS with -e APP_ID=io.github.rayzordragon.recipecatalog.RecipeCatalog
+appId: io.github.rayzordragon.recipecatalog
+name: Recipe form - ingredient made from a recipe - links to it
+---
+- launchApp:
+    appId: ${APP_ID || 'io.github.rayzordragon.recipecatalog'}
+    clearState: true
+    permissions:
+      all: allow
+    arguments:
+      authEmulator: true
+
+# Up to 60 s: a cold launch on a busy CI runner can be slow (RC-119).
+- extendedWaitUntil:
+    visible: "Buttermilk Pancakes"
+    timeout: 60000
+    label: "List shows the recipes from the server"
+
+- runFlow:
+    file: subflows/signInAsTestCook.yaml
+    env:
+      NAME: Test cook 1
+
+- tapOn:
+    text: "New recipe"
+    label: "Open the new recipe form"
+- tapOn: "Title"
+- inputText: "Maestro Tart"
+- tapOn: "Servings"
+- inputText: "8"
+- scrollUntilVisible:
+    element:
+      text: "Made from a recipe, ingredient 1"
+    direction: DOWN
+    centerElement: true
+- tapOn:
+    text: "Made from a recipe, ingredient 1"
+    label: "Open the recipe picker"
+- extendedWaitUntil:
+    visible: "Pie Crust"
+    timeout: 15000
+    label: "Picker lists the recipes"
+- tapOn: "Search recipes"
+- inputText: "crust"
+- takeScreenshot: linkPickerSearched
+- tapOn:
+    text: "Pie Crust"
+    label: "Pick the pie crust"
+- extendedWaitUntil:
+    visible: "Ingredient 1 is made from the recipe Pie Crust"
+    timeout: 15000
+    label: "Row shows the linked recipe"
+- takeScreenshot: ingredientLinked
+- scrollUntilVisible:
+    element:
+      text: "Step 1"
+    direction: DOWN
+- tapOn: "Step 1"
+- inputText: "Fill the crust and bake."
+- tapOn:
+    text: "Save"
+    label: "Save the new recipe"
+- extendedWaitUntil:
+    visible: "Serves 8"
+    timeout: 15000
+    label: "Detail shows the saved recipe"
+- tapOn:
+    text: "Pie Crust, linked recipe"
+    label: "Open the linked recipe"
+- extendedWaitUntil:
+    visible: "2 ½ cups flour|2 and one half cups flour"
+    timeout: 15000
+    label: "The linked recipe is open"
+- tapOn: "Back"
+- extendedWaitUntil:
+    visible: "Serves 8"
+    timeout: 15000
+- tapOn: "Back"
+- runFlow: subflows/signOut.yaml

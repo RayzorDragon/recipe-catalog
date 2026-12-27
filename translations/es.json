@@ -1444,6 +1444,66 @@
       "english": "Same as phone",
       "text": "Igual que el teléfono",
       "status": "needs review"
+    },
+    "recipes/new_recipe_link_add": {
+      "english": "Made from a recipe",
+      "text": "Hecho con una receta",
+      "status": "needs review"
+    },
+    "recipes/new_recipe_link_add_spoken": {
+      "english": "Made from a recipe, ingredient %1$s",
+      "text": "Hecho con una receta, ingrediente %1$s",
+      "status": "needs review"
+    },
+    "recipes/new_recipe_linked": {
+      "english": "Made from %1$s",
+      "text": "Hecho con %1$s",
+      "status": "needs review"
+    },
+    "recipes/new_recipe_linked_spoken": {
+      "english": "Ingredient %1$s is made from the recipe %2$s",
+      "text": "El ingrediente %1$s se hace con la receta %2$s",
+      "status": "needs review"
+    },
+    "recipes/new_recipe_linked_unknown": {
+      "english": "Made from another recipe",
+      "text": "Hecho con otra receta",
+      "status": "needs review"
+    },
+    "recipes/new_recipe_linked_unknown_spoken": {
+      "english": "Ingredient %1$s is made from another recipe",
+      "text": "El ingrediente %1$s se hace con otra receta",
+      "status": "needs review"
+    },
+    "recipes/new_recipe_link_remove": {
+      "english": "Remove the recipe link from ingredient %1$s",
+      "text": "Quitar el enlace a la receta del ingrediente %1$s",
+      "status": "needs review"
+    },
+    "recipes/link_picker_title": {
+      "english": "Choose a recipe",
+      "text": "Elige una receta",
+      "status": "needs review"
+    },
+    "recipes/link_picker_search": {
+      "english": "Search recipes",
+      "text": "Buscar recetas",
+      "status": "needs review"
+    },
+    "recipes/link_picker_empty": {
+      "english": "There are no other recipes yet.",
+      "text": "Todavía no hay otras recetas.",
+      "status": "needs review"
+    },
+    "recipes/link_picker_no_results": {
+      "english": "No recipes match “%1$s”.",
+      "text": "Ninguna receta coincide con “%1$s”.",
+      "status": "needs review"
+    },
+    "recipes/link_picker_loop": {
+      "english": "Can’t be used here: it’s made from the recipe you’re editing",
+      "text": "No se puede usar aquí: se hace con la receta que estás editando",
+      "status": "needs review"
     }
   }
 }

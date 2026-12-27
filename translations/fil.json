@@ -1444,6 +1444,66 @@
       "english": "Same as phone",
       "text": "Kapareho ng phone",
       "status": "needs review"
+    },
+    "recipes/new_recipe_link_add": {
+      "english": "Made from a recipe",
+      "text": "Gawa mula sa recipe",
+      "status": "needs review"
+    },
+    "recipes/new_recipe_link_add_spoken": {
+      "english": "Made from a recipe, ingredient %1$s",
+      "text": "Gawa mula sa recipe, sangkap %1$s",
+      "status": "needs review"
+    },
+    "recipes/new_recipe_linked": {
+      "english": "Made from %1$s",
+      "text": "Gawa mula sa %1$s",
+      "status": "needs review"
+    },
+    "recipes/new_recipe_linked_spoken": {
+      "english": "Ingredient %1$s is made from the recipe %2$s",
+      "text": "Ang sangkap %1$s ay gawa mula sa recipe na %2$s",
+      "status": "needs review"
+    },
+    "recipes/new_recipe_linked_unknown": {
+      "english": "Made from another recipe",
+      "text": "Gawa mula sa ibang recipe",
+      "status": "needs review"
+    },
+    "recipes/new_recipe_linked_unknown_spoken": {
+      "english": "Ingredient %1$s is made from another recipe",
+      "text": "Ang sangkap %1$s ay gawa mula sa ibang recipe",
+      "status": "needs review"
+    },
+    "recipes/new_recipe_link_remove": {
+      "english": "Remove the recipe link from ingredient %1$s",
+      "text": "Alisin ang naka-link na recipe sa sangkap %1$s",
+      "status": "needs review"
+    },
+    "recipes/link_picker_title": {
+      "english": "Choose a recipe",
+      "text": "Pumili ng recipe",
+      "status": "needs review"
+    },
+    "recipes/link_picker_search": {
+      "english": "Search recipes",
+      "text": "Maghanap ng recipe",
+      "status": "needs review"
+    },
+    "recipes/link_picker_empty": {
+      "english": "There are no other recipes yet.",
+      "text": "Wala pang ibang recipe.",
+      "status": "needs review"
+    },
+    "recipes/link_picker_no_results": {
+      "english": "No recipes match “%1$s”.",
+      "text": "Walang recipe na tugma sa “%1$s”.",
+      "status": "needs review"
+    },
+    "recipes/link_picker_loop": {
+      "english": "Can’t be used here: it’s made from the recipe you’re editing",
+      "text": "Hindi puwede rito: gawa ito mula sa recipe na ine-edit mo",
+      "status": "needs review"
     }
   }
 }

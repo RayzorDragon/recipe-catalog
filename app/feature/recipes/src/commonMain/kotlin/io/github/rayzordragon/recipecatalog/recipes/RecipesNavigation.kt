@@ -171,11 +171,20 @@ fun RecipeFormRoute(recipeId: String?, onSaved: (recipeId: String) -> Unit, onBa
                 onQuantityChange = viewModel::setIngredientQuantity,
                 onUnitChange = viewModel::setIngredientUnit,
                 onNoteChange = viewModel::setIngredientNote,
+                onLink = viewModel::openLinkPicker,
+                onUnlink = viewModel::unlinkIngredient,
                 onRemove = viewModel::removeIngredient,
                 onMove = viewModel::moveIngredient,
             )
         },
         onAddIngredient = viewModel::addIngredient,
+        linkPickerCallbacks = remember(viewModel) {
+            LinkPickerCallbacks(
+                onPick = viewModel::linkIngredient,
+                onDismiss = viewModel::closeLinkPicker,
+                onRetry = viewModel::loadRecipes,
+            )
+        },
         stepCallbacks = remember(viewModel) {
             StepEditorCallbacks(
                 onTextChange = viewModel::setStep,

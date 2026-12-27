@@ -20,6 +20,7 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -49,6 +50,7 @@ import org.jetbrains.compose.resources.painterResource
 import org.jetbrains.compose.resources.pluralStringResource
 import org.jetbrains.compose.resources.stringResource
 import recipecatalog.app.feature.recipes.generated.resources.Res
+import recipecatalog.app.feature.recipes.generated.resources.ic_close
 import recipecatalog.app.feature.recipes.generated.resources.ic_delete
 import recipecatalog.app.feature.recipes.generated.resources.ic_drag_handle
 import recipecatalog.app.feature.recipes.generated.resources.new_recipe_amount_invalid
@@ -63,6 +65,13 @@ import recipecatalog.app.feature.recipes.generated.resources.new_recipe_ingredie
 import recipecatalog.app.feature.recipes.generated.resources.new_recipe_ingredient_required
 import recipecatalog.app.feature.recipes.generated.resources.new_recipe_ingredient_unit
 import recipecatalog.app.feature.recipes.generated.resources.new_recipe_ingredient_unit_spoken
+import recipecatalog.app.feature.recipes.generated.resources.new_recipe_link_add
+import recipecatalog.app.feature.recipes.generated.resources.new_recipe_link_add_spoken
+import recipecatalog.app.feature.recipes.generated.resources.new_recipe_link_remove
+import recipecatalog.app.feature.recipes.generated.resources.new_recipe_linked
+import recipecatalog.app.feature.recipes.generated.resources.new_recipe_linked_spoken
+import recipecatalog.app.feature.recipes.generated.resources.new_recipe_linked_unknown
+import recipecatalog.app.feature.recipes.generated.resources.new_recipe_linked_unknown_spoken
 import recipecatalog.app.feature.recipes.generated.resources.new_recipe_move_down
 import recipecatalog.app.feature.recipes.generated.resources.new_recipe_move_up
 import recipecatalog.app.feature.recipes.generated.resources.new_recipe_unit_needs_amount
@@ -75,6 +84,8 @@ class IngredientEditorCallbacks(
     val onQuantityChange: (key: Long, quantity: String) -> Unit = { _, _ -> },
     val onUnitChange: (key: Long, unit: String?) -> Unit = { _, _ -> },
     val onNoteChange: (key: Long, note: String) -> Unit = { _, _ -> },
+    val onLink: (key: Long) -> Unit = {},
+    val onUnlink: (key: Long) -> Unit = {},
     val onRemove: (key: Long) -> Unit = {},
     val onMove: (from: Int, to: Int) -> Unit = { _, _ -> },
 )
@@ -84,8 +95,11 @@ class IngredientEditorCallbacks(
  * amount ("1 1/2", "1.5" or "½"), a unit from [IngredientUnit] or none, and a
  * note. Rows move by dragging their handle; screen readers get "Move up" and
  * "Move down" actions on the name field instead, and every field says which
- * ingredient it belongs to.
+ * ingredient it belongs to. An ingredient can be made from another recipe
+ * (RC-121): a button picks it, and a linked row names it, with a button to
+ * remove the link.
  *
+ * @param linkedTitles the titles of recipes by id, to name the linked ones.
  * @param showRequired says the first row needs filling in: the form has no ingredient yet.
  */
 @Composable
@@ -94,6 +108,7 @@ fun IngredientEditor(
     serverErrors: Map<FormField, FieldError>,
     showRequired: Boolean,
     callbacks: IngredientEditorCallbacks,
+    linkedTitles: Map<String, String> = emptyMap(),
 ) {
     ReorderableColumn(
         list = ingredients,
@@ -120,6 +135,7 @@ fun IngredientEditor(
                             serverErrors = serverErrors,
                             showRequired = showRequired && index == 0,
                             callbacks = callbacks,
+                            linkedTitle = draft.recipeId?.let(linkedTitles::get),
                             modifier = Modifier.weight(1f),
                         )
                     }
@@ -138,6 +154,7 @@ private fun IngredientFields(
     serverErrors: Map<FormField, FieldError>,
     showRequired: Boolean,
     callbacks: IngredientEditorCallbacks,
+    linkedTitle: String?,
     modifier: Modifier = Modifier,
 ) {
     val number = (index + 1).toString()
@@ -198,7 +215,42 @@ private fun IngredientFields(
             keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.None, imeAction = ImeAction.Next),
             modifier = Modifier.fillMaxWidth(),
         )
+        IngredientLink(draft, number, linkedTitle, error(IngredientPart.Link), callbacks)
     }
+}
+
+/**
+ * The recipe the ingredient is made from (RC-121), named by [title] when it's
+ * known, with a button to remove the link; or a button to pick one.
+ */
+@Composable
+private fun IngredientLink(
+    draft: IngredientDraft,
+    number: String,
+    title: String?,
+    serverError: String?,
+    callbacks: IngredientEditorCallbacks,
+) {
+    if (draft.recipeId == null) {
+        val spoken = stringResource(Res.string.new_recipe_link_add_spoken, number)
+        TextButton(onClick = { callbacks.onLink(draft.key) }) {
+            Text(stringResource(Res.string.new_recipe_link_add), Modifier.semantics { contentDescription = spoken })
+        }
+    } else {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            val shown = if (title == null) stringResource(Res.string.new_recipe_linked_unknown) else stringResource(Res.string.new_recipe_linked, title)
+            val spoken = if (title == null) {
+                stringResource(Res.string.new_recipe_linked_unknown_spoken, number)
+            } else {
+                stringResource(Res.string.new_recipe_linked_spoken, number, title)
+            }
+            Text(shown, Modifier.weight(1f).semantics { contentDescription = spoken }, style = MaterialTheme.typography.bodyLarge)
+            IconButton(onClick = { callbacks.onUnlink(draft.key) }) {
+                Icon(painterResource(Res.drawable.ic_close), contentDescription = stringResource(Res.string.new_recipe_link_remove, number))
+            }
+        }
+    }
+    serverError?.let { ErrorText(it) }
 }
 
 @Composable

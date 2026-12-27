@@ -22,6 +22,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalFocusManager
@@ -68,7 +69,8 @@ import recipecatalog.app.feature.recipes.generated.resources.recipe_steps_headin
 /**
  * The recipe form, for a new recipe (RC-45) or an edit (RC-46): title,
  * servings, language by name, ingredient rows with amounts and units
- * ([IngredientEditor], RC-47), step rows ([StepEditor], RC-48), photos
+ * ([IngredientEditor], RC-47) and a sheet to pick the recipe one is made from
+ * ([LinkPickerSheet], RC-121), step rows ([StepEditor], RC-48), photos
  * ([PhotoEditor], RC-50), and the
  * optional details ([RecipeDetailsSection], RC-49). Save stays off until everything
  * required is filled in; each field says what it still needs. Server errors
@@ -89,6 +91,7 @@ fun RecipeFormScreen(
     onLanguageChange: (tag: String) -> Unit = {},
     ingredientCallbacks: IngredientEditorCallbacks = IngredientEditorCallbacks(),
     onAddIngredient: () -> Unit = {},
+    linkPickerCallbacks: LinkPickerCallbacks = LinkPickerCallbacks(),
     stepCallbacks: StepEditorCallbacks = StepEditorCallbacks(),
     onAddStep: () -> Unit = {},
     hasCamera: Boolean = true,
@@ -107,6 +110,7 @@ fun RecipeFormScreen(
     if (uiState.labelConflicts.isNotEmpty()) {
         LabelConflictDialog(uiState.labelConflicts, onSaveDespiteLabels, onDismissLabelConflicts)
     }
+    if (uiState.linkingKey != null) LinkPickerSheet(uiState, linkPickerCallbacks)
     if (uiState.leaving) LeaveDialog(uiState.canSave, unsavedChangesCallbacks)
     Scaffold(
         topBar = {
@@ -208,6 +212,7 @@ private fun FormContent(
             serverErrors = uiState.serverErrors,
             showRequired = MissingField.Ingredient in missing,
             callbacks = ingredientCallbacks,
+            linkedTitles = remember(uiState.recipes) { uiState.recipes.orEmpty().associate { it.id to it.title } },
         )
         AddRowButton(Res.string.new_recipe_add_ingredient, onAddIngredient)
 

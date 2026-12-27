@@ -198,6 +198,33 @@
     <!-- Screen-reader action that moves an ingredient or step one place down in the list. -->
     <string name="new_recipe_move_down">Move down</string>
 
+    <!-- Ingredients made from another recipe (RC-121), such as a pie crust in a pie -->
+
+    <!-- Recipe form: button on an ingredient that is itself another recipe in the app, such as the pie crust in a pie. Opens a list of recipes to choose from. -->
+    <string name="new_recipe_link_add">Made from a recipe</string>
+    <!-- Screen readers say this for the “Made from a recipe” button. %1$s is the ingredient row’s number. -->
+    <string name="new_recipe_link_add_spoken">Made from a recipe, ingredient %1$s</string>
+    <!-- Recipe form: on an ingredient that is itself another recipe. %1$s is that recipe’s title, “Made from Pie Crust”. -->
+    <string name="new_recipe_linked">Made from %1$s</string>
+    <!-- Screen readers say this for “Made from Pie Crust”. %1$s is the ingredient row’s number, %2$s the other recipe’s title. -->
+    <string name="new_recipe_linked_spoken">Ingredient %1$s is made from the recipe %2$s</string>
+    <!-- Recipe form: on an ingredient that is itself another recipe, when the app can’t look up that recipe’s title, such as without a connection. -->
+    <string name="new_recipe_linked_unknown">Made from another recipe</string>
+    <!-- Screen readers say this for “Made from another recipe”. %1$s is the ingredient row’s number. -->
+    <string name="new_recipe_linked_unknown_spoken">Ingredient %1$s is made from another recipe</string>
+    <!-- Screen readers say this for the button that makes an ingredient a plain one again, no longer tied to another recipe. The ingredient itself stays. %1$s is the row’s number. -->
+    <string name="new_recipe_link_remove">Remove the recipe link from ingredient %1$s</string>
+    <!-- Title of the list where someone chooses the recipe an ingredient is made from. -->
+    <string name="link_picker_title">Choose a recipe</string>
+    <!-- In that list, label of the field to search recipes by title. -->
+    <string name="link_picker_search">Search recipes</string>
+    <!-- In that list, when there is no recipe besides the one being written. -->
+    <string name="link_picker_empty">There are no other recipes yet.</string>
+    <!-- In that list, when no recipe’s title matches the search. %1$s is what was typed. -->
+    <string name="link_picker_no_results">No recipes match “%1$s”.</string>
+    <!-- In that list, small text under a recipe that can’t be chosen, because it already uses the recipe being edited as an ingredient, directly or through another recipe. -->
+    <string name="link_picker_loop">Can’t be used here: it’s made from the recipe you’re editing</string>
+
     <!-- Step rows (RC-48) -->
 
     <!-- Recipe form: button that adds an empty cooking step. -->

@@ -10,6 +10,7 @@ import io.github.rayzordragon.recipecatalog.Recipe
 import io.github.rayzordragon.recipecatalog.RecipeImage
 import io.github.rayzordragon.recipecatalog.RecipeImageArrangement
 import io.github.rayzordragon.recipecatalog.SaveKey
+import io.github.rayzordragon.recipecatalog.containedAllergens
 import io.github.rayzordragon.recipecatalog.labelConflicts
 import io.github.rayzordragon.recipecatalog.normalizeTag
 import io.github.rayzordragon.recipecatalog.data.DataError
@@ -75,6 +76,13 @@ enum class MissingField { Title, Servings, ServingsNotANumber, Ingredient, Step 
  * @param detailsExpanded true when the details section is open.
  * @param knownTags the tags already on recipes, to suggest while typing a tag;
  *   empty when they couldn't be loaded.
+ * @param recipeId the recipe being edited, or null for one that isn't stored yet.
+ * @param recipes every recipe, to pick the one an ingredient is made from and
+ *   to name linked ones (RC-121); null until they've loaded.
+ * @param recipesError why they couldn't load; the picker offers a retry.
+ * @param linkingKey the [IngredientDraft.key] of the row whose recipe is being
+ *   picked: the screen shows the picker ([RecipeFormViewModel.linkIngredient],
+ *   [RecipeFormViewModel.closeLinkPicker]). Null when it's closed.
  * @param labelConflicts set when saving a recipe whose ingredients contradict
  *   its dietary labels (RC-31): the screen warns, and offers to save it anyway
  *   ([RecipeFormViewModel.saveDespiteLabels]) or keep editing
@@ -109,6 +117,10 @@ data class RecipeFormUiState(
     val details: RecipeDetailsDraft = RecipeDetailsDraft(),
     val detailsExpanded: Boolean = false,
     val knownTags: List<String> = emptyList(),
+    val recipeId: String? = null,
+    val recipes: List<Recipe>? = null,
+    val recipesError: DataError? = null,
+    val linkingKey: Long? = null,
     val serverErrors: Map<FormField, FieldError> = emptyMap(),
     val otherErrors: List<FieldError> = emptyList(),
     val saving: Boolean = false,
@@ -172,7 +184,7 @@ data class RecipeFormUiState(
 }
 
 /** The fields of an ingredient row. */
-enum class IngredientPart { Name, Quantity, Unit, Note }
+enum class IngredientPart { Name, Quantity, Unit, Note, Link }
 
 /** A place on the form where a server error can show. */
 sealed interface FormField {
@@ -211,8 +223,9 @@ private fun FormField.isDetail(): Boolean = when (this) {
  * Runs the recipe form. With no [recipeId] it adds a new recipe (RC-45); the
  * language starts as the app's language when it's offered (RC-108). With one
  * it edits that recipe (RC-46): it loads it, fills the form, and saves over it,
- * keeping what the form doesn't show (linked recipes, …) as stored. The tags
- * already in use are loaded to suggest (RC-49). [save]
+ * keeping what the form doesn't show (related recipes, …) as stored. All
+ * recipes are loaded too, to suggest their tags (RC-49) and to link
+ * ingredients to them (RC-121). [save]
  * sends the recipe; on success [RecipeFormUiState.savedRecipeId] says which
  * recipe was saved.
  *
@@ -290,7 +303,7 @@ class RecipeFormViewModel(
             opened.complete(Unit)
             keepDraft()
         }
-        loadKnownTags()
+        loadRecipes()
     }
 
     /** An empty form, with the language picker filled in. */
@@ -300,6 +313,7 @@ class RecipeFormViewModel(
             language = languageNames.label(tag),
             languages = languageNames.recipeLanguages(),
             editing = recipeId != null,
+            recipeId = recipeId,
         )
     }
 
@@ -391,16 +405,22 @@ class RecipeFormViewModel(
         draftWrites.withLock { drafts.deleteDraft(user, draftRecipeId.value) }
     }
 
-    /** Loads the tags in use, for suggestions. Without them the form works the same, with no suggestions. */
-    private fun loadKnownTags() {
+    /**
+     * Loads every recipe, for tag suggestions and for the picker of linked
+     * recipes; also the picker's retry. Without them the rest of the form
+     * works the same. Ones loaded before stay if loading again fails.
+     */
+    fun loadRecipes() {
+        _uiState.update { it.copy(recipesError = null) }
         viewModelScope.launch {
             try {
-                val tags = repository.getRecipes().flatMap { it.tags }.distinct().sorted()
-                _uiState.update { it.copy(knownTags = tags) }
+                val recipes = repository.getRecipes()
+                val tags = recipes.flatMap { it.tags }.distinct().sorted()
+                _uiState.update { it.copy(recipes = recipes, recipesError = null, knownTags = tags) }
             } catch (e: CancellationException) {
                 throw e
-            } catch (_: DataException) {
-                // No suggestions; typing a tag still works.
+            } catch (e: DataException) {
+                _uiState.update { it.copy(recipesError = e.error) }
             }
         }
     }
@@ -482,6 +502,43 @@ class RecipeFormViewModel(
     fun setIngredientUnit(key: Long, unit: String?) = editIngredient(key, IngredientPart.Unit) { copy(unit = unit) }
 
     fun setIngredientNote(key: Long, note: String) = editIngredient(key, IngredientPart.Note) { copy(note = note) }
+
+    /** Opens the picker for the recipe this row is made from (RC-121), and loads the recipes again: they may have changed. */
+    fun openLinkPicker(key: Long) {
+        _uiState.update { it.copy(linkingKey = key) }
+        loadRecipes()
+    }
+
+    /** Closes the picker without picking. */
+    fun closeLinkPicker() = _uiState.update { it.copy(linkingKey = null) }
+
+    /**
+     * Makes the row the picker is open for from the recipe [recipeId], and
+     * closes the picker. A row without a name gets the recipe's title. Does
+     * nothing for a recipe that would make a loop: the picker says why.
+     */
+    fun linkIngredient(recipeId: String) {
+        val state = _uiState.value
+        val key = state.linkingKey ?: return
+        val recipe = state.recipes?.firstOrNull { it.id == recipeId } ?: return
+        if (linkChoices(state.recipes, state.recipeId).none { it.id == recipeId && !it.makesLoop }) return
+        closeLinkPicker()
+        edit(FormField.Ingredient(key, IngredientPart.Link), FormField.Ingredient(key, IngredientPart.Name), FormField.Ingredients) {
+            copy(
+                ingredients = ingredients.map {
+                    if (it.key != key) {
+                        it
+                    } else {
+                        // Its allergens too, so that saving warns about labels they contradict.
+                        it.copy(name = it.name.ifBlank { recipe.title }, recipeId = recipe.id, linkedAllergens = recipe.containedAllergens())
+                    }
+                },
+            )
+        }
+    }
+
+    /** Makes the row a plain ingredient again; its name, amount and note stay. */
+    fun unlinkIngredient(key: Long) = editIngredient(key, IngredientPart.Link) { copy(recipeId = null, linkedAllergens = emptyList()) }
 
     fun addIngredient() = _uiState.update { it.copy(ingredients = it.ingredients + IngredientDraft(nextKey++)) }
 
@@ -749,7 +806,7 @@ class RecipeFormViewModel(
         val key = saveKey.updateAndGet { it.copy(attempt = it.attempt + 1) }
         val saved = if (base == null) repository.createRecipe(recipe, key) else repository.updateRecipe(recipe, key)
         stored = saved.copy(images = base?.images.orEmpty())
-        _uiState.update { it.copy(editing = true, baseline = state.draft.content.copy(photos = storedPhotos())) }
+        _uiState.update { it.copy(editing = true, recipeId = saved.id, baseline = state.draft.content.copy(photos = storedPhotos())) }
         if (draftRecipeId.value != saved.id && _uiState.value.hasChanges) moveDraftTo(saved.id)
     }
 
@@ -899,7 +956,14 @@ class RecipeFormViewModel(
             nextPhotoKey = 0
             // Another recipe from here on, even if the last one's save was stored after all.
             saveKey.value = newSaveKey()
-            _uiState.update { freshForm().copy(baseline = it.baseline, knownTags = it.knownTags) }
+            _uiState.update {
+                freshForm().copy(
+                    baseline = it.baseline,
+                    knownTags = it.knownTags,
+                    recipes = it.recipes,
+                    recipesError = it.recipesError,
+                )
+            }
         }
     }
 
@@ -957,6 +1021,7 @@ private fun fieldOf(error: FieldError, keys: RowKeys): FormField? {
             "quantity" -> IngredientPart.Quantity
             "unit" -> IngredientPart.Unit
             "note" -> IngredientPart.Note
+            "recipeId" -> IngredientPart.Link
             else -> IngredientPart.Name
         }
         return FormField.Ingredient(key, part)
