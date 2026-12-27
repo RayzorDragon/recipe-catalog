@@ -32,6 +32,7 @@ kotlin {
             implementation(libs.kotlinx.serialization.json)
             implementation(libs.koin.core)
             implementation(libs.koin.compose)
+            implementation(libs.coil.compose)
         }
         getByName("androidHostTest").dependencies {
             implementation(libs.koin.test)

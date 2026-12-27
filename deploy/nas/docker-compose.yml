@@ -48,14 +48,20 @@ services:
       # The Firebase project the apps sign in to. Without it, reads work and
       # every route that needs sign-in answers 401.
       FIREBASE_PROJECT_ID: ${FIREBASE_PROJECT_ID:-}
+      # Recipe photos (RC-29): the images folder mounted below.
+      IMAGES_DIR: /images
       DATABASE_URL: jdbc:postgresql://db:5432/recipe_catalog
       DATABASE_USER: recipe_catalog
       DATABASE_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env (see README.md)}
     depends_on:
       db:
         condition: service_healthy
-    # No published ports and no volumes: only cloudflared can reach it, and it
-    # sees nothing on the NAS. The image's HEALTHCHECK reports its state.
+    volumes:
+      # The one NAS folder it can see. update.sh creates it and lets the
+      # image's user write to it. A plain folder, not a Docker volume, so Hyper
+      # Backup can copy it.
+      - ./images:/images
+    # No published ports: only cloudflared can reach it. The image's HEALTHCHECK reports its state.
     networks: [internal]
     read_only: true
     tmpfs: [/tmp]

@@ -210,6 +210,16 @@
       "text": "• %1$s",
       "status": "needs review"
     },
+    "recipes/recipe_photo_position": {
+      "english": "%1$s of %2$s",
+      "text": "%1$s sa %2$s",
+      "status": "needs review"
+    },
+    "recipes/recipe_photo_position_spoken": {
+      "english": "Photo %1$s of %2$s",
+      "text": "Larawan %1$s sa %2$s",
+      "status": "needs review"
+    },
     "recipes/recipe_ingredients_heading": {
       "english": "Ingredients",
       "text": "Mga Sangkap",
@@ -348,6 +358,21 @@
     "recipes/recipe_language": {
       "english": "Language: %1$s",
       "text": "Wika: %1$s",
+      "status": "needs review"
+    },
+    "recipes/recipe_languages_pair": {
+      "english": "%1$s · %2$s",
+      "text": "%1$s · %2$s",
+      "status": "needs review"
+    },
+    "recipes/recipe_languages_spoken": {
+      "english": "Available in %1$s",
+      "text": "Available sa %1$s",
+      "status": "needs review"
+    },
+    "recipes/recipe_languages_spoken_pair": {
+      "english": "%1$s, %2$s",
+      "text": "%1$s, %2$s",
       "status": "needs review"
     },
     "recipes/new_recipe_open": {
@@ -1293,21 +1318,6 @@
     "settings/settings_language_phone": {
       "english": "Same as phone",
       "text": "Kapareho ng phone",
-      "status": "needs review"
-    },
-    "recipes/recipe_languages_pair": {
-      "english": "%1$s · %2$s",
-      "text": "%1$s · %2$s",
-      "status": "needs review"
-    },
-    "recipes/recipe_languages_spoken": {
-      "english": "Available in %1$s",
-      "text": "Available sa %1$s",
-      "status": "needs review"
-    },
-    "recipes/recipe_languages_spoken_pair": {
-      "english": "%1$s, %2$s",
-      "text": "%1$s, %2$s",
       "status": "needs review"
     }
   }

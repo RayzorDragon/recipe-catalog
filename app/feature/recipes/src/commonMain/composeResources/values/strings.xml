@@ -53,6 +53,13 @@
     <!-- One line of a bulleted list. %1$s is the text, e.g. “stand mixer”. Usually stays the same in every language. -->
     <string name="list_bullet_item">• %1$s</string>
 
+    <!-- Recipe photos (RC-29) -->
+
+    <!-- Small counter on a recipe’s photos, as in “1 of 4”. %1$s is the photo being shown, %2$s how many there are. Keep it very short, about 10 letters. -->
+    <string name="recipe_photo_position">%1$s of %2$s</string>
+    <!-- Screen readers say this for the counter on a recipe’s photos. %1$s is the photo being shown, %2$s how many there are. -->
+    <string name="recipe_photo_position_spoken">Photo %1$s of %2$s</string>
+
     <!-- Recipe ingredients (RC-19) -->
 
     <!-- Heading above a recipe’s ingredients. -->

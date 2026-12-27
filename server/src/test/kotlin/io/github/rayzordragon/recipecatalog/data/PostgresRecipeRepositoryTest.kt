@@ -1,7 +1,9 @@
 package io.github.rayzordragon.recipecatalog.data
 
 import io.github.rayzordragon.recipecatalog.Ingredient
+import io.github.rayzordragon.recipecatalog.MAX_RECIPE_IMAGES
 import io.github.rayzordragon.recipecatalog.Recipe
+import io.github.rayzordragon.recipecatalog.RecipeImage
 import io.github.rayzordragon.recipecatalog.RecipeReference
 import io.github.rayzordragon.recipecatalog.RecipeSource
 import io.github.rayzordragon.recipecatalog.SaveKey
@@ -842,5 +844,49 @@ class PostgresRecipeRepositoryTest {
 
         assertEquals(mapOf("es" to caldo), recipes.translations("brodo"))
         assertEquals(brodo.copy(title = "Chicken broth", version = 2, translationLanguages = listOf("es")), recipes.byId("brodo"))
+    }
+
+    @Test
+    fun addImage_several_areReadInTheOrderAddedWithoutANewVersion() = withRepository { recipes ->
+        val id = sampleRecipes.first().id
+        val cover = RecipeImage("cover", altText = "A tall stack")
+        val second = RecipeImage("second")
+
+        val results = listOf(cover, second).map { recipes.addImage(id, it) }
+
+        val expected = sampleRecipes.first().copy(images = listOf(cover, second))
+        assertEquals(listOf(AddImageResult.Added, AddImageResult.Added), results)
+        assertEquals(expected, recipes.byId(id))
+        assertEquals(listOf(expected) + sampleRecipes.drop(1), recipes.all())
+    }
+
+    @Test
+    fun addImage_manyAtOnce_stopsAtTheMostARecipeCanHave() = withRepository { recipes ->
+        val id = sampleRecipes.first().id
+
+        val results = coroutineScope {
+            (1..MAX_RECIPE_IMAGES + 2).map { async { recipes.addImage(id, RecipeImage("image-$it")) } }.awaitAll()
+        }
+
+        assertEquals(MAX_RECIPE_IMAGES, results.count { it == AddImageResult.Added })
+        assertEquals(2, results.count { it == AddImageResult.Full })
+        assertEquals(MAX_RECIPE_IMAGES, recipes.byId(id)?.images?.size)
+    }
+
+    @Test
+    fun addImage_noSuchRecipe_saysMissing() = withRepository { recipes ->
+        val result = recipes.addImage("no-such-recipe", RecipeImage("cover"))
+
+        assertEquals(AddImageResult.Missing, result)
+    }
+
+    @Test
+    fun save_recipeWithImages_keepsTheStoredOnes() = withRepository { recipes ->
+        val recipe = sampleRecipes.first()
+        recipes.addImage(recipe.id, RecipeImage("cover"))
+
+        recipes.save(recipe.copy(images = listOf(RecipeImage("made-up"))))
+
+        assertEquals(listOf(RecipeImage("cover")), recipes.byId(recipe.id)?.images)
     }
 }

@@ -1,6 +1,8 @@
 package io.github.rayzordragon.recipecatalog
 
 import io.github.rayzordragon.recipecatalog.data.DatabaseConfig
+import io.github.rayzordragon.recipecatalog.data.FolderImageStore
+import io.github.rayzordragon.recipecatalog.data.ImageStore
 import io.github.rayzordragon.recipecatalog.data.PostgresRecipeRepository
 import io.github.rayzordragon.recipecatalog.data.PostgresUserRepository
 import io.github.rayzordragon.recipecatalog.data.RecipeRepository
@@ -28,7 +30,13 @@ fun main() {
     val recipes = PostgresRecipeRepository(dataSource)
     embeddedServer(Netty, port = port, host = "0.0.0.0") {
         monitor.subscribe(ApplicationStopped) { dataSource.close() }
-        module(recipes, PostgresUserRepository(dataSource), RateLimitConfig.fromEnvironment(), FirebaseAuthConfig.fromEnvironment())
+        module(
+            recipes,
+            PostgresUserRepository(dataSource),
+            RateLimitConfig.fromEnvironment(),
+            FirebaseAuthConfig.fromEnvironment(),
+            FolderImageStore.fromEnvironment(),
+        )
     }.start(wait = true)
 }
 
@@ -48,6 +56,7 @@ fun Application.module(
     users: UserRepository,
     rateLimits: RateLimitConfig = RateLimitConfig(),
     auth: FirebaseAuthConfig = FirebaseAuthConfig(projectId = null),
+    images: ImageStore? = null,
 ) {
     install(ContentNegotiation) {
         json()
@@ -56,5 +65,5 @@ fun Application.module(
     installErrorResponses()
     installRateLimits(rateLimits)
     installFirebaseAuth(auth)
-    routing { serverRoutes(recipes, users, auth) }
+    routing { serverRoutes(recipes, users, images, auth) }
 }

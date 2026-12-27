@@ -15,6 +15,8 @@ kotlin {
             implementation(libs.ktor.clientContentNegotiation)
             implementation(libs.ktor.serializationKotlinxJson)
             implementation(libs.androidx.datastore.preferencesCore)
+            implementation(libs.coil.core)
+            implementation(libs.coil.networkKtor)
         }
         androidMain.dependencies {
             implementation(libs.ktor.clientOkhttp)

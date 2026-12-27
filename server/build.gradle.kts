@@ -27,6 +27,7 @@ dependencies {
     implementation(libs.flyway.postgresql)
     implementation(libs.hikaricp)
     implementation(libs.postgresql)
+    implementation(libs.metadataExtractor)
     testImplementation(libs.ktor.serverTestHost)
     testImplementation(libs.ktor.clientContentNegotiation)
     testImplementation(libs.kotlin.testJunit)
@@ -45,5 +46,11 @@ tasks.named<JavaExec>("run") {
     environment(
         "DATABASE_USER",
         providers.environmentVariable("DATABASE_USER").orElse("recipe_catalog").get(),
+    )
+    // Recipe photos (RC-29) go in a git-ignored folder.
+    environment(
+        "IMAGES_DIR",
+        providers.environmentVariable("IMAGES_DIR")
+            .orElse(rootProject.file("deploy/dev/images").path).get(),
     )
 }

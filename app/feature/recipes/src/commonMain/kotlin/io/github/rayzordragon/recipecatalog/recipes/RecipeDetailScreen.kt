@@ -1,10 +1,11 @@
 package io.github.rayzordragon.recipecatalog.recipes
 
-import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
@@ -29,6 +30,7 @@ import androidx.compose.ui.text.TextLinkStyles
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.withLink
+import androidx.compose.ui.unit.Dp
 import io.github.rayzordragon.recipecatalog.Recipe
 import io.github.rayzordragon.recipecatalog.RecipeSource
 import io.github.rayzordragon.recipecatalog.designsystem.BackButton
@@ -94,19 +96,20 @@ fun RecipeDetailScreen(
             )
         },
     ) { padding ->
-        Box(Modifier.fillMaxSize().padding(padding)) {
+        BoxWithConstraints(Modifier.fillMaxSize().padding(padding)) {
+            val halfHeight = maxHeight / 2
             when (uiState) {
                 RecipeDetailUiState.Loading -> LoadingState(stringResource(Res.string.recipe_detail_loading))
                 is RecipeDetailUiState.Error -> LoadError(uiState.error, LoadSubject.Recipe, onRetry)
-                is RecipeDetailUiState.Success -> RecipeContent(uiState, onScale, onOpenRecipe)
+                is RecipeDetailUiState.Success -> RecipeContent(uiState, maxPhotoHeight = halfHeight, onScale, onOpenRecipe)
             }
         }
     }
 }
 
 /**
- * The recipe's content: the languages it can be read in when there's more
- * than one (RC-74), how many it serves, how long it takes and the
+ * The recipe's content: its photos, if any (RC-29), the languages it can be
+ * read in when there's more than one (RC-74), how many it serves, how long it takes and the
  * language it's written in (by name, RC-108), its dietary labels and
  * allergens (RC-31), the special equipment it needs, its ingredient list and numbered steps, its text, and its
  * notes and source, and the recipes that use it. Sections the recipe has no
@@ -117,6 +120,23 @@ fun RecipeDetailScreen(
 @Composable
 private fun RecipeContent(
     state: RecipeDetailUiState.Success,
+    maxPhotoHeight: Dp,
+    onScale: (RecipeScale) -> Unit,
+    onOpenRecipe: (recipeId: String) -> Unit,
+) {
+    val recipe = state.recipe
+    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
+        if (recipe.images.isNotEmpty()) {
+            PhotoGallery(recipe.images, recipe.title, maxPhotoHeight, Modifier.padding(bottom = MaterialTheme.spacing.small))
+        }
+        RecipeText(state, onScale, onOpenRecipe)
+    }
+}
+
+/** Everything in [RecipeContent] but the photos, which reach the screen's edges. */
+@Composable
+private fun RecipeText(
+    state: RecipeDetailUiState.Success,
     onScale: (RecipeScale) -> Unit,
     onOpenRecipe: (recipeId: String) -> Unit,
 ) {
@@ -125,8 +145,7 @@ private fun RecipeContent(
     val scale = state.scale
     Column(
         modifier = Modifier
-            .fillMaxSize()
-            .verticalScroll(rememberScrollState())
+            .fillMaxWidth()
             .padding(horizontal = MaterialTheme.spacing.medium, vertical = MaterialTheme.spacing.small),
     ) {
         if (state.availableLanguages.size > 1) {

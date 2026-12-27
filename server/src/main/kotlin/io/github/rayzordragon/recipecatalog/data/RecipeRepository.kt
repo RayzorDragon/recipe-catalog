@@ -2,7 +2,9 @@ package io.github.rayzordragon.recipecatalog.data
 
 import io.github.rayzordragon.recipecatalog.DietaryLabel
 import io.github.rayzordragon.recipecatalog.Ingredient
+import io.github.rayzordragon.recipecatalog.MAX_RECIPE_IMAGES
 import io.github.rayzordragon.recipecatalog.Recipe
+import io.github.rayzordragon.recipecatalog.RecipeImage
 import io.github.rayzordragon.recipecatalog.RecipeReference
 import io.github.rayzordragon.recipecatalog.RecipeSource
 import io.github.rayzordragon.recipecatalog.SaveKey
@@ -27,6 +29,7 @@ import org.jetbrains.exposed.v1.jdbc.Database
 import org.jetbrains.exposed.v1.jdbc.andWhere
 import org.jetbrains.exposed.v1.jdbc.batchInsert
 import org.jetbrains.exposed.v1.jdbc.deleteWhere
+import org.jetbrains.exposed.v1.jdbc.insert
 import org.jetbrains.exposed.v1.jdbc.select
 import org.jetbrains.exposed.v1.jdbc.selectAll
 import org.jetbrains.exposed.v1.jdbc.transactions.TransactionManager
@@ -51,7 +54,8 @@ interface RecipeRepository {
      * equipment once, tags trimmed, lower-case and once each.
      * [Recipe.usedIn] and [Ingredient.linkedAllergens] are ignored: they're
      * read from the other recipes. So is [Recipe.translationLanguages]:
-     * translations are kept as they are ([saveTranslation]).
+     * translations are kept as they are ([saveTranslation]). And so is
+     * [Recipe.images]: photos are added with [addImage].
      *
      * An ingredient's [Ingredient.recipeId] must name a recipe that exists, or
      * the save fails and nothing is written. Self-links and loops aren't
@@ -103,7 +107,17 @@ interface RecipeRepository {
      * recipe: its version stays the same.
      */
     suspend fun saveTranslation(id: String, language: String, translation: RecipeTranslation)
+
+    /**
+     * Adds [image] as recipe [id]'s last photo (RC-29); its first one is the
+     * cover. The photo itself is in the [ImageStore]. Like a translation, it
+     * isn't a save of the recipe: its version stays the same.
+     */
+    suspend fun addImage(id: String, image: RecipeImage): AddImageResult
 }
+
+/** What [RecipeRepository.addImage] did: [Full] when the recipe has [MAX_RECIPE_IMAGES], [Missing] when there's no such recipe. */
+enum class AddImageResult { Added, Full, Missing }
 
 /** What [RecipeRepository.update] did. */
 enum class UpdateResult { Saved, Stale, Missing }
@@ -187,6 +201,15 @@ private object TranslationsTable : Table("recipe_translations") {
     override val primaryKey = PrimaryKey(recipeId, language)
 }
 
+/** The `recipe_images` table, created by the V19 migration. */
+private object ImagesTable : Table("recipe_images") {
+    val id = text("id")
+    val recipeId = text("recipe_id")
+    val position = integer("position")
+    val altText = text("alt_text").nullable()
+    override val primaryKey = PrimaryKey(id)
+}
+
 class PostgresRecipeRepository(dataSource: DataSource) : RecipeRepository {
     private val database = Database.connect(dataSource)
 
@@ -197,6 +220,7 @@ class PostgresRecipeRepository(dataSource: DataSource) : RecipeRepository {
         val tags = tagsByRecipe()
         val usedIn = usedInByRecipe()
         val translationLanguages = translationLanguagesByRecipe()
+        val images = imagesByRecipe()
         val rows = RecipesTable.selectAll()
         if (tag != null) {
             rows.andWhere { RecipesTable.id inSubQuery TagsTable.select(TagsTable.recipeId).where { TagsTable.tag eq tag } }
@@ -214,6 +238,7 @@ class PostgresRecipeRepository(dataSource: DataSource) : RecipeRepository {
                     tags[id].orEmpty(),
                     usedIn[id].orEmpty(),
                     translationLanguages[id].orEmpty(),
+                    images[id].orEmpty(),
                 )
             }
     }
@@ -229,6 +254,7 @@ class PostgresRecipeRepository(dataSource: DataSource) : RecipeRepository {
                 tagsByRecipe(id)[id].orEmpty(),
                 usedInByRecipe(id)[id].orEmpty(),
                 translationLanguagesByRecipe(id)[id].orEmpty(),
+                imagesByRecipe(id)[id].orEmpty(),
             )
     }
 
@@ -384,6 +410,32 @@ class PostgresRecipeRepository(dataSource: DataSource) : RecipeRepository {
         }
     }
 
+    override suspend fun addImage(id: String, image: RecipeImage): AddImageResult = query {
+        // The row lock makes two uploads for one recipe wait in turn, so each gets its own position.
+        if (lockedSave(id) == null) return@query AddImageResult.Missing
+        val count = ImagesTable.selectAll().where { ImagesTable.recipeId eq id }.count()
+        if (count >= MAX_RECIPE_IMAGES) return@query AddImageResult.Full
+        ImagesTable.insert {
+            it[ImagesTable.id] = image.id
+            it[recipeId] = id
+            it[position] = count.toInt()
+            it[altText] = image.altText
+        }
+        AddImageResult.Added
+    }
+
+    /** Photos in order, grouped by recipe id: for one recipe, or all if [onlyRecipeId] is null. */
+    private fun imagesByRecipe(onlyRecipeId: String? = null): Map<String, List<RecipeImage>> {
+        val rows = if (onlyRecipeId == null) {
+            ImagesTable.selectAll()
+        } else {
+            ImagesTable.selectAll().where { ImagesTable.recipeId eq onlyRecipeId }
+        }
+        return rows
+            .orderBy(ImagesTable.recipeId to SortOrder.ASC, ImagesTable.position to SortOrder.ASC)
+            .groupBy({ it[ImagesTable.recipeId] }, { RecipeImage(it[ImagesTable.id], it[ImagesTable.altText]) })
+    }
+
     /** Ingredients in list order, grouped by recipe id: for one recipe, or all if [onlyRecipeId] is null. */
     private fun ingredientsByRecipe(onlyRecipeId: String? = null): Map<String, List<Ingredient>> {
         val rows = if (onlyRecipeId == null) {
@@ -501,6 +553,7 @@ class PostgresRecipeRepository(dataSource: DataSource) : RecipeRepository {
         tags: List<String>,
         usedIn: List<RecipeReference>,
         translationLanguages: List<String>,
+        images: List<RecipeImage>,
     ) = Recipe(
         id = this[RecipesTable.id],
         title = this[RecipesTable.title],
@@ -522,6 +575,7 @@ class PostgresRecipeRepository(dataSource: DataSource) : RecipeRepository {
         totalMinutes = this[RecipesTable.totalMinutes],
         tags = tags,
         dietaryLabels = this[RecipesTable.dietaryLabels],
+        images = images,
         usedIn = usedIn,
         version = this[RecipesTable.version],
     )

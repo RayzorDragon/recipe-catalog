@@ -222,7 +222,7 @@ private fun NoMatches(message: String, onClearFilter: () -> Unit, modifier: Modi
 private fun RecipeList(recipes: List<Recipe>, onRecipeClick: (Recipe) -> Unit) {
     LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = MaterialTheme.spacing.floatingButtonClearance)) {
         items(recipes, key = { it.id }) { recipe ->
-            ListItem(modifier = Modifier.clickable { onRecipeClick(recipe) }) {
+            ListItem(modifier = Modifier.clickable { onRecipeClick(recipe) }, leadingContent = { RecipeThumbnail(recipe) }) {
                 Text(recipe.title)
             }
             HorizontalDivider()
