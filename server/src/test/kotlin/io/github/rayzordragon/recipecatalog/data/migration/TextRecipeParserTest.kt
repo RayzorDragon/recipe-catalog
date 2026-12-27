@@ -1,8 +1,8 @@
 package io.github.rayzordragon.recipecatalog.data.migration
 
 import io.github.rayzordragon.recipecatalog.Ingredient
-import io.github.rayzordragon.recipecatalog.sampleRecipeTexts
-import io.github.rayzordragon.recipecatalog.sampleRecipes
+import io.github.rayzordragon.recipecatalog.data.sampleRecipeTexts
+import io.github.rayzordragon.recipecatalog.data.sampleRecipes
 import kotlin.test.*
 
 class TextRecipeParserTest {

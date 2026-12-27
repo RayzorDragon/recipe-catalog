@@ -181,7 +181,13 @@ Everything app-side was in one module, `:app:shared`, until a second feature exi
    Moving between features goes through navigation (ADR 5). `data` uses no UI. *Checked by `ArchitectureTest`.*
 3. **A new feature is a new module** under `app/feature/`: a build file that applies `recipecatalog.app-feature`, a line in `settings.gradle.kts`, and its keys, entries and Koin module added in `:app:shared`. The iOS framework exports only `:app:platform`, whose types Swift uses by name; export another module only when Swift needs it. *History:* features were packages inside `:app:shared` until a second one existed (RC-113 chose that trigger; RC-114 did the split).
 4. **`:core` is the contract.** It holds the serializable API models and pure logic both sides need, such as validation rules for add/edit, so app and server reject the same input. It never holds Compose, Ktor, database or platform code. *Checked by `ArchitectureTest`, both imports and `core/build.gradle.kts` dependencies.*
-5. **The server stays one module**, with packages `routes/`, `service/` (when needed) and `data/`. Its files move into those packages the next time a server ticket touches them.
+5. **The server stays one module**, with these packages:
+   - The root package holds only `Application.kt`: the entry point, and the wiring in `module`.
+   - `routes/` holds everything about HTTP: the routes (`Routes.kt`), reading requests, error answers, sign-in checks, rate limits and request logging.
+   - `service/` comes with the first logic that needs it.
+   - `data/` holds the repositories, the database setup and the types they store, with the Kotlin migrations in `data/migration/`. It never imports from `routes/` or uses Ktor's server API. *Checked by `ArchitectureTest`.*
+
+   Tests are in the same package as what they test. Test data and fakes that several packages use sit with the type they stand in for.
 
 ### Alternatives considered
 
