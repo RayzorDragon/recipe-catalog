@@ -7,6 +7,7 @@ import io.github.rayzordragon.recipecatalog.FieldError
 import io.github.rayzordragon.recipecatalog.FieldErrorCode
 import io.github.rayzordragon.recipecatalog.INVALID_LANGUAGE_MESSAGE
 import io.github.rayzordragon.recipecatalog.PreferredLanguage
+import io.github.rayzordragon.recipecatalog.data.ImageStore
 import io.github.rayzordragon.recipecatalog.data.RecipeRepository
 import io.github.rayzordragon.recipecatalog.data.UpdateResult
 import io.github.rayzordragon.recipecatalog.data.UserRepository
@@ -22,17 +23,17 @@ import io.ktor.server.routing.*
 import java.util.UUID
 
 /** Everything the server answers: the API ([apiRoutes]), `/` and `/health`. */
-fun Route.serverRoutes(recipes: RecipeRepository, users: UserRepository, auth: FirebaseAuthConfig) {
+fun Route.serverRoutes(recipes: RecipeRepository, users: UserRepository, images: ImageStore?, auth: FirebaseAuthConfig) {
     get("/") {
         call.respondText("Hello, Ktor!")
     }
     get("/health") {
         call.respondText("OK")
     }
-    route(API_V1_PATH) { apiRoutes(recipes, users, auth) }
+    route(API_V1_PATH) { apiRoutes(recipes, users, images, auth) }
     // The same routes without the version, for apps released before RC-111. The
     // request log shows whether any still call them; remove them once none do.
-    apiRoutes(recipes, users, auth)
+    apiRoutes(recipes, users, images, auth)
 }
 
 /**
@@ -40,7 +41,8 @@ fun Route.serverRoutes(recipes: RecipeRepository, users: UserRepository, auth: F
  * `/health` isn't among them, so it stays unlimited: Docker's health check calls
  * it every few seconds.
  */
-private fun Route.apiRoutes(recipes: RecipeRepository, users: UserRepository, auth: FirebaseAuthConfig) {
+private fun Route.apiRoutes(recipes: RecipeRepository, users: UserRepository, images: ImageStore?, auth: FirebaseAuthConfig) {
+    rateLimitImages { imageRoutes(images) }
     rateLimitReads {
         get("/recipes") {
             // ?tag= filters by one tag, matched like stored tags ("Dessert " finds "dessert").
@@ -102,6 +104,7 @@ private fun Route.apiRoutes(recipes: RecipeRepository, users: UserRepository, au
                 UpdateResult.Missing -> call.respond(HttpStatusCode.NotFound)
             }
         }
+        imageUploadRoute(recipes, images)
         put("/me/preferred-language") {
             // RC-73: the app sends its language when the user sets or changes it.
             val language = call.receive<PreferredLanguage>().preferredLanguage

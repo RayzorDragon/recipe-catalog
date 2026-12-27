@@ -15,14 +15,15 @@ Files in this folder:
 | --- | --- |
 | `docker-compose.yml` | The `db` (Postgres 18), `server` (GHCR image) and `cloudflared` containers. |
 | `.env.example` | Template for `.env`, which holds the tunnel token and the database password. `.env` is git-ignored. |
-| `update.sh` | Pulls new images and restarts changed containers. Run weekly by DSM. |
+| `update.sh` | Creates the photo folder, pulls new images and restarts changed containers. Run weekly by DSM. |
 | `backup-db.sh` | Writes a `pg_dump` of the database to `backups/db/`. Run nightly by DSM. |
 | `restore-check.sh` | Restores a dump into a throwaway Postgres and lists its recipes. For restore tests. |
 
 ## Isolation
 
-- **No ports and no shared folders.** No NAS folder is mounted into any
-  container, so they can't read personal shares, and nothing listens on the LAN.
+- **No ports, and one folder.** The only NAS folder mounted into a container is
+  the project's own `images/`, where the server keeps recipe photos, so they
+  can't read personal shares, and nothing listens on the LAN.
   The database keeps its files in `db-data`, a Docker volume of its own.
 - **Network.** The server and the database are only on `internal`, a Docker
   network with no route out. `cloudflared` is on `internal` and `egress`, so it
@@ -36,9 +37,9 @@ Files in this folder:
 - **No CI on the NAS.** GitHub Actions publishes the image to GHCR; the NAS only
   pulls it. There's no self-hosted runner and no inbound deploy hook.
 
-The server stays stateless and reads its config from environment variables
+The server keeps nothing inside its container and reads its config from environment variables
 (`DATABASE_URL`, `DATABASE_USER`, `DATABASE_PASSWORD`, `PORT`, `LOG_LEVEL`,
-`CLIENT_IP_HEADER`, `FIREBASE_PROJECT_ID`), so
+`CLIENT_IP_HEADER`, `FIREBASE_PROJECT_ID`, `IMAGES_DIR`), so
 the same image can move to Google Cloud Run with a managed Postgres later
 without changes. On start it creates or updates the database tables itself
 (Flyway migrations in `server/src/main/resources/db/migration`).
@@ -85,11 +86,19 @@ has the current path.
    Keep this file off shared or synced folders. Keep it plain ASCII: DSM's
    Text Editor may save in another encoding and break other characters. (File Station can't create
    text files; upload one made on your Mac, or use SSH.)
-4. In **Container Manager → Project → Create**, set the path to that folder and
+4. Create the folder `images` next to them, for recipe photos, and let the
+   server's user write to it. As root, over SSH or as a one-off Task Scheduler
+   script:
+
+   ```bash
+   mkdir -p /volume1/docker/recipe-catalog/images && chown 10001:10001 /volume1/docker/recipe-catalog/images
+   ```
+
+5. In **Container Manager → Project → Create**, set the path to that folder and
    choose **Use existing docker-compose.yml**. Skip the Web Station portal step.
-5. Build. `db` starts first and turns **healthy**, then `server` (about 20
+6. Build. `db` starts first and turns **healthy**, then `server` (about 20
    seconds), then `cloudflared` connects.
-6. In the Cloudflare dashboard the tunnel should show **Healthy**. Check from
+7. In the Cloudflare dashboard the tunnel should show **Healthy**. Check from
    any machine:
 
    ```bash
@@ -115,6 +124,16 @@ database):
 To check which server is running, run the database backup (section 5) by
 hand: it fails with "no recipes table data" while the old server is still in
 place.
+
+### Adding recipe photos to an existing project
+
+Projects from before RC-29 have no folder for photos. Until this is done the
+server works as before but refuses photo uploads (503):
+
+1. Upload the new `docker-compose.yml` and `update.sh` over the old ones.
+2. Run the `recipe-catalog update` task (section 3) once by hand. It creates
+   `images/`, lets the server write to it, and restarts the server.
+3. Add `docker/recipe-catalog/images` to the Hyper Backup task (section 6).
 
 ## 3. Keep it updated (DSM Task Scheduler)
 
@@ -178,9 +197,9 @@ before upload. Install **Hyper Backup** from Package Center, then
    S3-compatible service such as Backblaze B2 (server `s3.<region>.backblazeb2.com`
    and an application key limited to one bucket). Either is fine for a few
    megabytes of dumps; C2 needs no extra account setup, B2 is pay-per-use.
-2. **Folders:** `docker/recipe-catalog/backups`. Leave out the rest of the
+2. **Folders:** `docker/recipe-catalog/backups` and
+   `docker/recipe-catalog/images` (recipe photos). Leave out the rest of the
    project folder: `.env` holds secrets, and the compose files are in git.
-   When recipe images arrive (RC-29), add their folder here too.
 3. **Backup settings:**
    - **Enable client-side encryption** and set a password. Hyper Backup then
      offers an encryption key file (`.pem`): save it.
@@ -230,7 +249,9 @@ docker compose exec -T db createdb -U recipe_catalog recipe_catalog
 docker compose exec -T db pg_restore -U recipe_catalog -d recipe_catalog --no-owner --exit-on-error < /path/to/recipe_catalog-<time>.dump
 ```
 
-Run these from `docker/recipe-catalog` as root, then start `server` again.
+Run these from `docker/recipe-catalog` as root. Restore the photos too: copy
+`images/` back from the same Hyper Backup version, then run
+`chown -R 10001:10001 images`. Then start `server` again.
 
 ## 8. The apps' server address
 
@@ -280,6 +301,10 @@ emulator, `localhost:8080` on the iOS simulator).
 - **`server` logs "password authentication failed":** `POSTGRES_PASSWORD` in
   `.env` changed after the database was created. Put the original back.
 
+- **`server` logs "Can't write to IMAGES_DIR":** the `images` folder belongs to
+  another user. Run the update task by hand; it sets the owner.
+- **`server` doesn't start with "bind mount failed":** the `images` folder is
+  missing. Run the update task by hand; it creates it.
 - **`cloudflared` exits right away:** the token in `.env` is missing or wrong.
   The project won't start at all without `TUNNEL_TOKEN`.
 - **Tunnel healthy but the hostname returns 502:** the published application's

@@ -13,7 +13,9 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.repeatOnLifecycle
+import coil3.compose.setSingletonImageLoaderFactory
 import io.github.rayzordragon.recipecatalog.account.accountModule
+import io.github.rayzordragon.recipecatalog.data.PhotoLoaderFactory
 import io.github.rayzordragon.recipecatalog.data.SettingsRepository
 import io.github.rayzordragon.recipecatalog.data.ThemeMode
 import io.github.rayzordragon.recipecatalog.data.dataModule
@@ -76,6 +78,8 @@ fun App(
     numberFormat: NumberFormat,
 ) {
     KoinApplication(application = { modules(appModules(apiBaseUrl, authService, settingsPath, languageNames, appLanguage, numberFormat)) }) {
+        val photoLoader = koinInject<PhotoLoaderFactory>()
+        setSingletonImageLoaderFactory(photoLoader::create)
         SyncPreferredLanguage()
         // The app root may read a repository directly: it knows every package (ADR 3).
         // Null until the settings file is read, a moment after launch.

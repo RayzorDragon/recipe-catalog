@@ -6,8 +6,8 @@
 #   docker build -t recipe-catalog-server server
 #
 # Config comes only from environment variables (DATABASE_URL, DATABASE_USER,
-# DATABASE_PASSWORD, PORT, LOG_LEVEL, CLIENT_IP_HEADER); recipes live in PostgreSQL and the
-# server keeps no state on disk, so the same image runs on the NAS and on
+# DATABASE_PASSWORD, PORT, LOG_LEVEL, CLIENT_IP_HEADER, IMAGES_DIR); recipes live in
+# PostgreSQL, and photos in the folder mounted at IMAGES_DIR, so the same image runs on the NAS and on
 # Cloud Run.
 
 FROM eclipse-temurin:21-jre-noble

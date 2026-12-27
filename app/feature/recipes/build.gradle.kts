@@ -8,6 +8,10 @@ kotlin {
         commonMain.dependencies {
             implementation(libs.androidx.navigationeventCompose)
             implementation(libs.reorderable)
+            implementation(libs.coil.compose)
+        }
+        commonTest.dependencies {
+            implementation(libs.coil.test)
         }
     }
 }

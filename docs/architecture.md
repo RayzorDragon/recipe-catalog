@@ -84,7 +84,7 @@ There is never a second, native navigation stack (ADR 5).
 
 ### Consequences
 
-- Most roadmap items are Tier 1, not views: image picking (RC-29), sharing, Credential Manager.
+- Most roadmap items are Tier 1, not views: image picking (RC-50), sharing, Credential Manager.
 - Compose 1.13 sizes embedded UIKit and SwiftUI views to their content without opt-in ([Compose 1.13](https://kotlinlang.org/docs/multiplatform/whats-new-compose-113.html)).
 - The first Tier 2 or 3 view adds `NativeViewFactory` and a parameter to `MainViewController`, the same way `ApiBaseUrl` is passed today.
 

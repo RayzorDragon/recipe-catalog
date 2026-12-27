@@ -1,6 +1,8 @@
 package io.github.rayzordragon.recipecatalog.data
 
+import io.github.rayzordragon.recipecatalog.MAX_RECIPE_IMAGES
 import io.github.rayzordragon.recipecatalog.Recipe
+import io.github.rayzordragon.recipecatalog.RecipeImage
 import io.github.rayzordragon.recipecatalog.SaveKey
 
 /** An in-memory [RecipeRepository] fake for route tests that don't need a database. */
@@ -26,6 +28,13 @@ class FakeRecipeRepository(initial: List<Recipe> = emptyList()) : RecipeReposito
         translations[id] = translations(id) + (language to translation)
     }
 
+    override suspend fun addImage(id: String, image: RecipeImage): AddImageResult {
+        val recipe = recipes[id] ?: return AddImageResult.Missing
+        if (recipe.images.size >= MAX_RECIPE_IMAGES) return AddImageResult.Full
+        recipes[id] = recipe.copy(images = recipe.images + image)
+        return AddImageResult.Added
+    }
+
     private val owners = HashMap<String, String?>()
 
     /** The form that added each recipe, and the one that saved it last (RC-126). */
@@ -39,7 +48,11 @@ class FakeRecipeRepository(initial: List<Recipe> = emptyList()) : RecipeReposito
             owners[recipe.id] = ownerId
             createdKeys[recipe.id] = key?.id
         }
-        recipes[recipe.id] = recipe.copy(version = (recipes[recipe.id]?.version ?: 0) + 1, canEdit = false)
+        recipes[recipe.id] = recipe.copy(
+            version = (recipes[recipe.id]?.version ?: 0) + 1,
+            canEdit = false,
+            images = recipes[recipe.id]?.images.orEmpty(),
+        )
         saveKeys[recipe.id] = key
     }
 

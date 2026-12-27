@@ -82,6 +82,12 @@ data class Recipe(
      */
     val dietaryLabels: List<String> = emptyList(),
     /**
+     * The recipe's photos in order (RC-29): the first is the cover, the rest
+     * the gallery. The server fills this in when reading and ignores it when
+     * saving: photos are uploaded apart from the recipe.
+     */
+    val images: List<RecipeImage> = emptyList(),
+    /**
      * The recipes with an ingredient made from this one ([Ingredient.recipeId]),
      * each once, in the order they were added. The server fills this in when
      * reading and ignores it when saving: it follows from the other recipes.

@@ -21,6 +21,9 @@ val READS = RateLimitName("reads")
  */
 val WRITES = RateLimitName("writes")
 
+/** Limit for loading photos (RC-29), per client IP: apart from [READS], since one screen of recipes loads many. */
+val IMAGES = RateLimitName("images")
+
 /**
  * How many requests one client may make a minute, and how to tell clients apart.
  * The limits are placeholders to tune once real traffic shows what's normal.
@@ -41,6 +44,7 @@ val WRITES = RateLimitName("writes")
 data class RateLimitConfig(
     val readsPerMinute: Int = 300,
     val writesPerMinute: Int = 60,
+    val imagesPerMinute: Int = 1200,
     val clientIpHeader: String? = null,
 ) {
     companion object {
@@ -51,7 +55,7 @@ data class RateLimitConfig(
 }
 
 /**
- * Installs the [READS] and [WRITES] limits. A client over a limit gets
+ * Installs the [READS], [IMAGES] and [WRITES] limits. A client over a limit gets
  * 429 Too Many Requests with a `Retry-After` header (seconds until it may
  * try again).
  */
@@ -59,6 +63,10 @@ fun Application.installRateLimits(config: RateLimitConfig) {
     install(RateLimit) {
         register(READS) {
             rateLimiter(limit = config.readsPerMinute, refillPeriod = 1.minutes)
+            requestKey { call -> call.clientIp(config.clientIpHeader) }
+        }
+        register(IMAGES) {
+            rateLimiter(limit = config.imagesPerMinute, refillPeriod = 1.minutes)
             requestKey { call -> call.clientIp(config.clientIpHeader) }
         }
         register(WRITES) {
@@ -72,6 +80,9 @@ fun Application.installRateLimits(config: RateLimitConfig) {
 
 /** Routes inside count against [READS]. */
 fun Route.rateLimitReads(build: Route.() -> Unit): Route = rateLimit(READS, build)
+
+/** Routes inside count against [IMAGES]. */
+fun Route.rateLimitImages(build: Route.() -> Unit): Route = rateLimit(IMAGES, build)
 
 /** Routes inside count against [WRITES]. */
 fun Route.rateLimitWrites(build: Route.() -> Unit): Route = rateLimit(WRITES, build)

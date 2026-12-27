@@ -3,7 +3,7 @@ package io.github.rayzordragon.recipecatalog
 import kotlinx.serialization.Serializable
 
 /**
- * The body of the API's 400, 409 and 429 responses (RC-68).
+ * The body of the API's 400, 409, 413, 415 and 429 responses (RC-68).
  *
  * Codes travel as text, so an app that doesn't know one added later can still
  * read the rest and show [message]. Never rename a code: apps in use know it
@@ -36,6 +36,15 @@ enum class ApiErrorCode(val message: String) {
 
     /** The recipe was saved since this edit started; [ApiError.current] is what's stored. */
     EDIT_CONFLICT("This recipe was saved somewhere else after you started editing."),
+
+    /** An uploaded photo is over [MAX_IMAGE_BYTES], or has too many pixels to handle (RC-29). */
+    IMAGE_TOO_LARGE("The photo is too large. It can be up to 10 MB and 50 megapixels."),
+
+    /** An uploaded photo is in a format the server doesn't take, or is damaged. */
+    UNSUPPORTED_IMAGE("The photo couldn't be read. Use a JPEG or PNG file."),
+
+    /** The recipe already has [MAX_RECIPE_IMAGES] photos. */
+    TOO_MANY_IMAGES("The recipe already has 10 photos, the most it can have."),
 
     TOO_MANY_REQUESTS("Too many requests. Wait a minute, then try again."),
     ;

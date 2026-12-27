@@ -16,15 +16,18 @@ name: Recipe detail - other cook's recipe - offers no edit
 
 # Up to 60 s: a cold launch on a busy CI runner can be slow (RC-119).
 - extendedWaitUntil:
-    visible: "Green Salad"
+    visible: "Buttermilk Pancakes"
     timeout: 60000
-    label: "List shows the other cook's recipe"
+    label: "List shows the recipes from the server"
 
 - runFlow:
     file: subflows/signInAsTestCook.yaml
     env:
       NAME: Test cook 1
 
+- scrollUntilVisible:
+    element: "Green Salad"
+    label: "Find the other cook's recipe"
 - tapOn:
     text: "Green Salad"
     label: "Open Green Salad"
