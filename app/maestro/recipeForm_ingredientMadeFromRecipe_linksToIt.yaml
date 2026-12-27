@@ -55,12 +55,12 @@ name: Recipe form - ingredient made from a recipe - links to it
     timeout: 15000
     label: "Row shows the linked recipe"
 - takeScreenshot: ingredientLinked
-- scrollUntilVisible:
-    element:
-      text: "Step 1"
-    direction: DOWN
+- runFlow: subflows/scrollToFirstStep.yaml
 - tapOn: "Step 1"
 - inputText: "Fill the crust and bake."
+- assertVisible:
+    text: "Fill the crust and bake."
+    label: "The step is filled in"
 - tapOn:
     text: "Save"
     label: "Save the new recipe"

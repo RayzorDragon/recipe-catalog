@@ -44,12 +44,12 @@ name: Recipe form - test cook - creates then edits a recipe
     direction: DOWN
 - tapOn: "Ingredient 1"
 - inputText: "Bread"
-- scrollUntilVisible:
-    element:
-      text: "Step 1"
-    direction: DOWN
+- runFlow: subflows/scrollToFirstStep.yaml
 - tapOn: "Step 1"
 - inputText: "Toast the bread."
+- assertVisible:
+    text: "Toast the bread."
+    label: "The step is filled in"
 - takeScreenshot: newRecipeFilledIn
 - tapOn:
     text: "Save"

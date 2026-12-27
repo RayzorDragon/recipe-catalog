@@ -1,0 +1,35 @@
+# Scrolls the recipe form from the ingredients to the first step, ready to tap.
+# On iOS it closes the keyboard first: while that's open, iOS can report fields
+# where they were before it opened, so the tap lands on empty space or on the
+# keyboard and the step is never typed (RC-121). Android reports them correctly,
+# and on CI's small screen its keyboard leaves no room to scroll up to the heading.
+appId: io.github.rayzordragon.recipecatalog
+---
+- runFlow:
+    when:
+      platform: iOS
+    commands:
+      - scrollUntilVisible:
+          element:
+            text: "Ingredients"
+          direction: UP
+      - tapOn:
+          text: "Ingredients"
+          label: "Close the keyboard"
+      - waitForAnimationToEnd:
+          timeout: 5000
+      - scrollUntilVisible:
+          element:
+            text: "Step 1"
+          direction: DOWN
+          centerElement: true
+- runFlow:
+    when:
+      platform: Android
+    commands:
+      - scrollUntilVisible:
+          element:
+            text: "Step 1"
+          direction: DOWN
+- waitForAnimationToEnd:
+    timeout: 5000
