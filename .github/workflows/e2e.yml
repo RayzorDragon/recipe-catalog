@@ -228,6 +228,9 @@ jobs:
       - name: Warm up sign-in and saving
         run: .github/scripts/warm-up-signed-in.sh
 
+      - name: Put the server ahead of the simulator
+        run: .github/scripts/prioritize-server.sh
+
       - name: Run the flows
         run: >-
           maestro --device "$SIMULATOR_UDID" test
