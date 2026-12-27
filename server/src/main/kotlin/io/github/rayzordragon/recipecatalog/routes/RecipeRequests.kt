@@ -8,7 +8,8 @@ import io.ktor.server.application.ApplicationCall
 import io.ktor.server.request.receive
 
 /**
- * Reads a recipe from the request body and checks it with [validate].
+ * Reads a recipe from the request body and checks it with [validate], as
+ * recipe [id], whatever id the body has.
  *
  * Returns the recipe if it's valid, as it will be stored ([normalized]):
  * duplicate equipment dropped and tags normalized. Otherwise responds 400 with
@@ -16,8 +17,8 @@ import io.ktor.server.request.receive
  *
  * `POST /recipes` (RC-45) and `PUT /recipes/{id}` (RC-46) call this.
  */
-suspend fun ApplicationCall.receiveValidRecipe(): Recipe? {
-    val recipe = receive<Recipe>()
+suspend fun ApplicationCall.receiveValidRecipe(id: String): Recipe? {
+    val recipe = receive<Recipe>().copy(id = id)
     val errors = recipe.validate()
     if (errors.isEmpty()) return recipe.normalized()
     respondInvalid(errors)

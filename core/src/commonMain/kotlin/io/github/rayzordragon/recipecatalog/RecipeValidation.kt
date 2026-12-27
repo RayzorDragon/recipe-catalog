@@ -51,6 +51,14 @@ fun Recipe.validate(): List<FieldError> = buildList {
         add(FieldError("language", FieldErrorCode.INVALID_LANGUAGE, INVALID_LANGUAGE_MESSAGE))
     }
     source?.let { addAll(it.validate("source")) }
+    relatedRecipes.forEachIndexed { index, related ->
+        val path = "relatedRecipes[$index].id"
+        if (related.id == id) {
+            add(FieldError(path, FieldErrorCode.RELATED_TO_ITSELF, "A recipe can't be related to itself."))
+        } else if (relatedRecipes.take(index).any { it.id == related.id }) {
+            add(FieldError(path, FieldErrorCode.RELATED_TWICE, "A related recipe can only be listed once."))
+        }
+    }
 }
 
 /** Goes with [FieldErrorCode.INVALID_LANGUAGE]. */

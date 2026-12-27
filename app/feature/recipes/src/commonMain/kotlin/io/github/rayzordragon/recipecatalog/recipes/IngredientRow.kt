@@ -40,8 +40,8 @@ fun IngredientRow(ingredient: Ingredient, modifier: Modifier = Modifier, onOpenR
 }
 
 /**
- * [text] styled as a link that opens another recipe: a linked ingredient or a
- * "Used in" entry. At least the minimum touch target tall, focusable with a
+ * [text] styled as a link that opens another recipe: a linked ingredient, a
+ * "Used in" entry or a related recipe. At least the minimum touch target tall, focusable with a
  * keyboard or switch, and announced with the action "Open recipe".
  */
 @Composable

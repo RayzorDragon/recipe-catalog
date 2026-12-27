@@ -271,6 +271,24 @@ class RecipeTest {
     }
 
     @Test
+    fun json_relatedRecipes_keepsThemInOrder() {
+        val roast = recipe.copy(relatedRecipes = listOf(RecipeReference("gravy", "Gravy"), RecipeReference("apple-pie", "Apple Pie")))
+
+        val decoded = Json.decodeFromString<Recipe>(Json.encodeToString(roast))
+
+        assertEquals(roast.relatedRecipes, decoded.relatedRecipes)
+    }
+
+    @Test
+    fun decodeFromString_noRelatedRecipesField_hasNone() {
+        val json = """{"id":"a","title":"A","body":""}"""
+
+        val decoded = Json.decodeFromString<Recipe>(json)
+
+        assertEquals(emptyList(), decoded.relatedRecipes)
+    }
+
+    @Test
     fun json_translatedRecipe_keepsTheLanguages() {
         val translated = recipe.copy(translationLanguages = listOf("es", "fil"))
 

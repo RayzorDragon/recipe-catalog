@@ -7,6 +7,7 @@ import io.github.rayzordragon.recipecatalog.DietaryLabel
 import io.github.rayzordragon.recipecatalog.Ingredient
 import io.github.rayzordragon.recipecatalog.LabelConflict
 import io.github.rayzordragon.recipecatalog.Recipe
+import io.github.rayzordragon.recipecatalog.RecipeReference
 import io.github.rayzordragon.recipecatalog.SaveKey
 import io.github.rayzordragon.recipecatalog.RecipeSource
 import io.github.rayzordragon.recipecatalog.data.DataError
@@ -575,6 +576,7 @@ class RecipeFormViewModelTest {
         tags = listOf("soup"),
         dietaryLabels = listOf("dairy-free"),
         prepMinutes = 10,
+        relatedRecipes = listOf(RecipeReference("bread", "Garlic Bread")),
         version = 3,
         canEdit = true,
     )

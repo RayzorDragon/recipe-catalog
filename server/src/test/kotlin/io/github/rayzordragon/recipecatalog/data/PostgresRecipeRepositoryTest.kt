@@ -370,6 +370,90 @@ class PostgresRecipeRepositoryTest {
         assertEquals(emptyList(), crust?.usedIn)
     }
 
+    // Related recipes (RC-117).
+    private val gravy = Recipe("gravy", "Pan Gravy")
+    private val roast = Recipe(
+        "roast",
+        "Roast Chicken",
+        relatedRecipes = listOf(RecipeReference("pie-crust", "Pie Crust"), RecipeReference("gravy", "Pan Gravy")),
+    )
+
+    @Test
+    fun save_relatedRecipes_readsThemBackInTheAuthorsOrder() = withRepository { recipes ->
+        recipes.save(gravy)
+        recipes.save(pieCrust)
+
+        recipes.save(roast)
+
+        assertEquals(roast, recipes.byId("roast"))
+        val all = recipes.all().associate { it.id to it.relatedRecipes }
+        assertEquals(roast.relatedRecipes, all["roast"])
+        assertEquals(emptyList(), all["gravy"])
+    }
+
+    @Test
+    fun save_relatedRecipesReordered_replacesTheList() = withRepository { recipes ->
+        recipes.save(gravy)
+        recipes.save(pieCrust)
+        recipes.save(roast)
+        val reordered = roast.copy(relatedRecipes = roast.relatedRecipes.reversed())
+
+        recipes.save(reordered)
+
+        assertEquals(reordered.copy(version = 2), recipes.byId("roast"))
+    }
+
+    @Test
+    fun save_relatedRecipeWithAnotherTitle_readsTheStoredTitle() = withRepository { recipes ->
+        recipes.save(gravy)
+
+        recipes.save(roast.copy(relatedRecipes = listOf(RecipeReference("gravy", "Made Up"))))
+
+        assertEquals(listOf(RecipeReference("gravy", "Pan Gravy")), recipes.byId("roast")?.relatedRecipes)
+    }
+
+    @Test
+    fun save_relatedToItself_throwsAndSavesNothing() = withRepository { recipes ->
+        val itself = roast.copy(relatedRecipes = listOf(RecipeReference("roast", "Roast Chicken")))
+
+        assertFails { recipes.save(itself) }
+
+        assertNull(recipes.byId("roast"))
+    }
+
+    @Test
+    fun save_relatedRecipeListedTwice_throwsAndSavesNothing() = withRepository { recipes ->
+        recipes.save(gravy)
+        val twice = roast.copy(relatedRecipes = List(2) { RecipeReference("gravy", "Pan Gravy") })
+
+        assertFails { recipes.save(twice) }
+
+        assertNull(recipes.byId("roast"))
+    }
+
+    @Test
+    fun save_relatedRecipeThatDoesNotExist_throwsAndSavesNothing() = withRepository { recipes ->
+        assertFails { recipes.save(roast) }
+
+        assertNull(recipes.byId("roast"))
+    }
+
+    @Test
+    fun byId_relatedRecipeAlsoLinkedAndUsedIn_keepsItInEachList() = withRepository { recipes ->
+        recipes.save(pieCrust)
+        val crust = RecipeReference("pie-crust", "Pie Crust")
+        val applePie = RecipeReference("apple-pie", "Apple Pie")
+        recipes.save(pie("apple-pie", "Apple Pie").copy(relatedRecipes = listOf(crust)))
+        recipes.save(pieCrust.copy(relatedRecipes = listOf(applePie)))
+
+        val stored = listOf("apple-pie", "pie-crust").map { recipes.byId(it) }
+
+        assertEquals("pie-crust", stored[0]?.ingredients?.first()?.recipeId)
+        assertEquals(listOf(crust), stored[0]?.relatedRecipes)
+        assertEquals(listOf(applePie), stored[1]?.usedIn)
+        assertEquals(listOf(applePie), stored[1]?.relatedRecipes)
+    }
+
     @Test
     fun save_recipeWithSteps_readsThemBackInOrder() = withRepository { recipes ->
         val steps = (1..12).map { "Step $it: ${"stir ".repeat(it)}".trim() }

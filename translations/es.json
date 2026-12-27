@@ -1319,6 +1319,21 @@
       "english": "Same as phone",
       "text": "Igual que el teléfono",
       "status": "needs review"
+    },
+    "recipes/new_recipe_error_related_to_itself": {
+      "english": "A recipe can’t be related to itself",
+      "text": "Una receta no puede estar relacionada consigo misma",
+      "status": "needs review"
+    },
+    "recipes/new_recipe_error_related_twice": {
+      "english": "A related recipe can only be listed once",
+      "text": "Cada receta relacionada solo puede aparecer una vez",
+      "status": "needs review"
+    },
+    "recipes/recipe_related_heading": {
+      "english": "Related recipes",
+      "text": "Recetas relacionadas",
+      "status": "needs review"
     }
   }
 }

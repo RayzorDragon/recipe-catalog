@@ -294,6 +294,28 @@ class RecipeValidationTest {
     }
 
     @Test
+    fun validate_relatedToItselfOrListedTwice_namesEachEntry() {
+        val related = listOf("gravy", "roast", "gravy", "salad").map { RecipeReference(it, it) }
+        val roast = valid.copy(id = "roast", relatedRecipes = related)
+
+        val errors = roast.validate()
+
+        assertEquals(
+            listOf("relatedRecipes[1].id" to "RELATED_TO_ITSELF", "relatedRecipes[2].id" to "RELATED_TWICE"),
+            errors.map { it.field to it.code },
+        )
+    }
+
+    @Test
+    fun validate_differentRelatedRecipes_returnsNoErrors() {
+        val roast = valid.copy(id = "roast", relatedRecipes = listOf(RecipeReference("gravy", "Gravy"), RecipeReference("salad", "Salad")))
+
+        val errors = roast.validate()
+
+        assertEquals(emptyList(), errors)
+    }
+
+    @Test
     fun validate_everyKindOfProblem_givesEachItsOwnCode() {
         val recipes = listOf(
             Recipe("a", "", language = "english", source = RecipeSource(url = "")),
@@ -308,7 +330,8 @@ class RecipeValidationTest {
                 prepMinutes = -1,
                 cookMinutes = 5,
                 totalMinutes = 1,
-            ),
+                relatedRecipes = listOf("a", "gravy", "gravy").map { RecipeReference(it, "") },
+            ).copy(id = "a"),
         )
 
         val codes = recipes.flatMap { it.validate() }.map { it.code }

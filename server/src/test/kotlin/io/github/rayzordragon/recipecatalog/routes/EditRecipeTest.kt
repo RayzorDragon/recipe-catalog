@@ -4,6 +4,7 @@ import io.github.rayzordragon.recipecatalog.ApiError
 import io.github.rayzordragon.recipecatalog.ApiErrorCode
 import io.github.rayzordragon.recipecatalog.Ingredient
 import io.github.rayzordragon.recipecatalog.Recipe
+import io.github.rayzordragon.recipecatalog.RecipeReference
 import io.github.rayzordragon.recipecatalog.SaveKey
 import io.github.rayzordragon.recipecatalog.data.FakeRecipeRepository
 import io.github.rayzordragon.recipecatalog.data.FakeUserRepository
@@ -130,6 +131,27 @@ class EditRecipeTest {
         assertEquals(HttpStatusCode.BadRequest, response.status)
         assertEquals(listOf<String?>("LINK_LOOP"), response.body<ApiError>().errors.map { it.code })
         assertEquals(soup.title, runBlocking { recipes.byId(soup.id) }?.title)
+    }
+
+    @Test
+    fun putRecipe_relatedToTheRecipeInThePath_returns400() = testApp { json ->
+        val itself = edited.copy(id = "", relatedRecipes = listOf(RecipeReference(soup.id, soup.title)))
+
+        val response = json.edit(itself, id = soup.id)
+
+        assertEquals(HttpStatusCode.BadRequest, response.status)
+        assertEquals(listOf<String?>("RELATED_TO_ITSELF"), response.body<ApiError>().errors.map { it.code })
+        assertEquals(soup.title, runBlocking { recipes.byId(soup.id) }?.title)
+    }
+
+    @Test
+    fun getRecipe_withRelatedRecipes_returnsTheirIdsAndTitles() = testApp { json ->
+        val related = sampleRecipes.take(2).map { RecipeReference(it.id, it.title) }
+        json.edit(edited.copy(relatedRecipes = related))
+
+        val recipe = json.read(soup.id, token = null)
+
+        assertEquals(related, recipe.relatedRecipes)
     }
 
     @Test

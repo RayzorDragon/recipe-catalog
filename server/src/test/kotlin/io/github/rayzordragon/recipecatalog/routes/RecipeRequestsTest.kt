@@ -162,7 +162,7 @@ class RecipeRequestsTest {
             module(FakeRecipeRepository(), FakeUserRepository())
             routing {
                 post("/validate") {
-                    val recipe = call.receiveValidRecipe() ?: return@post
+                    val recipe = call.receiveValidRecipe(id = "a") ?: return@post
                     call.respond(recipe)
                 }
             }
