@@ -42,12 +42,13 @@ fun appModules(
     apiBaseUrl: String,
     authService: AuthService,
     settingsPath: String,
+    draftPhotosPath: String,
     languageNames: LanguageNames,
     appLanguage: AppLanguage,
     numberFormat: NumberFormat,
 ): List<Module> =
     listOf(
-        dataModule(apiBaseUrl, settingsPath),
+        dataModule(apiBaseUrl, settingsPath, draftPhotosPath),
         platformModule(authService, languageNames, appLanguage, numberFormat),
         recipesModule,
         accountModule,
@@ -64,6 +65,8 @@ fun appModules(
  * starts once and keeps the first values it was given.
  * @param settingsPath where the app keeps its settings file (RC-57): an
  * absolute path in the app's private storage, ending in `.preferences_pb`.
+ * @param draftPhotosPath the folder for photos added to a recipe but not
+ * uploaded yet (RC-50): an absolute path in the app's private storage.
  * @param languageNames the platform's names for languages (RC-108).
  * @param appLanguage the platform's setting for the app's language (RC-66), created once per process.
  * @param numberFormat how the phone writes decimals (RC-67).
@@ -73,11 +76,12 @@ fun App(
     apiBaseUrl: String,
     authService: AuthService,
     settingsPath: String,
+    draftPhotosPath: String,
     languageNames: LanguageNames,
     appLanguage: AppLanguage,
     numberFormat: NumberFormat,
 ) {
-    KoinApplication(application = { modules(appModules(apiBaseUrl, authService, settingsPath, languageNames, appLanguage, numberFormat)) }) {
+    KoinApplication(application = { modules(appModules(apiBaseUrl, authService, settingsPath, draftPhotosPath, languageNames, appLanguage, numberFormat)) }) {
         val photoLoader = koinInject<PhotoLoaderFactory>()
         setSingletonImageLoaderFactory(photoLoader::create)
         SyncPreferredLanguage()

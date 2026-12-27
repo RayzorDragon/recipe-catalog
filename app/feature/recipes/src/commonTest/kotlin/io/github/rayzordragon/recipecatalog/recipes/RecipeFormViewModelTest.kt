@@ -7,15 +7,19 @@ import io.github.rayzordragon.recipecatalog.DietaryLabel
 import io.github.rayzordragon.recipecatalog.Ingredient
 import io.github.rayzordragon.recipecatalog.LabelConflict
 import io.github.rayzordragon.recipecatalog.Recipe
+import io.github.rayzordragon.recipecatalog.RecipeImageArrangement
+import io.github.rayzordragon.recipecatalog.RecipeImage
 import io.github.rayzordragon.recipecatalog.RecipeReference
 import io.github.rayzordragon.recipecatalog.SaveKey
 import io.github.rayzordragon.recipecatalog.RecipeSource
 import io.github.rayzordragon.recipecatalog.data.DataError
 import io.github.rayzordragon.recipecatalog.data.DataException
+import io.github.rayzordragon.recipecatalog.testing.FakeDraftPhotoStore
 import io.github.rayzordragon.recipecatalog.testing.FakeDraftRepository
 import io.github.rayzordragon.recipecatalog.data.RecipeDraft
 import io.github.rayzordragon.recipecatalog.data.RecipeRepository
 import io.github.rayzordragon.recipecatalog.platform.AuthUser
+import io.github.rayzordragon.recipecatalog.platform.PickedPhoto
 import io.github.rayzordragon.recipecatalog.testing.FakeAuthService
 import io.github.rayzordragon.recipecatalog.testing.FakeLanguageNames
 import io.github.rayzordragon.recipecatalog.testing.FakeNumberFormat
@@ -42,6 +46,7 @@ class RecipeFormViewModelTest {
 
     private val dispatcher = StandardTestDispatcher()
     private val drafts = FakeDraftRepository()
+    private val photos = FakeDraftPhotoStore()
     private val cook = FakeAuthService(user = AuthUser("cook-1", "Cook", null))
 
     /**
@@ -84,6 +89,26 @@ class RecipeFormViewModelTest {
             return result(recipe)
         }
 
+        /** Every upload tried, as recipe id, alt text and key. */
+        val uploads = mutableListOf<Triple<String, String?, String>>()
+
+        /** Uploads with these keys fail. */
+        val failingUploads = mutableSetOf<String>()
+
+        val arrangements = mutableListOf<RecipeImageArrangement>()
+        var arrangeError: DataError? = null
+
+        override suspend fun addPhoto(recipeId: String, jpeg: ByteArray, altText: String?, key: String): RecipeImage {
+            uploads += Triple(recipeId, altText, key)
+            if (key in failingUploads) throw DataException(DataError.Network)
+            return RecipeImage("stored-$key", altText)
+        }
+
+        override suspend fun arrangePhotos(recipeId: String, arrangement: RecipeImageArrangement) {
+            arrangeError?.let { throw DataException(it) }
+            arrangements += arrangement
+        }
+
         override val changes = emptyFlow<Unit>()
     }
 
@@ -109,7 +134,7 @@ class RecipeFormViewModelTest {
     @Test
     fun refreshLanguageNames_appLanguageChanged_keepsWhatWasTyped() {
         val names = FakeLanguageNames(appLanguage = "en-US")
-        val viewModel = RecipeFormViewModel(null, FakeRepository(), names, drafts, cook, FakeNumberFormat())
+        val viewModel = RecipeFormViewModel(null, FakeRepository(), names, drafts, cook, FakeNumberFormat(), photos)
         viewModel.setTitle("Sopa")
         names.appLanguage = "es"
 
@@ -125,7 +150,7 @@ class RecipeFormViewModelTest {
     fun init_appInSpanish_startsInSpanishWithEveryOfferedLanguage() {
         val names = FakeLanguageNames(appLanguage = "es-MX")
 
-        val state = RecipeFormViewModel(null, FakeRepository(), names, drafts, cook, FakeNumberFormat()).uiState.value
+        val state = RecipeFormViewModel(null, FakeRepository(), names, drafts, cook, FakeNumberFormat(), photos).uiState.value
 
         assertEquals("es", state.languageTag)
         assertEquals("Español", state.language?.name)
@@ -134,7 +159,7 @@ class RecipeFormViewModelTest {
 
     @Test
     fun init_emptyForm_listsEveryMissingFieldAndCantSave() {
-        val viewModel = RecipeFormViewModel(null, FakeRepository(), FakeLanguageNames(), drafts, cook, FakeNumberFormat())
+        val viewModel = RecipeFormViewModel(null, FakeRepository(), FakeLanguageNames(), drafts, cook, FakeNumberFormat(), photos)
 
         val state = viewModel.uiState.value
 
@@ -144,7 +169,7 @@ class RecipeFormViewModelTest {
 
     @Test
     fun setServings_notAWholeNumberOfAtLeastOne_saysSo() {
-        val viewModel = RecipeFormViewModel(null, FakeRepository(), FakeLanguageNames(), drafts, cook, FakeNumberFormat())
+        val viewModel = RecipeFormViewModel(null, FakeRepository(), FakeLanguageNames(), drafts, cook, FakeNumberFormat(), photos)
 
         val missing = listOf("0", "two", "1.5", "-3").map {
             viewModel.setServings(it)
@@ -156,7 +181,7 @@ class RecipeFormViewModelTest {
 
     @Test
     fun fillIn_everythingRequired_canSave() {
-        val viewModel = RecipeFormViewModel(null, FakeRepository(), FakeLanguageNames(), drafts, cook, FakeNumberFormat())
+        val viewModel = RecipeFormViewModel(null, FakeRepository(), FakeLanguageNames(), drafts, cook, FakeNumberFormat(), photos)
 
         viewModel.fillIn()
 
@@ -167,7 +192,7 @@ class RecipeFormViewModelTest {
     @Test
     fun save_filledIn_sendsTrimmedRecipeWithoutBlankRowsAndOpensIt() = runTest(dispatcher) {
         val repository = FakeRepository()
-        val viewModel = RecipeFormViewModel(null, repository, FakeLanguageNames(), drafts, cook, FakeNumberFormat())
+        val viewModel = RecipeFormViewModel(null, repository, FakeLanguageNames(), drafts, cook, FakeNumberFormat(), photos)
         viewModel.fillIn()
         viewModel.addIngredient()
         viewModel.addIngredient()
@@ -195,7 +220,7 @@ class RecipeFormViewModelTest {
     @Test
     fun save_somethingMissing_sendsNothing() = runTest(dispatcher) {
         val repository = FakeRepository()
-        val viewModel = RecipeFormViewModel(null, repository, FakeLanguageNames(), drafts, cook, FakeNumberFormat())
+        val viewModel = RecipeFormViewModel(null, repository, FakeLanguageNames(), drafts, cook, FakeNumberFormat(), photos)
         viewModel.setTitle("Soup")
 
         viewModel.save()
@@ -217,7 +242,7 @@ class RecipeFormViewModelTest {
                 ),
             ),
         )
-        val viewModel = RecipeFormViewModel(null, repository, FakeLanguageNames(), drafts, cook, FakeNumberFormat())
+        val viewModel = RecipeFormViewModel(null, repository, FakeLanguageNames(), drafts, cook, FakeNumberFormat(), photos)
         viewModel.fillIn()
         viewModel.addIngredient()
         viewModel.addIngredient()
@@ -246,7 +271,7 @@ class RecipeFormViewModelTest {
     fun save_serverRejectsAFieldWithACode_keepsTheCodeForTheScreen() = runTest(dispatcher) {
         val loop = FieldError("ingredients[0].recipeId", FieldErrorCode.LINK_LOOP, "Links back.")
         val viewModel = RecipeFormViewModel(
-            null, failingWith(DataError.Invalid(listOf(loop))), FakeLanguageNames(), drafts, cook, FakeNumberFormat(),
+            null, failingWith(DataError.Invalid(listOf(loop))), FakeLanguageNames(), drafts, cook, FakeNumberFormat(), photos,
         )
         viewModel.fillIn()
 
@@ -262,7 +287,7 @@ class RecipeFormViewModelTest {
         val repository = failingWith(
             DataError.Invalid(listOf(FieldError("servings", "Too many."), FieldError("title", "Too long."))),
         )
-        val viewModel = RecipeFormViewModel(null, repository, FakeLanguageNames(), drafts, cook, FakeNumberFormat())
+        val viewModel = RecipeFormViewModel(null, repository, FakeLanguageNames(), drafts, cook, FakeNumberFormat(), photos)
         viewModel.fillIn()
         viewModel.save()
         advanceUntilIdle()
@@ -274,7 +299,7 @@ class RecipeFormViewModelTest {
 
     @Test
     fun save_offline_showsNetworkErrorAndKeepsTheInput() = runTest(dispatcher) {
-        val viewModel = RecipeFormViewModel(null, failingWith(DataError.Network), FakeLanguageNames(), drafts, cook, FakeNumberFormat())
+        val viewModel = RecipeFormViewModel(null, failingWith(DataError.Network), FakeLanguageNames(), drafts, cook, FakeNumberFormat(), photos)
         viewModel.fillIn()
 
         viewModel.save()
@@ -287,7 +312,7 @@ class RecipeFormViewModelTest {
 
     @Test
     fun save_whileSaving_isOff() = runTest(dispatcher) {
-        val viewModel = RecipeFormViewModel(null, FakeRepository(), FakeLanguageNames(), drafts, cook, FakeNumberFormat())
+        val viewModel = RecipeFormViewModel(null, FakeRepository(), FakeLanguageNames(), drafts, cook, FakeNumberFormat(), photos)
         viewModel.fillIn()
 
         viewModel.save()
@@ -298,7 +323,7 @@ class RecipeFormViewModelTest {
 
     @Test
     fun savedRecipeOpened_afterSaving_forgetsTheRecipe() = runTest(dispatcher) {
-        val viewModel = RecipeFormViewModel(null, FakeRepository(), FakeLanguageNames(), drafts, cook, FakeNumberFormat())
+        val viewModel = RecipeFormViewModel(null, FakeRepository(), FakeLanguageNames(), drafts, cook, FakeNumberFormat(), photos)
         viewModel.fillIn()
         viewModel.save()
         advanceUntilIdle()
@@ -311,7 +336,7 @@ class RecipeFormViewModelTest {
     @Test
     fun save_amountsTypedThreeWays_sendsEachAsOneAndAHalf() = runTest(dispatcher) {
         val repository = FakeRepository()
-        val viewModel = RecipeFormViewModel(null, repository, FakeLanguageNames(), drafts, cook, FakeNumberFormat())
+        val viewModel = RecipeFormViewModel(null, repository, FakeLanguageNames(), drafts, cook, FakeNumberFormat(), photos)
         viewModel.fillIn()
         viewModel.setIngredientQuantity(0, "1 1/2")
         viewModel.setIngredientUnit(0, "cup")
@@ -337,7 +362,7 @@ class RecipeFormViewModelTest {
     @Test
     fun save_ingredientWithoutAmount_sendsNoQuantityOrUnit() = runTest(dispatcher) {
         val repository = FakeRepository()
-        val viewModel = RecipeFormViewModel(null, repository, FakeLanguageNames(), drafts, cook, FakeNumberFormat())
+        val viewModel = RecipeFormViewModel(null, repository, FakeLanguageNames(), drafts, cook, FakeNumberFormat(), photos)
         viewModel.fillIn()
         viewModel.setIngredientName(0, "salt")
         viewModel.setIngredientNote(0, "to taste")
@@ -350,7 +375,7 @@ class RecipeFormViewModelTest {
 
     @Test
     fun setIngredientQuantity_notAnAmount_cantSave() {
-        val viewModel = RecipeFormViewModel(null, FakeRepository(), FakeLanguageNames(), drafts, cook, FakeNumberFormat())
+        val viewModel = RecipeFormViewModel(null, FakeRepository(), FakeLanguageNames(), drafts, cook, FakeNumberFormat(), photos)
         viewModel.fillIn()
 
         viewModel.setIngredientQuantity(0, "a few")
@@ -361,7 +386,7 @@ class RecipeFormViewModelTest {
 
     @Test
     fun setIngredientUnit_withoutAnAmount_cantSave() {
-        val viewModel = RecipeFormViewModel(null, FakeRepository(), FakeLanguageNames(), drafts, cook, FakeNumberFormat())
+        val viewModel = RecipeFormViewModel(null, FakeRepository(), FakeLanguageNames(), drafts, cook, FakeNumberFormat(), photos)
         viewModel.fillIn()
 
         viewModel.setIngredientUnit(0, "cup")
@@ -373,7 +398,7 @@ class RecipeFormViewModelTest {
     @Test
     fun removeIngredient_oneOfSeveral_dropsItAndItsErrors() = runTest(dispatcher) {
         val repository = failingWith(DataError.Invalid(listOf(FieldError("ingredients[1].name", "Too long."))))
-        val viewModel = RecipeFormViewModel(null, repository, FakeLanguageNames(), drafts, cook, FakeNumberFormat())
+        val viewModel = RecipeFormViewModel(null, repository, FakeLanguageNames(), drafts, cook, FakeNumberFormat(), photos)
         viewModel.fillIn()
         viewModel.addIngredient()
         viewModel.setIngredientName(1, "basil")
@@ -388,7 +413,7 @@ class RecipeFormViewModelTest {
 
     @Test
     fun removeIngredient_theOnlyRow_leavesAnEmptyRow() {
-        val viewModel = RecipeFormViewModel(null, FakeRepository(), FakeLanguageNames(), drafts, cook, FakeNumberFormat())
+        val viewModel = RecipeFormViewModel(null, FakeRepository(), FakeLanguageNames(), drafts, cook, FakeNumberFormat(), photos)
         viewModel.setIngredientName(0, "tomatoes")
 
         viewModel.removeIngredient(0)
@@ -400,7 +425,7 @@ class RecipeFormViewModelTest {
 
     @Test
     fun moveIngredient_lastToFirst_putsItFirst() {
-        val viewModel = RecipeFormViewModel(null, FakeRepository(), FakeLanguageNames(), drafts, cook, FakeNumberFormat())
+        val viewModel = RecipeFormViewModel(null, FakeRepository(), FakeLanguageNames(), drafts, cook, FakeNumberFormat(), photos)
         viewModel.fillIn()
         viewModel.addIngredient()
         viewModel.setIngredientName(1, "basil")
@@ -415,7 +440,7 @@ class RecipeFormViewModelTest {
     @Test
     fun save_serverRejectsAnIngredientAfterAMove_showsTheErrorOnTheMovedRow() = runTest(dispatcher) {
         val repository = failingWith(DataError.Invalid(listOf(FieldError("ingredients[0].unit", "Unknown unit."))))
-        val viewModel = RecipeFormViewModel(null, repository, FakeLanguageNames(), drafts, cook, FakeNumberFormat())
+        val viewModel = RecipeFormViewModel(null, repository, FakeLanguageNames(), drafts, cook, FakeNumberFormat(), photos)
         viewModel.fillIn()
         viewModel.addIngredient()
         viewModel.setIngredientName(1, "basil")
@@ -433,7 +458,7 @@ class RecipeFormViewModelTest {
     @Test
     fun removeStep_oneOfSeveral_dropsItAndItsErrors() = runTest(dispatcher) {
         val repository = failingWith(DataError.Invalid(listOf(FieldError("steps[1]", "Too long."))))
-        val viewModel = RecipeFormViewModel(null, repository, FakeLanguageNames(), drafts, cook, FakeNumberFormat())
+        val viewModel = RecipeFormViewModel(null, repository, FakeLanguageNames(), drafts, cook, FakeNumberFormat(), photos)
         viewModel.fillIn()
         viewModel.addStep()
         viewModel.setStep(1, "Blend.")
@@ -448,7 +473,7 @@ class RecipeFormViewModelTest {
 
     @Test
     fun removeStep_theOnlyRow_leavesAnEmptyRow() {
-        val viewModel = RecipeFormViewModel(null, FakeRepository(), FakeLanguageNames(), drafts, cook, FakeNumberFormat())
+        val viewModel = RecipeFormViewModel(null, FakeRepository(), FakeLanguageNames(), drafts, cook, FakeNumberFormat(), photos)
         viewModel.setStep(0, "Simmer.")
 
         viewModel.removeStep(0)
@@ -458,7 +483,7 @@ class RecipeFormViewModelTest {
 
     @Test
     fun moveStep_lastToFirst_putsItFirst() {
-        val viewModel = RecipeFormViewModel(null, FakeRepository(), FakeLanguageNames(), drafts, cook, FakeNumberFormat())
+        val viewModel = RecipeFormViewModel(null, FakeRepository(), FakeLanguageNames(), drafts, cook, FakeNumberFormat(), photos)
         viewModel.fillIn()
         viewModel.addStep()
         viewModel.setStep(1, "Blend.")
@@ -473,7 +498,7 @@ class RecipeFormViewModelTest {
     @Test
     fun save_movedSteps_sendsThemInTheNewOrder() = runTest(dispatcher) {
         val repository = FakeRepository()
-        val viewModel = RecipeFormViewModel(null, repository, FakeLanguageNames(), drafts, cook, FakeNumberFormat())
+        val viewModel = RecipeFormViewModel(null, repository, FakeLanguageNames(), drafts, cook, FakeNumberFormat(), photos)
         viewModel.fillIn()
         viewModel.addStep()
         viewModel.setStep(1, "Blend.")
@@ -488,7 +513,7 @@ class RecipeFormViewModelTest {
     @Test
     fun save_serverRejectsAStepAfterAMove_showsTheErrorOnTheMovedRow() = runTest(dispatcher) {
         val repository = failingWith(DataError.Invalid(listOf(FieldError("steps[0]", "Too long."))))
-        val viewModel = RecipeFormViewModel(null, repository, FakeLanguageNames(), drafts, cook, FakeNumberFormat())
+        val viewModel = RecipeFormViewModel(null, repository, FakeLanguageNames(), drafts, cook, FakeNumberFormat(), photos)
         viewModel.fillIn()
         viewModel.addStep()
         viewModel.addStep()
@@ -503,7 +528,7 @@ class RecipeFormViewModelTest {
 
     @Test
     fun setStep_pastedSeveralLines_offersToSplitThatStep() {
-        val viewModel = RecipeFormViewModel(null, FakeRepository(), FakeLanguageNames(), drafts, cook, FakeNumberFormat())
+        val viewModel = RecipeFormViewModel(null, FakeRepository(), FakeLanguageNames(), drafts, cook, FakeNumberFormat(), photos)
         viewModel.addStep()
 
         viewModel.setStep(1, "1. Preheat the oven.\n2. Bake.")
@@ -513,7 +538,7 @@ class RecipeFormViewModelTest {
 
     @Test
     fun setStep_typedReturn_offersNoSplit() {
-        val viewModel = RecipeFormViewModel(null, FakeRepository(), FakeLanguageNames(), drafts, cook, FakeNumberFormat())
+        val viewModel = RecipeFormViewModel(null, FakeRepository(), FakeLanguageNames(), drafts, cook, FakeNumberFormat(), photos)
         viewModel.setStep(0, "Preheat the oven.")
         viewModel.setStep(0, "Preheat the oven.\n")
 
@@ -524,7 +549,7 @@ class RecipeFormViewModelTest {
 
     @Test
     fun setStep_editingAfterTheOffer_dropsTheOffer() {
-        val viewModel = RecipeFormViewModel(null, FakeRepository(), FakeLanguageNames(), drafts, cook, FakeNumberFormat())
+        val viewModel = RecipeFormViewModel(null, FakeRepository(), FakeLanguageNames(), drafts, cook, FakeNumberFormat(), photos)
         viewModel.setStep(0, "Preheat.\nBake.")
 
         viewModel.setStep(0, "Preheat.\nBake!")
@@ -534,7 +559,7 @@ class RecipeFormViewModelTest {
 
     @Test
     fun splitStep_pastedNumberedLines_makesOneStepPerLineInPlace() {
-        val viewModel = RecipeFormViewModel(null, FakeRepository(), FakeLanguageNames(), drafts, cook, FakeNumberFormat())
+        val viewModel = RecipeFormViewModel(null, FakeRepository(), FakeLanguageNames(), drafts, cook, FakeNumberFormat(), photos)
         viewModel.fillIn()
         viewModel.addStep()
         viewModel.addStep()
@@ -551,7 +576,7 @@ class RecipeFormViewModelTest {
 
     @Test
     fun keepStepAsOne_afterAPaste_keepsTheTextAndDropsTheOffer() {
-        val viewModel = RecipeFormViewModel(null, FakeRepository(), FakeLanguageNames(), drafts, cook, FakeNumberFormat())
+        val viewModel = RecipeFormViewModel(null, FakeRepository(), FakeLanguageNames(), drafts, cook, FakeNumberFormat(), photos)
         viewModel.setStep(0, "Preheat.\nBake.")
 
         viewModel.keepStepAsOne(0)
@@ -585,7 +610,7 @@ class RecipeFormViewModelTest {
     fun init_editingOnAPhoneThatWritesAComma_showsItAndKeepsTheStoredAmount() = runTest {
         val milk = Ingredient("milk", quantity = 1.25, unit = "l")
         val repository = FakeRepository(stored = stored.copy(ingredients = listOf(milk)))
-        val viewModel = RecipeFormViewModel("soup", repository, FakeLanguageNames(), drafts, cook, FakeNumberFormat(','))
+        val viewModel = RecipeFormViewModel("soup", repository, FakeLanguageNames(), drafts, cook, FakeNumberFormat(','), photos)
         advanceUntilIdle()
 
         val row = viewModel.uiState.value.ingredients.single()
@@ -596,7 +621,7 @@ class RecipeFormViewModelTest {
 
     @Test
     fun init_editing_fillsTheFormWithTheStoredRecipe() = runTest {
-        val viewModel = RecipeFormViewModel("soup", FakeRepository(stored = stored), FakeLanguageNames(), drafts, cook, FakeNumberFormat())
+        val viewModel = RecipeFormViewModel("soup", FakeRepository(stored = stored), FakeLanguageNames(), drafts, cook, FakeNumberFormat(), photos)
 
         advanceUntilIdle()
 
@@ -616,7 +641,7 @@ class RecipeFormViewModelTest {
 
     @Test
     fun init_editingLoadFails_showsTheErrorAndCantSave() = runTest {
-        val viewModel = RecipeFormViewModel("soup", FakeRepository(loadError = DataError.Network), FakeLanguageNames(), drafts, cook, FakeNumberFormat())
+        val viewModel = RecipeFormViewModel("soup", FakeRepository(loadError = DataError.Network), FakeLanguageNames(), drafts, cook, FakeNumberFormat(), photos)
 
         advanceUntilIdle()
 
@@ -627,7 +652,7 @@ class RecipeFormViewModelTest {
     @Test
     fun load_afterAFailedLoad_fillsTheForm() = runTest {
         val repository = FakeRepository(stored = stored, loadError = DataError.Network)
-        val viewModel = RecipeFormViewModel("soup", repository, FakeLanguageNames(), drafts, cook, FakeNumberFormat())
+        val viewModel = RecipeFormViewModel("soup", repository, FakeLanguageNames(), drafts, cook, FakeNumberFormat(), photos)
         advanceUntilIdle()
         repository.loadError = null
 
@@ -641,7 +666,7 @@ class RecipeFormViewModelTest {
     @Test
     fun save_editingUnchanged_sendsTheStoredRecipeBackUnchanged() = runTest {
         val repository = FakeRepository(stored = stored)
-        val viewModel = RecipeFormViewModel("soup", repository, FakeLanguageNames(), drafts, cook, FakeNumberFormat())
+        val viewModel = RecipeFormViewModel("soup", repository, FakeLanguageNames(), drafts, cook, FakeNumberFormat(), photos)
         advanceUntilIdle()
 
         viewModel.save()
@@ -654,7 +679,7 @@ class RecipeFormViewModelTest {
     @Test
     fun save_editingWithChanges_keepsWhatTheFormDoesntShowAndTheVersion() = runTest {
         val repository = FakeRepository(stored = stored)
-        val viewModel = RecipeFormViewModel("soup", repository, FakeLanguageNames(), drafts, cook, FakeNumberFormat())
+        val viewModel = RecipeFormViewModel("soup", repository, FakeLanguageNames(), drafts, cook, FakeNumberFormat(), photos)
         advanceUntilIdle()
         viewModel.setTitle("Roasted Tomato Soup")
         viewModel.setIngredientQuantity(0, "2")
@@ -675,7 +700,7 @@ class RecipeFormViewModelTest {
     fun save_editedElsewhereMeanwhile_asksWithTheSavedVersion() = runTest {
         val elsewhere = stored.copy(title = "Soup from the tablet", version = 4)
         val repository = FakeRepository(stored = stored, result = { throw DataException(DataError.Conflict(elsewhere)) })
-        val viewModel = RecipeFormViewModel("soup", repository, FakeLanguageNames(), drafts, cook, FakeNumberFormat())
+        val viewModel = RecipeFormViewModel("soup", repository, FakeLanguageNames(), drafts, cook, FakeNumberFormat(), photos)
         advanceUntilIdle()
         viewModel.setTitle("Soup from the phone")
 
@@ -693,7 +718,7 @@ class RecipeFormViewModelTest {
     fun keepMyChanges_afterAConflict_savesTheFormOverTheSavedVersion() = runTest {
         val elsewhere = stored.copy(title = "Soup from the tablet", notes = "Tablet notes", version = 4)
         val repository = FakeRepository(stored = stored, result = { throw DataException(DataError.Conflict(elsewhere)) })
-        val viewModel = RecipeFormViewModel("soup", repository, FakeLanguageNames(), drafts, cook, FakeNumberFormat())
+        val viewModel = RecipeFormViewModel("soup", repository, FakeLanguageNames(), drafts, cook, FakeNumberFormat(), photos)
         advanceUntilIdle()
         viewModel.setTitle("Soup from the phone")
         viewModel.save()
@@ -713,7 +738,7 @@ class RecipeFormViewModelTest {
     fun loadSavedVersion_afterAConflict_replacesTheFormWithIt() = runTest {
         val elsewhere = stored.copy(title = "Soup from the tablet", steps = listOf("Just heat."), version = 4)
         val repository = FakeRepository(stored = stored, result = { throw DataException(DataError.Conflict(elsewhere)) })
-        val viewModel = RecipeFormViewModel("soup", repository, FakeLanguageNames(), drafts, cook, FakeNumberFormat())
+        val viewModel = RecipeFormViewModel("soup", repository, FakeLanguageNames(), drafts, cook, FakeNumberFormat(), photos)
         advanceUntilIdle()
         viewModel.setTitle("Soup from the phone")
         viewModel.save()
@@ -732,7 +757,7 @@ class RecipeFormViewModelTest {
     fun dismissConflict_afterAConflict_keepsTheFormAsTyped() = runTest {
         val elsewhere = stored.copy(version = 4)
         val repository = FakeRepository(stored = stored, result = { throw DataException(DataError.Conflict(elsewhere)) })
-        val viewModel = RecipeFormViewModel("soup", repository, FakeLanguageNames(), drafts, cook, FakeNumberFormat())
+        val viewModel = RecipeFormViewModel("soup", repository, FakeLanguageNames(), drafts, cook, FakeNumberFormat(), photos)
         advanceUntilIdle()
         viewModel.setTitle("Soup from the phone")
         viewModel.save()
@@ -746,7 +771,7 @@ class RecipeFormViewModelTest {
 
     @Test
     fun init_newRecipe_startsWithTheDetailsClosed() {
-        val viewModel = RecipeFormViewModel(null, FakeRepository(), FakeLanguageNames(), drafts, cook, FakeNumberFormat())
+        val viewModel = RecipeFormViewModel(null, FakeRepository(), FakeLanguageNames(), drafts, cook, FakeNumberFormat(), photos)
 
         val state = viewModel.uiState.value
 
@@ -756,7 +781,7 @@ class RecipeFormViewModelTest {
 
     @Test
     fun toggleDetails_closed_opensThem() {
-        val viewModel = RecipeFormViewModel(null, FakeRepository(), FakeLanguageNames(), drafts, cook, FakeNumberFormat())
+        val viewModel = RecipeFormViewModel(null, FakeRepository(), FakeLanguageNames(), drafts, cook, FakeNumberFormat(), photos)
 
         viewModel.toggleDetails()
 
@@ -772,7 +797,7 @@ class RecipeFormViewModelTest {
             cookMinutes = 90,
             tags = listOf("soup", "vegan"),
         )
-        val viewModel = RecipeFormViewModel("soup", FakeRepository(stored = recipe), FakeLanguageNames(), drafts, cook, FakeNumberFormat())
+        val viewModel = RecipeFormViewModel("soup", FakeRepository(stored = recipe), FakeLanguageNames(), drafts, cook, FakeNumberFormat(), photos)
 
         advanceUntilIdle()
 
@@ -790,7 +815,7 @@ class RecipeFormViewModelTest {
     @Test
     fun save_detailsFilledIn_sendsThemTrimmedWithoutBlankRows() = runTest(dispatcher) {
         val repository = FakeRepository()
-        val viewModel = RecipeFormViewModel(null, repository, FakeLanguageNames(), drafts, cook, FakeNumberFormat())
+        val viewModel = RecipeFormViewModel(null, repository, FakeLanguageNames(), drafts, cook, FakeNumberFormat(), photos)
         viewModel.fillIn()
         viewModel.setNotes(" Freezes well. ")
         viewModel.setYield(" 6 bowls ")
@@ -819,7 +844,7 @@ class RecipeFormViewModelTest {
     @Test
     fun save_detailsLeftEmpty_sendsNoneOfThem() = runTest(dispatcher) {
         val repository = FakeRepository()
-        val viewModel = RecipeFormViewModel(null, repository, FakeLanguageNames(), drafts, cook, FakeNumberFormat())
+        val viewModel = RecipeFormViewModel(null, repository, FakeLanguageNames(), drafts, cook, FakeNumberFormat(), photos)
         viewModel.fillIn()
 
         viewModel.save()
@@ -836,7 +861,7 @@ class RecipeFormViewModelTest {
     @Test
     fun save_editingWithDetailsCleared_sendsThemEmpty() = runTest {
         val repository = FakeRepository(stored = stored)
-        val viewModel = RecipeFormViewModel("soup", repository, FakeLanguageNames(), drafts, cook, FakeNumberFormat())
+        val viewModel = RecipeFormViewModel("soup", repository, FakeLanguageNames(), drafts, cook, FakeNumberFormat(), photos)
         advanceUntilIdle()
         viewModel.setNotes("")
         viewModel.setTime(TimeKind.Prep, DurationDraft())
@@ -850,7 +875,7 @@ class RecipeFormViewModelTest {
 
     @Test
     fun setSourceUrl_notAWebAddress_flagsItAndCantSave() {
-        val viewModel = RecipeFormViewModel(null, FakeRepository(), FakeLanguageNames(), drafts, cook, FakeNumberFormat())
+        val viewModel = RecipeFormViewModel(null, FakeRepository(), FakeLanguageNames(), drafts, cook, FakeNumberFormat(), photos)
         viewModel.fillIn()
 
         viewModel.setSourceUrl("example.com/soup")
@@ -861,7 +886,7 @@ class RecipeFormViewModelTest {
 
     @Test
     fun setTime_notWholeNumbers_flagsThatTimeAndCantSave() {
-        val viewModel = RecipeFormViewModel(null, FakeRepository(), FakeLanguageNames(), drafts, cook, FakeNumberFormat())
+        val viewModel = RecipeFormViewModel(null, FakeRepository(), FakeLanguageNames(), drafts, cook, FakeNumberFormat(), photos)
         viewModel.fillIn()
 
         viewModel.setTime(TimeKind.Cook, DurationDraft(hours = "1.5"))
@@ -872,7 +897,7 @@ class RecipeFormViewModelTest {
 
     @Test
     fun setTime_totalLessThanPrepAndCook_flagsTheTotalAndCantSave() {
-        val viewModel = RecipeFormViewModel(null, FakeRepository(), FakeLanguageNames(), drafts, cook, FakeNumberFormat())
+        val viewModel = RecipeFormViewModel(null, FakeRepository(), FakeLanguageNames(), drafts, cook, FakeNumberFormat(), photos)
         viewModel.fillIn()
         viewModel.setTime(TimeKind.Prep, DurationDraft(minutes = "20"))
         viewModel.setTime(TimeKind.Cook, DurationDraft(minutes = "30"))
@@ -885,7 +910,7 @@ class RecipeFormViewModelTest {
 
     @Test
     fun removeEquipment_theOnlyRow_leavesAnEmptyRow() {
-        val viewModel = RecipeFormViewModel(null, FakeRepository(), FakeLanguageNames(), drafts, cook, FakeNumberFormat())
+        val viewModel = RecipeFormViewModel(null, FakeRepository(), FakeLanguageNames(), drafts, cook, FakeNumberFormat(), photos)
         viewModel.setEquipment(0, "blender")
 
         viewModel.removeEquipment(0)
@@ -899,7 +924,7 @@ class RecipeFormViewModelTest {
             stored.copy(tags = listOf("dessert", "weeknight")),
             stored.copy(tags = listOf("bread", "sweet dessert", "desserts")),
         )
-        val viewModel = RecipeFormViewModel(null, FakeRepository(listed = listed), FakeLanguageNames(), drafts, cook, FakeNumberFormat())
+        val viewModel = RecipeFormViewModel(null, FakeRepository(listed = listed), FakeLanguageNames(), drafts, cook, FakeNumberFormat(), photos)
         advanceUntilIdle()
 
         viewModel.setTagInput("Dess")
@@ -910,7 +935,7 @@ class RecipeFormViewModelTest {
     @Test
     fun setTagInput_tagAlreadyAdded_isNotSuggested() = runTest(dispatcher) {
         val listed = listOf(stored.copy(tags = listOf("dessert", "desserts")))
-        val viewModel = RecipeFormViewModel(null, FakeRepository(listed = listed), FakeLanguageNames(), drafts, cook, FakeNumberFormat())
+        val viewModel = RecipeFormViewModel(null, FakeRepository(listed = listed), FakeLanguageNames(), drafts, cook, FakeNumberFormat(), photos)
         advanceUntilIdle()
         viewModel.addTag("dessert")
 
@@ -921,7 +946,7 @@ class RecipeFormViewModelTest {
 
     @Test
     fun setTagInput_tagsCouldNotLoad_suggestsNothingAndStillAddsTags() = runTest(dispatcher) {
-        val viewModel = RecipeFormViewModel(null, FakeRepository(listError = DataError.Network), FakeLanguageNames(), drafts, cook, FakeNumberFormat())
+        val viewModel = RecipeFormViewModel(null, FakeRepository(listError = DataError.Network), FakeLanguageNames(), drafts, cook, FakeNumberFormat(), photos)
         advanceUntilIdle()
 
         viewModel.setTagInput("dessert,")
@@ -932,7 +957,7 @@ class RecipeFormViewModelTest {
 
     @Test
     fun setTagInput_commasBetweenTags_addsEachBeforeTheLastComma() {
-        val viewModel = RecipeFormViewModel(null, FakeRepository(), FakeLanguageNames(), drafts, cook, FakeNumberFormat())
+        val viewModel = RecipeFormViewModel(null, FakeRepository(), FakeLanguageNames(), drafts, cook, FakeNumberFormat(), photos)
 
         viewModel.setTagInput("Dessert, quick,, ea")
 
@@ -942,7 +967,7 @@ class RecipeFormViewModelTest {
 
     @Test
     fun addTag_suggestionTapped_addsItOnceAndClearsWhatWasTyped() {
-        val viewModel = RecipeFormViewModel(null, FakeRepository(), FakeLanguageNames(), drafts, cook, FakeNumberFormat())
+        val viewModel = RecipeFormViewModel(null, FakeRepository(), FakeLanguageNames(), drafts, cook, FakeNumberFormat(), photos)
         viewModel.addTag("dessert")
         viewModel.setTagInput("des")
 
@@ -954,7 +979,7 @@ class RecipeFormViewModelTest {
 
     @Test
     fun removeTag_addedTag_removesIt() {
-        val viewModel = RecipeFormViewModel(null, FakeRepository(), FakeLanguageNames(), drafts, cook, FakeNumberFormat())
+        val viewModel = RecipeFormViewModel(null, FakeRepository(), FakeLanguageNames(), drafts, cook, FakeNumberFormat(), photos)
         viewModel.setTagInput("soup, vegan,")
 
         viewModel.removeTag("soup")
@@ -969,7 +994,7 @@ class RecipeFormViewModelTest {
             FieldError("equipment[0]", "Bad item."),
             FieldError("source.url", "Bad URL."),
         )
-        val viewModel = RecipeFormViewModel(null, failingWith(DataError.Invalid(errors)), FakeLanguageNames(), drafts, cook, FakeNumberFormat())
+        val viewModel = RecipeFormViewModel(null, failingWith(DataError.Invalid(errors)), FakeLanguageNames(), drafts, cook, FakeNumberFormat(), photos)
         viewModel.fillIn()
         viewModel.addEquipment()
         viewModel.setEquipment(1, "pot")
@@ -1002,7 +1027,7 @@ class RecipeFormViewModelTest {
 
     @Test
     fun back_nothingChanged_leaves() = runTest(dispatcher) {
-        val viewModel = RecipeFormViewModel(null, FakeRepository(), FakeLanguageNames(), drafts, cook, FakeNumberFormat())
+        val viewModel = RecipeFormViewModel(null, FakeRepository(), FakeLanguageNames(), drafts, cook, FakeNumberFormat(), photos)
         advanceUntilIdle()
 
         viewModel.back()
@@ -1013,7 +1038,7 @@ class RecipeFormViewModelTest {
 
     @Test
     fun back_somethingChanged_asksFirst() = runTest(dispatcher) {
-        val viewModel = RecipeFormViewModel(null, FakeRepository(), FakeLanguageNames(), drafts, cook, FakeNumberFormat())
+        val viewModel = RecipeFormViewModel(null, FakeRepository(), FakeLanguageNames(), drafts, cook, FakeNumberFormat(), photos)
         advanceUntilIdle()
         viewModel.setTitle("Soup")
 
@@ -1025,7 +1050,7 @@ class RecipeFormViewModelTest {
 
     @Test
     fun back_editLoadedAndUnchanged_leaves() = runTest(dispatcher) {
-        val viewModel = RecipeFormViewModel("soup", FakeRepository(stored = stored), FakeLanguageNames(), drafts, cook, FakeNumberFormat())
+        val viewModel = RecipeFormViewModel("soup", FakeRepository(stored = stored), FakeLanguageNames(), drafts, cook, FakeNumberFormat(), photos)
         advanceUntilIdle()
 
         viewModel.back()
@@ -1035,7 +1060,7 @@ class RecipeFormViewModelTest {
 
     @Test
     fun keepEditing_askedBeforeLeaving_closesTheQuestionAndStays() = runTest(dispatcher) {
-        val viewModel = RecipeFormViewModel(null, FakeRepository(), FakeLanguageNames(), drafts, cook, FakeNumberFormat())
+        val viewModel = RecipeFormViewModel(null, FakeRepository(), FakeLanguageNames(), drafts, cook, FakeNumberFormat(), photos)
         advanceUntilIdle()
         viewModel.setTitle("Soup")
         viewModel.back()
@@ -1049,7 +1074,7 @@ class RecipeFormViewModelTest {
 
     @Test
     fun setTitle_typed_keepsADraftOnTheDevice() = runTest(dispatcher) {
-        val viewModel = RecipeFormViewModel(null, FakeRepository(), FakeLanguageNames(), drafts, cook, FakeNumberFormat())
+        val viewModel = RecipeFormViewModel(null, FakeRepository(), FakeLanguageNames(), drafts, cook, FakeNumberFormat(), photos)
         advanceUntilIdle()
 
         viewModel.setTitle(" Soup ")
@@ -1063,7 +1088,7 @@ class RecipeFormViewModelTest {
 
     @Test
     fun setTitle_changedBackToHowItWas_removesTheDraft() = runTest(dispatcher) {
-        val viewModel = RecipeFormViewModel(null, FakeRepository(), FakeLanguageNames(), drafts, cook, FakeNumberFormat())
+        val viewModel = RecipeFormViewModel(null, FakeRepository(), FakeLanguageNames(), drafts, cook, FakeNumberFormat(), photos)
         advanceUntilIdle()
         viewModel.setTitle("Soup")
         advanceUntilIdle()
@@ -1076,7 +1101,7 @@ class RecipeFormViewModelTest {
 
     @Test
     fun setTitle_signedOut_keepsNoDraft() = runTest(dispatcher) {
-        val viewModel = RecipeFormViewModel(null, FakeRepository(), FakeLanguageNames(), drafts, FakeAuthService(), FakeNumberFormat())
+        val viewModel = RecipeFormViewModel(null, FakeRepository(), FakeLanguageNames(), drafts, FakeAuthService(), FakeNumberFormat(), photos)
         advanceUntilIdle()
 
         viewModel.setTitle("Soup")
@@ -1087,7 +1112,7 @@ class RecipeFormViewModelTest {
 
     @Test
     fun discard_askedBeforeLeaving_removesTheDraftAndLeaves() = runTest(dispatcher) {
-        val viewModel = RecipeFormViewModel(null, FakeRepository(), FakeLanguageNames(), drafts, cook, FakeNumberFormat())
+        val viewModel = RecipeFormViewModel(null, FakeRepository(), FakeLanguageNames(), drafts, cook, FakeNumberFormat(), photos)
         advanceUntilIdle()
         viewModel.setTitle("Soup")
         advanceUntilIdle()
@@ -1104,7 +1129,7 @@ class RecipeFormViewModelTest {
     @Test
     fun saveAndLeave_askedBeforeLeaving_savesAndRemovesTheDraft() = runTest(dispatcher) {
         val repository = FakeRepository()
-        val viewModel = RecipeFormViewModel(null, repository, FakeLanguageNames(), drafts, cook, FakeNumberFormat())
+        val viewModel = RecipeFormViewModel(null, repository, FakeLanguageNames(), drafts, cook, FakeNumberFormat(), photos)
         advanceUntilIdle()
         viewModel.fillIn()
         advanceUntilIdle()
@@ -1120,7 +1145,7 @@ class RecipeFormViewModelTest {
 
     @Test
     fun save_offline_keepsTheDraft() = runTest(dispatcher) {
-        val viewModel = RecipeFormViewModel(null, failingWith(DataError.Network), FakeLanguageNames(), drafts, cook, FakeNumberFormat())
+        val viewModel = RecipeFormViewModel(null, failingWith(DataError.Network), FakeLanguageNames(), drafts, cook, FakeNumberFormat(), photos)
         advanceUntilIdle()
         viewModel.fillIn()
 
@@ -1135,7 +1160,7 @@ class RecipeFormViewModelTest {
     fun init_draftFromLastTime_bringsItBackAndSaysSo() = runTest(dispatcher) {
         drafts.saveDraft("cook-1", newRecipeDraft("Bread"))
 
-        val viewModel = RecipeFormViewModel(null, FakeRepository(), FakeLanguageNames(), drafts, cook, FakeNumberFormat())
+        val viewModel = RecipeFormViewModel(null, FakeRepository(), FakeLanguageNames(), drafts, cook, FakeNumberFormat(), photos)
         advanceUntilIdle()
 
         val state = viewModel.uiState.value
@@ -1150,7 +1175,7 @@ class RecipeFormViewModelTest {
     fun init_anotherUsersDraft_startsEmpty() = runTest(dispatcher) {
         drafts.saveDraft("cook-2", newRecipeDraft("Bread"))
 
-        val viewModel = RecipeFormViewModel(null, FakeRepository(), FakeLanguageNames(), drafts, cook, FakeNumberFormat())
+        val viewModel = RecipeFormViewModel(null, FakeRepository(), FakeLanguageNames(), drafts, cook, FakeNumberFormat(), photos)
         advanceUntilIdle()
 
         assertFalse(viewModel.uiState.value.restored)
@@ -1165,7 +1190,7 @@ class RecipeFormViewModelTest {
         drafts.saveDraft("cook-1", RecipeDraft("soup", draft.title, draft.encode()))
         val repository = FakeRepository(loadError = DataError.Network)
 
-        val viewModel = RecipeFormViewModel("soup", repository, FakeLanguageNames(), drafts, cook, FakeNumberFormat())
+        val viewModel = RecipeFormViewModel("soup", repository, FakeLanguageNames(), drafts, cook, FakeNumberFormat(), photos)
         advanceUntilIdle()
 
         val state = viewModel.uiState.value
@@ -1183,7 +1208,7 @@ class RecipeFormViewModelTest {
         )
         drafts.saveDraft("cook-1", RecipeDraft("soup", draft.title, draft.encode()))
         val repository = FakeRepository(stored = stored.copy(version = 5))
-        val viewModel = RecipeFormViewModel("soup", repository, FakeLanguageNames(), drafts, cook, FakeNumberFormat())
+        val viewModel = RecipeFormViewModel("soup", repository, FakeLanguageNames(), drafts, cook, FakeNumberFormat(), photos)
         advanceUntilIdle()
 
         viewModel.save()
@@ -1198,7 +1223,7 @@ class RecipeFormViewModelTest {
     @Test
     fun startOver_restoredNewRecipe_emptiesTheFormAndRemovesTheDraft() = runTest(dispatcher) {
         drafts.saveDraft("cook-1", newRecipeDraft("Bread"))
-        val viewModel = RecipeFormViewModel(null, FakeRepository(), FakeLanguageNames(), drafts, cook, FakeNumberFormat())
+        val viewModel = RecipeFormViewModel(null, FakeRepository(), FakeLanguageNames(), drafts, cook, FakeNumberFormat(), photos)
         advanceUntilIdle()
 
         viewModel.startOver()
@@ -1215,7 +1240,7 @@ class RecipeFormViewModelTest {
     fun startOver_restoredEdit_showsTheRecipeAsTheEditStartedFromIt() = runTest(dispatcher) {
         val draft = RecipeFormDraft("Soup?", "4", "es", emptyList(), listOf(StepDraft(0, "Simmer.")), RecipeDetailsDraft(), base = stored)
         drafts.saveDraft("cook-1", RecipeDraft("soup", draft.title, draft.encode()))
-        val viewModel = RecipeFormViewModel("soup", FakeRepository(loadError = DataError.Network), FakeLanguageNames(), drafts, cook, FakeNumberFormat())
+        val viewModel = RecipeFormViewModel("soup", FakeRepository(loadError = DataError.Network), FakeLanguageNames(), drafts, cook, FakeNumberFormat(), photos)
         advanceUntilIdle()
 
         viewModel.startOver()
@@ -1230,7 +1255,7 @@ class RecipeFormViewModelTest {
     @Test
     fun dismissRestored_noteShown_hidesItAndKeepsTheChanges() = runTest(dispatcher) {
         drafts.saveDraft("cook-1", newRecipeDraft("Bread"))
-        val viewModel = RecipeFormViewModel(null, FakeRepository(), FakeLanguageNames(), drafts, cook, FakeNumberFormat())
+        val viewModel = RecipeFormViewModel(null, FakeRepository(), FakeLanguageNames(), drafts, cook, FakeNumberFormat(), photos)
         advanceUntilIdle()
 
         viewModel.dismissRestored()
@@ -1257,7 +1282,7 @@ class RecipeFormViewModelTest {
     }
 
     private fun newForm(repository: RecipeRepository, recipeId: String? = null) =
-        RecipeFormViewModel(recipeId, repository, FakeLanguageNames(), drafts, cook, FakeNumberFormat())
+        RecipeFormViewModel(recipeId, repository, FakeLanguageNames(), drafts, cook, FakeNumberFormat(), photos)
 
     @Test
     fun save_againAfterATimeout_sendsTheSameKeyAsTheNextAttemptWithTheLatestText() = runTest(dispatcher) {
@@ -1477,5 +1502,297 @@ class RecipeFormViewModelTest {
         reopened.save()
 
         assertEquals(milkAndEggs, reopened.uiState.value.labelConflicts)
+    }
+
+    // Photos (RC-50).
+
+    private val photographed get() = stored.copy(images = listOf(RecipeImage("a", "Whole"), RecipeImage("b"), RecipeImage("c")))
+
+    private fun picked(count: Int = 1) = List(count) { PickedPhoto { byteArrayOf(it.toByte()) } }
+
+    private val RecipeFormViewModel.photoRows get() = uiState.value.photos
+
+    @Test
+    fun addPhotos_twoPicked_addsThemInOrderAndKeepsThemWithTheDraft() = runTest(dispatcher) {
+        val viewModel = newForm(FakeRepository())
+
+        viewModel.addPhotos(picked(2))
+        advanceUntilIdle()
+
+        assertEquals(listOf<String?>("photo-1", "photo-2"), viewModel.photoRows.map { it.file })
+        assertEquals(0, viewModel.uiState.value.preparingPhotos)
+        assertEquals(listOf("photo-1", "photo-2"), drafts.draftsOf("cook-1").single().photos)
+    }
+
+    @Test
+    fun addPhotos_moreThanFit_keepsTen() = runTest(dispatcher) {
+        val viewModel = newForm(FakeRepository())
+
+        viewModel.addPhotos(picked(12))
+        advanceUntilIdle()
+
+        assertEquals(10, viewModel.photoRows.size)
+        assertEquals(0, viewModel.uiState.value.photoRoom)
+        assertNull(viewModel.uiState.value.photoProblem)
+    }
+
+    @Test
+    fun addPhotos_oneCantBeRead_saysSoAndAddsTheOther() = runTest(dispatcher) {
+        val viewModel = newForm(FakeRepository())
+
+        viewModel.addPhotos(listOf(PickedPhoto { null }) + picked())
+        advanceUntilIdle()
+
+        assertEquals(PhotoProblem.Unreadable, viewModel.uiState.value.photoProblem)
+        assertEquals(1, viewModel.photoRows.size)
+    }
+
+    @Test
+    fun addPhotos_beforeTheDraftIsBack_addsThemToTheDraftsPhotos() = runTest(dispatcher) {
+        photos.photos["old"] = byteArrayOf(1)
+        val content = RecipeFormDraft(
+            "Bread", "2", "en", listOf(IngredientDraft(0)), listOf(StepDraft(0)), RecipeDetailsDraft(),
+            photos = listOf(PhotoDraft(4, file = "old", altText = "Crust")),
+        ).encode()
+        drafts.saveDraft("cook-1", RecipeDraft(null, "Bread", content, listOf("old")))
+        val viewModel = newForm(FakeRepository())
+
+        viewModel.addPhotos(picked())
+        advanceUntilIdle()
+
+        assertEquals("Bread", viewModel.uiState.value.title)
+        assertEquals(listOf(PhotoDraft(4, file = "old", altText = "Crust"), PhotoDraft(5, file = "photo-1")), viewModel.photoRows)
+    }
+
+    @Test
+    fun init_draftWhosePhotoFileIsGone_leavesThatPhotoOut() = runTest(dispatcher) {
+        val content = RecipeFormDraft(
+            "Bread", "2", "en", listOf(IngredientDraft(0)), listOf(StepDraft(0)), RecipeDetailsDraft(),
+            photos = listOf(PhotoDraft(0, file = "gone")),
+        ).encode()
+        drafts.saveDraft("cook-1", RecipeDraft(null, "Bread", content, listOf("gone")))
+
+        val viewModel = newForm(FakeRepository())
+        advanceUntilIdle()
+
+        assertEquals("Bread", viewModel.uiState.value.title)
+        assertEquals(emptyList(), viewModel.photoRows)
+    }
+
+    @Test
+    fun init_editDraftFromBeforePhotos_keepsTheRecipesPhotos() = runTest(dispatcher) {
+        val content = RecipeFormDraft(
+            "Broth", "2", "en", listOf(IngredientDraft(0, "water")), listOf(StepDraft(0, "Boil.")), RecipeDetailsDraft(), base = photographed,
+        ).encode()
+        drafts.saveDraft("cook-1", RecipeDraft("soup", "Broth", content))
+
+        val viewModel = newForm(FakeRepository(stored = photographed), "soup")
+        advanceUntilIdle()
+
+        assertEquals("Broth", viewModel.uiState.value.title)
+        assertEquals(listOf<String?>("a", "b", "c"), viewModel.photoRows.map { it.imageId })
+    }
+
+    @Test
+    fun setPhotoText_longerThanAllowed_cutsItOff() = runTest(dispatcher) {
+        val viewModel = newForm(FakeRepository(stored = photographed), "soup")
+        advanceUntilIdle()
+
+        viewModel.setPhotoText(1, "x".repeat(600))
+
+        assertEquals(500, viewModel.photoRows[1].altText.length)
+        assertTrue(viewModel.uiState.value.hasChanges)
+    }
+
+    @Test
+    fun makeCover_thirdPhoto_putsItFirst() = runTest(dispatcher) {
+        val viewModel = newForm(FakeRepository(stored = photographed), "soup")
+        advanceUntilIdle()
+
+        viewModel.makeCover(2)
+
+        assertEquals(listOf<String?>("c", "a", "b"), viewModel.photoRows.map { it.imageId })
+    }
+
+    @Test
+    fun save_newRecipeWithPhotos_uploadsThemToTheSavedRecipeAndOpensIt() = runTest(dispatcher) {
+        val repository = FakeRepository()
+        val viewModel = newForm(repository)
+        viewModel.fillIn()
+        viewModel.addPhotos(picked(2))
+        advanceUntilIdle()
+        viewModel.setPhotoText(0, " Red soup ")
+
+        viewModel.save()
+        advanceUntilIdle()
+
+        assertEquals(listOf(Triple("new-id", "Red soup", "photo-1"), Triple("new-id", null, "photo-2")), repository.uploads.toList())
+        assertEquals(emptyList(), repository.arrangements)
+        assertEquals("new-id", viewModel.uiState.value.savedRecipeId)
+        assertEquals(emptyList(), drafts.draftsOf("cook-1"))
+    }
+
+    @Test
+    fun save_onlyPhotosChanged_sendsOrderTextAndRemovalsWithoutSavingTheRecipe() = runTest(dispatcher) {
+        val repository = FakeRepository(stored = photographed)
+        val viewModel = newForm(repository, "soup")
+        advanceUntilIdle()
+        viewModel.makeCover(2)
+        viewModel.removePhoto(1)
+        viewModel.setPhotoText(0, "Bowl")
+
+        viewModel.save()
+        advanceUntilIdle()
+
+        val expected = RecipeImageArrangement(listOf(RecipeImage("c"), RecipeImage("a", "Bowl")), removed = listOf("b"))
+        assertEquals(listOf(expected), repository.arrangements)
+        assertEquals(emptyList(), repository.updated)
+        assertEquals("soup", viewModel.uiState.value.savedRecipeId)
+    }
+
+    @Test
+    fun save_photosUnchanged_sendsNothingAboutThem() = runTest(dispatcher) {
+        val repository = FakeRepository(stored = photographed)
+        val viewModel = newForm(repository, "soup")
+        advanceUntilIdle()
+        viewModel.setTitle("Broth")
+
+        viewModel.save()
+        advanceUntilIdle()
+
+        assertEquals(1, repository.updated.size)
+        assertEquals(emptyList(), repository.uploads.toList())
+        assertEquals(emptyList(), repository.arrangements)
+    }
+
+    @Test
+    fun save_newRecipesPhotoFails_savesTheRestAndStaysAsAnEditOfTheSavedRecipe() = runTest(dispatcher) {
+        val repository = FakeRepository().apply { failingUploads += "photo-1" }
+        val viewModel = newForm(repository)
+        viewModel.fillIn()
+        viewModel.addPhotos(picked(2))
+        advanceUntilIdle()
+
+        viewModel.save()
+        advanceUntilIdle()
+
+        val state = viewModel.uiState.value
+        assertEquals(1, repository.created.size)
+        assertEquals(listOf(null, "stored-photo-2"), state.photos.map { it.imageId })
+        assertEquals<Map<Long, PhotoUpload>>(mapOf(0L to PhotoUpload.Failed(DataError.Network)), state.photoUploads)
+        assertTrue(state.photosLeft && state.editing && !state.saving)
+        assertNull(state.savedRecipeId)
+        val draft = drafts.draftsOf("cook-1").single()
+        assertEquals("new-id", draft.recipeId)
+        assertEquals(listOf("photo-1"), draft.photos)
+    }
+
+    @Test
+    fun retryPhoto_lastOneLeft_uploadsItWithTheSameKeyRestoresTheOrderAndCloses() = runTest(dispatcher) {
+        val repository = FakeRepository().apply { failingUploads += "photo-1" }
+        val viewModel = newForm(repository)
+        viewModel.fillIn()
+        viewModel.addPhotos(picked(2))
+        advanceUntilIdle()
+        viewModel.save()
+        advanceUntilIdle()
+        repository.failingUploads.clear()
+
+        viewModel.retryPhoto(0)
+        advanceUntilIdle()
+
+        assertEquals(listOf("photo-1", "photo-2", "photo-1"), repository.uploads.map { it.third })
+        assertEquals(1, repository.created.size)
+        assertEquals(listOf("stored-photo-1", "stored-photo-2"), repository.arrangements.last().images.map { it.id })
+        assertEquals("new-id", viewModel.uiState.value.savedRecipeId)
+        assertEquals(emptyList(), drafts.draftsOf("cook-1"))
+    }
+
+    @Test
+    fun retryPhoto_titleChangedSince_uploadsItAndKeepsTheFormOpen() = runTest(dispatcher) {
+        val repository = FakeRepository().apply { failingUploads += "photo-1" }
+        val viewModel = newForm(repository)
+        viewModel.fillIn()
+        viewModel.addPhotos(picked())
+        advanceUntilIdle()
+        viewModel.save()
+        advanceUntilIdle()
+        repository.failingUploads.clear()
+        viewModel.setTitle("Spicy soup")
+
+        viewModel.retryPhoto(0)
+        advanceUntilIdle()
+
+        val state = viewModel.uiState.value
+        assertNull(state.savedRecipeId)
+        assertFalse(state.photosLeft)
+        assertTrue(state.hasChanges)
+    }
+
+    @Test
+    fun removePhoto_theFailedOne_leavesNothingToSave() = runTest(dispatcher) {
+        val repository = FakeRepository().apply { failingUploads += "photo-1" }
+        val viewModel = newForm(repository)
+        viewModel.fillIn()
+        viewModel.addPhotos(picked())
+        advanceUntilIdle()
+        viewModel.save()
+        advanceUntilIdle()
+
+        viewModel.removePhoto(0)
+        advanceUntilIdle()
+
+        assertFalse(viewModel.uiState.value.photosLeft)
+        assertFalse(viewModel.uiState.value.hasChanges)
+        assertEquals(emptyList(), drafts.draftsOf("cook-1"))
+    }
+
+    @Test
+    fun save_arrangingFails_saysSoAndSavesOnlyThePhotosNextTime() = runTest(dispatcher) {
+        val repository = FakeRepository(stored = photographed).apply { arrangeError = DataError.Network }
+        val viewModel = newForm(repository, "soup")
+        advanceUntilIdle()
+        viewModel.setTitle("Broth")
+        viewModel.removePhoto(0)
+        viewModel.save()
+        advanceUntilIdle()
+        val error = viewModel.uiState.value.error
+        repository.arrangeError = null
+
+        viewModel.save()
+        advanceUntilIdle()
+
+        assertEquals(DataError.Network, error)
+        assertEquals(1, repository.updated.size)
+        assertEquals(listOf("a"), repository.arrangements.single().removed)
+        assertEquals("soup", viewModel.uiState.value.savedRecipeId)
+    }
+
+    @Test
+    fun keepMyChanges_photoAddedElsewhere_doesntRemoveIt() = runTest(dispatcher) {
+        val current = photographed.copy(version = photographed.version + 1, images = photographed.images + RecipeImage("elsewhere"))
+        var conflicted = false
+        val repository = FakeRepository(
+            stored = photographed,
+            result = {
+                if (!conflicted) {
+                    conflicted = true
+                    throw DataException(DataError.Conflict(current))
+                }
+                it
+            },
+        )
+        val viewModel = newForm(repository, "soup")
+        advanceUntilIdle()
+        viewModel.setTitle("Broth")
+        viewModel.removePhoto(0)
+        viewModel.save()
+        advanceUntilIdle()
+
+        viewModel.keepMyChanges()
+        advanceUntilIdle()
+
+        assertEquals(listOf("a"), repository.arrangements.single().removed)
+        assertEquals("soup", viewModel.uiState.value.savedRecipeId)
     }
 }

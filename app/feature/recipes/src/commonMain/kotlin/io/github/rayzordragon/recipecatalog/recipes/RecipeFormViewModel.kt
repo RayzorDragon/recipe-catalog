@@ -4,12 +4,17 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import io.github.rayzordragon.recipecatalog.FieldError
 import io.github.rayzordragon.recipecatalog.LabelConflict
+import io.github.rayzordragon.recipecatalog.MAX_ALT_TEXT_LENGTH
+import io.github.rayzordragon.recipecatalog.MAX_RECIPE_IMAGES
 import io.github.rayzordragon.recipecatalog.Recipe
+import io.github.rayzordragon.recipecatalog.RecipeImage
+import io.github.rayzordragon.recipecatalog.RecipeImageArrangement
 import io.github.rayzordragon.recipecatalog.SaveKey
 import io.github.rayzordragon.recipecatalog.labelConflicts
 import io.github.rayzordragon.recipecatalog.normalizeTag
 import io.github.rayzordragon.recipecatalog.data.DataError
 import io.github.rayzordragon.recipecatalog.data.DataException
+import io.github.rayzordragon.recipecatalog.data.DraftPhotoStore
 import io.github.rayzordragon.recipecatalog.data.DraftRepository
 import io.github.rayzordragon.recipecatalog.data.RecipeDraft
 import io.github.rayzordragon.recipecatalog.data.RecipeRepository
@@ -17,18 +22,23 @@ import io.github.rayzordragon.recipecatalog.platform.AuthService
 import io.github.rayzordragon.recipecatalog.platform.LanguageLabel
 import io.github.rayzordragon.recipecatalog.platform.LanguageNames
 import io.github.rayzordragon.recipecatalog.platform.NumberFormat
+import io.github.rayzordragon.recipecatalog.platform.PickedPhoto
 import io.github.rayzordragon.recipecatalog.platform.label
 import io.github.rayzordragon.recipecatalog.platform.newRecipeLanguage
 import io.github.rayzordragon.recipecatalog.platform.recipeLanguages
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.flow.updateAndGet
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlin.coroutines.cancellation.CancellationException
 import kotlin.uuid.Uuid
 
@@ -79,6 +89,13 @@ enum class MissingField { Title, Servings, ServingsNotANumber, Ingredient, Step 
  *   calls [RecipeFormViewModel.leftForm].
  * @param restored true when the form opened with unsaved changes kept from
  *   last time (RC-53 AC2): the screen says so and offers to start over.
+ * @param photos the photo rows (RC-50), the cover first.
+ * @param photoUploads how far the uploads are, by [PhotoDraft.key].
+ * @param preparingPhotos how many picked photos are still being read.
+ * @param photoProblem why the last photo couldn't be added.
+ * @param photosLeft true after a save that stored the recipe but not all of
+ *   its photos: the screen says so, and each failed row offers to try again
+ *   ([RecipeFormViewModel.retryPhoto]).
  */
 data class RecipeFormUiState(
     val title: String = "",
@@ -106,14 +123,27 @@ data class RecipeFormUiState(
     val leaving: Boolean = false,
     val left: Boolean = false,
     val restored: Boolean = false,
+    val photos: List<PhotoDraft> = emptyList(),
+    val photoUploads: Map<Long, PhotoUpload> = emptyMap(),
+    val preparingPhotos: Int = 0,
+    val photoProblem: PhotoProblem? = null,
+    val photosLeft: Boolean = false,
 ) {
     /** The form as typed, to keep on the device until it's saved. */
     val draft: RecipeFormDraft
-        get() = RecipeFormDraft(title, servings, languageTag, ingredients, steps, details)
+        get() = RecipeFormDraft(title, servings, languageTag, ingredients, steps, details, photos = photos)
 
     /** True when something was changed since the form opened or loaded. */
     val hasChanges: Boolean
         get() = baseline != null && draft.content != baseline
+
+    /** True when the photos are the only thing that changed: then the recipe itself needs no save. */
+    internal val onlyPhotosChanged: Boolean
+        get() = hasChanges && draft.content.copy(photos = emptyList()) == baseline?.copy(photos = emptyList())
+
+    /** How many more photos the recipe can have. */
+    val photoRoom: Int
+        get() = (MAX_RECIPE_IMAGES - photos.size - preparingPhotos).coerceAtLeast(0)
 
     /** The rows that are saved: all but the blank ones. */
     internal val sentIngredients: List<IngredientDraft> get() = ingredients.filterNot { it.isBlank }
@@ -138,7 +168,7 @@ data class RecipeFormUiState(
 
     val canSave: Boolean
         get() = missing.isEmpty() && ingredients.all { it.problem == null } && details.problems.isEmpty() &&
-            !saving && !loading && loadError == null
+            !saving && !loading && loadError == null && preparingPhotos == 0
 }
 
 /** The fields of an ingredient row. */
@@ -195,6 +225,11 @@ private fun FormField.isDetail(): Boolean = when (this) {
  * Every save carries the form's [SaveKey] (RC-126), so saving again after a
  * timeout goes over what the server stored after all, instead of adding a
  * second recipe or conflicting with this form's own edit.
+ *
+ * Photos (RC-50) are kept on the device in [photoStore] until they're uploaded,
+ * after the recipe is saved: a new one has nowhere to put them before. A photo
+ * that fails leaves the form open, now as an edit of the saved recipe, to try
+ * again. Their order, descriptions and removals are sent last.
  */
 class RecipeFormViewModel(
     private val recipeId: String?,
@@ -203,6 +238,7 @@ class RecipeFormViewModel(
     private val drafts: DraftRepository,
     authService: AuthService,
     private val numbers: NumberFormat,
+    private val photoStore: DraftPhotoStore,
 ) : ViewModel() {
 
     private val _uiState = MutableStateFlow(
@@ -225,11 +261,25 @@ class RecipeFormViewModel(
     /** The [EquipmentDraft.key] for the next new equipment row; row 0 has key 0. */
     private var nextEquipmentKey = 1L
 
+    /** The [PhotoDraft.key] for the next new photo row. */
+    private var nextPhotoKey = 0L
+
     /**
      * When editing, the stored recipe the form started from: its version goes
      * with the save, and the fields the form doesn't show are saved as they are.
+     * A new recipe has one once it's saved but its photos aren't. Its images
+     * are the ones this form knows of, so that only those can be removed.
      */
     private var stored: Recipe? = null
+
+    /** The recipe the draft on the device is for. [recipeId], until a new recipe is saved without all its photos. */
+    private val draftRecipeId = MutableStateFlow(recipeId)
+
+    /** Lets the draft be written by one at a time, each with the form as it is by then. */
+    private val draftWrites = Mutex()
+
+    /** Done once the draft from last time, if any, is back in the form. */
+    private val opened = CompletableDeferred<Unit>()
 
     /** This form's key, with the attempts made so far; [save] sends the next one. Kept with the draft. */
     private val saveKey = MutableStateFlow(newSaveKey())
@@ -237,6 +287,7 @@ class RecipeFormViewModel(
     init {
         viewModelScope.launch {
             openForm()
+            opened.complete(Unit)
             keepDraft()
         }
         loadKnownTags()
@@ -271,7 +322,10 @@ class RecipeFormViewModel(
     }
 
     /** Puts [draft]'s fields in the form, keeping the baseline so they count as changes. */
-    private fun restore(draft: RecipeFormDraft) {
+    private suspend fun restore(draft: RecipeFormDraft) {
+        // A photo's file can be gone, such as after moving to a new phone.
+        val photos = draft.photos?.filter { it.imageId != null || (it.file != null && photoStore.exists(it.file)) }
+        if (photos != null) nextPhotoKey = (photos.maxOfOrNull { it.key } ?: -1) + 1
         nextKey = (draft.ingredients.maxOfOrNull { it.key } ?: 0) + 1
         nextStepKey = (draft.steps.maxOfOrNull { it.key } ?: 0) + 1
         nextEquipmentKey = (draft.details.equipment.maxOfOrNull { it.key } ?: 0) + 1
@@ -286,6 +340,7 @@ class RecipeFormViewModel(
                 steps = draft.steps.ifEmpty { listOf(StepDraft(nextStepKey++)) },
                 details = draft.details,
                 detailsExpanded = it.detailsExpanded || !draft.details.isEmpty,
+                photos = photos ?: it.photos,
             )
             restored.copy(restored = restored.hasChanges)
         }
@@ -298,26 +353,42 @@ class RecipeFormViewModel(
      */
     private suspend fun keepDraft() {
         val user = userId ?: return
-        combine(_uiState, closed, saveKey) { state, closed, key ->
-            when {
-                closed -> DraftAction.Remove
-                state.baseline == null || state.loading -> DraftAction.Wait
-                state.hasChanges -> DraftAction.Keep(state.draft.copy(base = stored, saveKey = key))
-                else -> DraftAction.Remove
-            }
-        }.distinctUntilChanged().collectLatest { action ->
-            when (action) {
-                DraftAction.Wait -> Unit
-                DraftAction.Remove -> drafts.deleteDraft(user, recipeId)
-                is DraftAction.Keep -> drafts.saveDraft(user, RecipeDraft(recipeId, action.draft.title.trim(), action.draft.encode()))
+        combine(_uiState, closed, saveKey, draftRecipeId) { _, _, _, _ -> draftAction() }.distinctUntilChanged().collectLatest {
+            // Asks again once it's this one's turn: a save may have moved the draft to another recipe meanwhile.
+            draftWrites.withLock {
+                when (val action = draftAction()) {
+                    DraftAction.Wait -> Unit
+                    is DraftAction.Remove -> drafts.deleteDraft(user, action.recipeId)
+                    is DraftAction.Keep -> drafts.saveDraft(user, action.draft)
+                }
             }
         }
     }
 
+    /** What the form as it is now needs done with its draft. */
+    private fun draftAction(): DraftAction {
+        val state = _uiState.value
+        val id = draftRecipeId.value
+        return when {
+            closed.value -> DraftAction.Remove(id)
+            state.baseline == null || state.loading -> DraftAction.Wait
+            state.hasChanges -> DraftAction.Keep(state.toDraft(id, saveKey.value))
+            else -> DraftAction.Remove(id)
+        }
+    }
+
+    private fun RecipeFormUiState.toDraft(recipeId: String?, key: SaveKey) = RecipeDraft(
+        recipeId = recipeId,
+        title = title.trim(),
+        content = draft.copy(base = stored, saveKey = key).encode(),
+        photos = photos.mapNotNull { it.file },
+    )
+
     /** Stops keeping a draft and removes the one kept so far. */
     private suspend fun closeDraft() {
         closed.value = true
-        userId?.let { drafts.deleteDraft(it, recipeId) }
+        val user = userId ?: return
+        draftWrites.withLock { drafts.deleteDraft(user, draftRecipeId.value) }
     }
 
     /** Loads the tags in use, for suggestions. Without them the form works the same, with no suggestions. */
@@ -358,6 +429,8 @@ class RecipeFormViewModel(
         nextStepKey = steps.size.toLong().coerceAtLeast(1)
         val details = RecipeDetailsDraft.from(recipe)
         nextEquipmentKey = details.equipment.size.toLong().coerceAtLeast(1)
+        val photos = recipe.images.toDrafts()
+        nextPhotoKey = photos.size.toLong()
         _uiState.update {
             val filled = it.copy(
                 title = recipe.title,
@@ -376,6 +449,10 @@ class RecipeFormViewModel(
                 loadError = null,
                 conflict = null,
                 restored = false,
+                photos = photos,
+                photoUploads = emptyMap(),
+                photoProblem = null,
+                photosLeft = false,
             )
             filled.copy(baseline = filled.draft.content)
         }
@@ -476,6 +553,79 @@ class RecipeFormViewModel(
         state.copy(splitOffer = state.splitOffer.takeUnless { it == key })
     }
 
+    /**
+     * Adds the photos the user picked, or the one they took, after the ones
+     * there are (RC-50). Those that don't fit any more are left out. They're
+     * read one at a time and kept on the device until they're uploaded.
+     */
+    fun addPhotos(picked: List<PickedPhoto>) {
+        _uiState.update { it.copy(preparingPhotos = it.preparingPhotos + picked.size, photoProblem = null) }
+        viewModelScope.launch {
+            // Android may have closed the app while the camera was open: then the form comes back first.
+            opened.await()
+            _uiState.first { it.baseline != null && !it.loading }
+            for (photo in picked) {
+                val full = _uiState.value.photos.size >= MAX_RECIPE_IMAGES
+                val file = if (full) null else photo.toJpeg()?.let { photoStore.save(it) }
+                val row = file?.let { PhotoDraft(nextPhotoKey++, file = it) }
+                _uiState.update {
+                    it.copy(
+                        photos = it.photos + listOfNotNull(row),
+                        preparingPhotos = (it.preparingPhotos - 1).coerceAtLeast(0),
+                        photoProblem = if (row == null && !full) PhotoProblem.Unreadable else it.photoProblem,
+                    )
+                }
+            }
+        }
+    }
+
+    /** The app may not use the camera: says so. */
+    fun cameraBlocked() = _uiState.update { it.copy(photoProblem = PhotoProblem.CameraBlocked) }
+
+    /** Changes what a photo shows, for screen readers; cut off at [MAX_ALT_TEXT_LENGTH]. */
+    fun setPhotoText(key: Long, text: String) = _uiState.update { state ->
+        state.copy(photos = state.photos.map { if (it.key == key) it.copy(altText = text.take(MAX_ALT_TEXT_LENGTH)) else it })
+    }
+
+    /** Removes the photo from the form; saving removes it from the recipe. */
+    fun removePhoto(key: Long) = _uiState.update { state ->
+        if (state.saving) return@update state
+        val uploads = state.photoUploads - key
+        state.copy(
+            photos = state.photos.filterNot { it.key == key },
+            photoUploads = uploads,
+            photosLeft = state.photosLeft && uploads.isNotEmpty(),
+        )
+    }
+
+    /** Moves the photo at [from] to [to], by dragging or a screen reader's move action. The first one is the cover. */
+    fun movePhoto(from: Int, to: Int) = _uiState.update { state ->
+        if (state.saving || from !in state.photos.indices || to !in state.photos.indices) return@update state
+        state.copy(photos = state.photos.toMutableList().apply { add(to, removeAt(from)) })
+    }
+
+    /** Puts the photo first, which makes it the cover. */
+    fun makeCover(key: Long) = movePhoto(_uiState.value.photos.indexOfFirst { it.key == key }, 0)
+
+    /**
+     * Tries a failed upload again. When that was the last thing left to save,
+     * the form closes as it does after Save.
+     */
+    fun retryPhoto(key: Long) {
+        if (stored == null || _uiState.value.saving) return
+        _uiState.update { it.copy(saving = true, error = null) }
+        viewModelScope.launch {
+            try {
+                sendPhotos(only = key)
+                finishSaving(leaveWithChanges = false)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: DataException) {
+                _uiState.update { it.copy(saving = false, error = e.error) }
+            }
+        }
+    }
+
     /** Opens or closes the optional details section. */
     fun toggleDetails() = _uiState.update { it.copy(detailsExpanded = !it.detailsExpanded) }
 
@@ -557,16 +707,12 @@ class RecipeFormViewModel(
     private fun send() {
         val state = _uiState.value
         if (!state.canSave) return
-        val base = stored
-        val recipe = state.toRecipe()
-        val key = saveKey.updateAndGet { it.copy(attempt = it.attempt + 1) }
         _uiState.update { it.copy(saving = true, error = null, serverErrors = emptyMap(), otherErrors = emptyList()) }
         viewModelScope.launch {
             try {
-                val saved = if (base == null) repository.createRecipe(recipe, key) else repository.updateRecipe(recipe, key)
-                // Gone before the screen leaves, which ends this view model.
-                closeDraft()
-                _uiState.update { it.copy(saving = false, savedRecipeId = saved.id) }
+                if (stored == null || !state.onlyPhotosChanged) storeRecipe(state)
+                sendPhotos()
+                finishSaving(leaveWithChanges = true)
             } catch (e: CancellationException) {
                 throw e
             } catch (e: DataException) {
@@ -596,13 +742,108 @@ class RecipeFormViewModel(
         }
     }
 
+    /** Saves the recipe without its photos. From here on the form edits the stored one. */
+    private suspend fun storeRecipe(state: RecipeFormUiState) {
+        val base = stored
+        val recipe = state.toRecipe()
+        val key = saveKey.updateAndGet { it.copy(attempt = it.attempt + 1) }
+        val saved = if (base == null) repository.createRecipe(recipe, key) else repository.updateRecipe(recipe, key)
+        stored = saved.copy(images = base?.images.orEmpty())
+        _uiState.update { it.copy(editing = true, baseline = state.draft.content.copy(photos = storedPhotos())) }
+        if (draftRecipeId.value != saved.id && _uiState.value.hasChanges) moveDraftTo(saved.id)
+    }
+
+    /**
+     * Keeps the draft for the recipe that was just added, no longer for a new
+     * one: opening it again mustn't add the recipe twice. Written before the
+     * old one goes, since photos without a draft are deleted.
+     */
+    private suspend fun moveDraftTo(id: String) {
+        val user = userId
+        draftWrites.withLock {
+            val old = draftRecipeId.value
+            if (user != null) drafts.saveDraft(user, _uiState.value.toDraft(id, saveKey.value))
+            draftRecipeId.value = id
+            if (user != null) drafts.deleteDraft(user, old)
+        }
+    }
+
+    /**
+     * Uploads the photos that aren't stored yet, or just the one with the key
+     * [only], one after the other. One that fails is marked and doesn't stop
+     * the rest. Then sends their order and descriptions, and removes the ones
+     * taken out of the form.
+     */
+    private suspend fun sendPhotos(only: Long? = null) {
+        val tried = mutableSetOf<Long>()
+        while (true) {
+            val photo = _uiState.value.photos.firstOrNull { it.imageId == null && it.key !in tried && (only == null || it.key == only) } ?: break
+            tried += photo.key
+            upload(photo)
+        }
+        val recipe = checkNotNull(stored)
+        val wanted = _uiState.value.photos.mapNotNull { it.image }
+        if (wanted == recipe.images) return
+        val removed = recipe.images.map { it.id } - wanted.map { it.id }.toSet()
+        repository.arrangePhotos(recipe.id, RecipeImageArrangement(wanted, removed))
+        storedImagesAre(wanted)
+    }
+
+    private suspend fun upload(photo: PhotoDraft) {
+        val recipe = checkNotNull(stored)
+        val file = checkNotNull(photo.file)
+        _uiState.update { it.copy(photoUploads = it.photoUploads + (photo.key to PhotoUpload.Running)) }
+        try {
+            // A file that's gone can't be uploaded: the row says it failed, and can be removed.
+            val jpeg = photoStore.read(file) ?: throw DataException(DataError.NotFound)
+            val image = repository.addPhoto(recipe.id, jpeg, photo.sentAltText, key = file)
+            _uiState.update { state ->
+                state.copy(
+                    photos = state.photos.map { if (it.key == photo.key) it.copy(imageId = image.id, file = null) else it },
+                    photoUploads = state.photoUploads - photo.key,
+                )
+            }
+            storedImagesAre(recipe.images + image)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: DataException) {
+            _uiState.update { it.copy(photoUploads = it.photoUploads + (photo.key to PhotoUpload.Failed(e.error))) }
+        }
+    }
+
+    /** Remembers which photos the recipe has on the server, so they no longer count as changes. */
+    private fun storedImagesAre(images: List<RecipeImage>) {
+        stored = stored?.copy(images = images)
+        _uiState.update { it.copy(baseline = it.baseline?.copy(photos = storedPhotos())) }
+    }
+
+    private fun storedPhotos(): List<PhotoContent> = stored?.images.orEmpty().toDrafts().map(PhotoDraft::content)
+
+    /**
+     * After saving: closes the form, or keeps it open when a photo is left.
+     * With [leaveWithChanges] false it also stays when something else has
+     * changed since the save.
+     */
+    private suspend fun finishSaving(leaveWithChanges: Boolean) {
+        val state = _uiState.value
+        val photosLeft = state.photos.any { it.imageId == null }
+        if (photosLeft || (!leaveWithChanges && state.hasChanges)) {
+            _uiState.update { it.copy(saving = false, photosLeft = photosLeft) }
+            return
+        }
+        // Gone before the screen leaves, which ends this view model.
+        closeDraft()
+        _uiState.update { it.copy(saving = false, photosLeft = false, savedRecipeId = checkNotNull(stored).id) }
+    }
+
     /**
      * After a conflict: saves what's in the form over the version saved
      * elsewhere. The fields the form doesn't show are taken from that version.
      */
     fun keepMyChanges() {
         val current = _uiState.value.conflict ?: return
-        stored = current
+        // Its photos stay the ones this form knows: any others were added elsewhere and are kept.
+        stored = current.copy(images = stored?.images.orEmpty())
         _uiState.update { it.copy(conflict = null) }
         save()
     }
@@ -655,6 +896,7 @@ class RecipeFormViewModel(
             nextKey = 1
             nextStepKey = 1
             nextEquipmentKey = 1
+            nextPhotoKey = 0
             // Another recipe from here on, even if the last one's save was stored after all.
             saveKey.value = newSaveKey()
             _uiState.update { freshForm().copy(baseline = it.baseline, knownTags = it.knownTags) }
@@ -685,9 +927,9 @@ private sealed interface DraftAction {
     /** The form isn't ready yet: leave the draft as it is. */
     data object Wait : DraftAction
 
-    data object Remove : DraftAction
+    data class Remove(val recipeId: String?) : DraftAction
 
-    data class Keep(val draft: RecipeFormDraft) : DraftAction
+    data class Keep(val draft: RecipeDraft) : DraftAction
 }
 
 /** [tags] with [more] added, normalized, each once. */

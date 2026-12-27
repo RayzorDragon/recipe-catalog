@@ -4,6 +4,8 @@ import io.github.rayzordragon.recipecatalog.FieldError
 import io.github.rayzordragon.recipecatalog.FieldErrorCode
 import io.github.rayzordragon.recipecatalog.Ingredient
 import io.github.rayzordragon.recipecatalog.Recipe
+import io.github.rayzordragon.recipecatalog.RecipeImageArrangement
+import io.github.rayzordragon.recipecatalog.RecipeImage
 import io.github.rayzordragon.recipecatalog.RecipeSource
 import io.github.rayzordragon.recipecatalog.SaveKey
 import io.github.rayzordragon.recipecatalog.platform.AuthUser
@@ -19,6 +21,7 @@ import kotlinx.coroutines.flow.first
 import kotlinx.serialization.json.Json
 import io.ktor.client.engine.mock.MockEngine
 import io.ktor.client.engine.mock.respond
+import io.ktor.client.engine.mock.toByteArray
 import kotlinx.io.IOException
 import io.ktor.http.HttpHeaders
 import io.ktor.http.HttpStatusCode
@@ -27,6 +30,7 @@ import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
+import kotlin.test.assertTrue
 import kotlin.test.assertNull
 
 class KtorRecipeRepositoryTest {
@@ -347,6 +351,59 @@ class KtorRecipeRepositoryTest {
         val error = assertFailsWith<DataException> { repository.createRecipe(soup, key) }.error
 
         assertEquals(DataError.Unauthorized, error)
+    }
+
+    @Test
+    fun addPhoto_signedIn_postsThePhotoWithItsTextAndKey() = runTest {
+        val server = Server { respond("""{"id":"img","altText":"Red soup"}""", HttpStatusCode.Created, jsonHeaders) }
+        val repository = KtorRecipeRepository(createHttpClient(server.engine), "http://test-server", signedIn)
+
+        val image = repository.addPhoto("a/b", "JPEG".encodeToByteArray(), "Red soup", key = "key-1")
+
+        val request = server.requests.single()
+        val sent = request.body.toByteArray().decodeToString()
+        assertEquals(RecipeImage("img", "Red soup"), image)
+        assertEquals("http://test-server/api/v1/recipes/a%2Fb/images", request.url.toString())
+        assertEquals("Bearer fake-id-token", request.headers[HttpHeaders.Authorization])
+        listOf("name=key", "key-1", "name=altText", "Red soup", "name=image", "filename=\"photo.jpg\"", "image/jpeg", "JPEG")
+            .forEach { assertTrue(it in sent.replace("name=\"key\"", "name=key").replace("name=\"altText\"", "name=altText").replace("name=\"image\"", "name=image"), "$it is missing from $sent") }
+    }
+
+    @Test
+    fun addPhoto_serverReturns503_fails() = runTest {
+        val server = Server { respond("", HttpStatusCode.ServiceUnavailable) }
+        val repository = KtorRecipeRepository(createHttpClient(server.engine), "http://test-server", signedIn)
+
+        val error = assertFailsWith<DataException> { repository.addPhoto("soup", byteArrayOf(1), null, "key-1") }.error
+
+        assertEquals(DataError.Server, error)
+    }
+
+    @Test
+    fun arrangePhotos_signedIn_putsTheArrangementAndAnnouncesTheChange() = runTest {
+        val server = Server { respond("[]", HttpStatusCode.OK, jsonHeaders) }
+        val repository = KtorRecipeRepository(createHttpClient(server.engine), "http://test-server", signedIn)
+        val changes = async(start = CoroutineStart.UNDISPATCHED) { repository.changes.first() }
+        val arrangement = RecipeImageArrangement(listOf(RecipeImage("b", "Bowl"), RecipeImage("a")), removed = listOf("c"))
+
+        repository.arrangePhotos("soup", arrangement)
+
+        val request = server.requests.single()
+        assertEquals(HttpMethod.Put, request.method)
+        assertEquals("http://test-server/api/v1/recipes/soup/images", request.url.toString())
+        assertEquals(arrangement, Json.decodeFromString<RecipeImageArrangement>((request.body as TextContent).text))
+        assertEquals(Unit, changes.await())
+    }
+
+    @Test
+    fun arrangePhotos_signedOut_failsWithUnauthorizedWithoutAsking() = runTest {
+        val server = Server { respond("[]", HttpStatusCode.OK, jsonHeaders) }
+        val repository = KtorRecipeRepository(createHttpClient(server.engine), "http://test-server", FakeAuthService())
+
+        val error = assertFailsWith<DataException> { repository.arrangePhotos("soup", RecipeImageArrangement(emptyList())) }.error
+
+        assertEquals(DataError.Unauthorized, error)
+        assertEquals(emptyList(), server.requests)
     }
 
     @Test

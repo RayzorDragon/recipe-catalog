@@ -7,6 +7,7 @@ import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.PreferencesSerializer
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.stringPreferencesKey
+import io.github.rayzordragon.recipecatalog.testing.FakeDraftPhotoStore
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.cancelAndJoin
@@ -22,13 +23,14 @@ import kotlin.test.assertNull
 class DataStoreDraftRepositoryTest {
 
     private val fileSystem = FakeFileSystem()
+    private val photos = FakeDraftPhotoStore()
     private val path = "/app/settings.preferences_pb".toPath()
     private val soup = RecipeDraft("soup", "Soup", "{\"title\":\"Soup\"}")
     private val bread = RecipeDraft(null, "Bread", "{\"title\":\"Bread\"}")
 
     @Test
     fun drafts_nothingSaved_isEmpty() = runTest {
-        val repository = DataStoreDraftRepository(openDataStore())
+        val repository = DataStoreDraftRepository(openDataStore(), photos)
 
         val drafts = repository.drafts("cook-1").first()
 
@@ -37,7 +39,7 @@ class DataStoreDraftRepositoryTest {
 
     @Test
     fun saveDraft_twoRecipes_listsBothForThatUserOnly() = runTest {
-        val repository = DataStoreDraftRepository(openDataStore())
+        val repository = DataStoreDraftRepository(openDataStore(), photos)
 
         repository.saveDraft("cook-1", soup)
         repository.saveDraft("cook-1", bread)
@@ -48,7 +50,7 @@ class DataStoreDraftRepositoryTest {
 
     @Test
     fun saveDraft_sameRecipeAgain_replacesTheEarlierDraft() = runTest {
-        val repository = DataStoreDraftRepository(openDataStore())
+        val repository = DataStoreDraftRepository(openDataStore(), photos)
         repository.saveDraft("cook-1", soup)
 
         repository.saveDraft("cook-1", soup.copy(title = "Soup!"))
@@ -58,7 +60,7 @@ class DataStoreDraftRepositoryTest {
 
     @Test
     fun draft_newRecipeSaved_findsItByNoRecipeId() = runTest {
-        val repository = DataStoreDraftRepository(openDataStore())
+        val repository = DataStoreDraftRepository(openDataStore(), photos)
         repository.saveDraft("cook-1", soup)
         repository.saveDraft("cook-1", bread)
 
@@ -69,7 +71,7 @@ class DataStoreDraftRepositoryTest {
 
     @Test
     fun deleteDraft_savedDraft_removesOnlyThatOne() = runTest {
-        val repository = DataStoreDraftRepository(openDataStore())
+        val repository = DataStoreDraftRepository(openDataStore(), photos)
         repository.saveDraft("cook-1", soup)
         repository.saveDraft("cook-2", soup)
 
@@ -80,12 +82,46 @@ class DataStoreDraftRepositoryTest {
     }
 
     @Test
+    fun saveDraft_photoTakenOut_deletesOnlyThatPhoto() = runTest {
+        val repository = DataStoreDraftRepository(openDataStore(), photos)
+        repeat(2) { photos.save(byteArrayOf(1)) }
+        repository.saveDraft("cook-1", soup.copy(photos = listOf("photo-1", "photo-2")))
+
+        repository.saveDraft("cook-1", soup.copy(photos = listOf("photo-2")))
+
+        assertEquals(setOf("photo-2"), photos.photos.keys)
+        assertEquals(listOf("photo-2"), repository.draft("cook-1", "soup")?.photos)
+    }
+
+    @Test
+    fun deleteDraft_photoAnotherDraftNeeds_keepsIt() = runTest {
+        val repository = DataStoreDraftRepository(openDataStore(), photos)
+        repeat(2) { photos.save(byteArrayOf(1)) }
+        repository.saveDraft("cook-1", bread.copy(photos = listOf("photo-1", "photo-2")))
+        repository.saveDraft("cook-1", soup.copy(photos = listOf("photo-1")))
+
+        repository.deleteDraft("cook-1", null)
+
+        assertEquals(setOf("photo-1"), photos.photos.keys)
+    }
+
+    @Test
+    fun saveDraft_severalTimes_clearsLeftoversOnce() = runTest {
+        val repository = DataStoreDraftRepository(openDataStore(), photos)
+        repository.saveDraft("cook-1", soup.copy(photos = listOf("photo-1")))
+
+        repository.saveDraft("cook-1", bread)
+
+        assertEquals(listOf(setOf("photo-1")), photos.leftoverChecks)
+    }
+
+    @Test
     fun saveDraft_reopened_keepsTheDraft() = runTest {
         val firstJob = Job(backgroundScope.coroutineContext[Job])
-        DataStoreDraftRepository(openDataStore(firstJob)).saveDraft("cook-1", soup)
+        DataStoreDraftRepository(openDataStore(firstJob), photos).saveDraft("cook-1", soup)
         firstJob.cancelAndJoin()
 
-        val reopened = DataStoreDraftRepository(openDataStore())
+        val reopened = DataStoreDraftRepository(openDataStore(), photos)
 
         assertEquals(listOf(soup), reopened.drafts("cook-1").first())
     }
@@ -95,7 +131,7 @@ class DataStoreDraftRepositoryTest {
         val dataStore = openDataStore()
         dataStore.edit { it[stringPreferencesKey("recipe_drafts")] = "not json" }
 
-        val drafts = DataStoreDraftRepository(dataStore).drafts("cook-1").first()
+        val drafts = DataStoreDraftRepository(dataStore, photos).drafts("cook-1").first()
 
         assertEquals(emptyList(), drafts)
     }
@@ -105,7 +141,7 @@ class DataStoreDraftRepositoryTest {
         val dataStore = openDataStore()
         DataStoreSettingsRepository(dataStore).setThemeMode(ThemeMode.DARK)
 
-        DataStoreDraftRepository(dataStore).saveDraft("cook-1", soup)
+        DataStoreDraftRepository(dataStore, photos).saveDraft("cook-1", soup)
 
         assertEquals(ThemeMode.DARK, DataStoreSettingsRepository(dataStore).themeMode.first())
     }

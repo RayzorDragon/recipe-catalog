@@ -550,6 +550,116 @@
       "text": "Dejar como uno",
       "status": "needs review"
     },
+    "recipes/new_recipe_photos_heading": {
+      "english": "Photos",
+      "text": "Fotos",
+      "status": "needs review"
+    },
+    "recipes/new_recipe_photos_hint": {
+      "english": "The first photo is the cover. Describe each one for people who can’t see it.",
+      "text": "La primera foto es la portada. Describe cada una para las personas que no puedan verla.",
+      "status": "needs review"
+    },
+    "recipes/new_recipe_photo_add": {
+      "english": "Add photo",
+      "text": "Añadir foto",
+      "status": "needs review"
+    },
+    "recipes/new_recipe_photo_choose": {
+      "english": "Choose photos",
+      "text": "Elegir fotos",
+      "status": "needs review"
+    },
+    "recipes/new_recipe_photo_take": {
+      "english": "Take a photo",
+      "text": "Tomar una foto",
+      "status": "needs review"
+    },
+    "recipes/new_recipe_photo_text": {
+      "english": "Description",
+      "text": "Descripción",
+      "status": "needs review"
+    },
+    "recipes/new_recipe_photo_text_spoken": {
+      "english": "Description, photo %1$s",
+      "text": "Descripción, foto %1$s",
+      "status": "needs review"
+    },
+    "recipes/new_recipe_photo_cover": {
+      "english": "Cover",
+      "text": "Portada",
+      "status": "needs review"
+    },
+    "recipes/new_recipe_photo_make_cover": {
+      "english": "Make cover",
+      "text": "Usar como portada",
+      "status": "needs review"
+    },
+    "recipes/new_recipe_photo_make_cover_spoken": {
+      "english": "Make photo %1$s the cover",
+      "text": "Usar la foto %1$s como portada",
+      "status": "needs review"
+    },
+    "recipes/new_recipe_photo_remove": {
+      "english": "Remove photo %1$s",
+      "text": "Quitar foto %1$s",
+      "status": "needs review"
+    },
+    "recipes/new_recipe_photo_preparing": {
+      "english": "Adding photo…",
+      "text": "Añadiendo foto…",
+      "status": "needs review"
+    },
+    "recipes/new_recipe_photo_uploading": {
+      "english": "Uploading…",
+      "text": "Subiendo…",
+      "status": "needs review"
+    },
+    "recipes/new_recipe_photo_error_network": {
+      "english": "This photo couldn’t be uploaded. Check your connection, then try again.",
+      "text": "No se pudo subir esta foto. Revisa tu conexión y vuelve a intentarlo.",
+      "status": "needs review"
+    },
+    "recipes/new_recipe_photo_error_failed": {
+      "english": "This photo couldn’t be uploaded.",
+      "text": "No se pudo subir esta foto.",
+      "status": "needs review"
+    },
+    "recipes/new_recipe_photo_retry": {
+      "english": "Retry",
+      "text": "Reintentar",
+      "status": "needs review"
+    },
+    "recipes/new_recipe_photo_retry_spoken": {
+      "english": "Retry photo %1$s",
+      "text": "Reintentar foto %1$s",
+      "status": "needs review"
+    },
+    "recipes/new_recipe_photo_unreadable": {
+      "english": "That photo couldn’t be added. Try another one.",
+      "text": "No se pudo añadir esa foto. Prueba con otra.",
+      "status": "needs review"
+    },
+    "recipes/new_recipe_photo_camera_blocked": {
+      "english": "Recipe Catalog can’t use the camera. You can allow it in your phone’s settings.",
+      "text": "Recipe Catalog no puede usar la cámara. Puedes permitirlo en la configuración de tu teléfono.",
+      "status": "needs review"
+    },
+    "recipes/new_recipe_photo_full#one": {
+      "english": "A recipe can have %1$s photo.",
+      "text": "Una receta puede tener %1$s foto.",
+      "status": "needs review"
+    },
+    "recipes/new_recipe_photo_full#other": {
+      "english": "A recipe can have %1$s photos.",
+      "text": "Una receta puede tener %1$s fotos.",
+      "status": "needs review"
+    },
+    "recipes/new_recipe_photos_left": {
+      "english": "The recipe is saved, but not all of its photos. Retry them below, or go back without them.",
+      "text": "La receta se guardó, pero no todas sus fotos. Vuelve a intentar subirlas abajo o regresa sin ellas.",
+      "status": "needs review"
+    },
     "recipes/new_recipe_details_heading": {
       "english": "More details (optional)",
       "text": "Más detalles (opcional)",
@@ -765,6 +875,16 @@
       "text": "Elige las indicaciones alimentarias de la lista",
       "status": "needs review"
     },
+    "recipes/new_recipe_error_related_to_itself": {
+      "english": "A recipe can’t be related to itself",
+      "text": "Una receta no puede estar relacionada consigo misma",
+      "status": "needs review"
+    },
+    "recipes/new_recipe_error_related_twice": {
+      "english": "A related recipe can only be listed once",
+      "text": "Cada receta relacionada solo puede aparecer una vez",
+      "status": "needs review"
+    },
     "recipes/new_recipe_error_network": {
       "english": "Couldn’t reach the server, so it isn’t saved yet. Your changes are kept on this device; save again once you’re online.",
       "text": "No se pudo conectar con el servidor, así que todavía no se guardó. Tus cambios se conservan en este dispositivo; vuelve a guardar cuando tengas conexión.",
@@ -918,6 +1038,11 @@
     "recipes/recipe_used_in_heading": {
       "english": "Used in",
       "text": "Se usa en",
+      "status": "needs review"
+    },
+    "recipes/recipe_related_heading": {
+      "english": "Related recipes",
+      "text": "Recetas relacionadas",
       "status": "needs review"
     },
     "recipes/ingredient_linked_spoken": {
@@ -1318,21 +1443,6 @@
     "settings/settings_language_phone": {
       "english": "Same as phone",
       "text": "Igual que el teléfono",
-      "status": "needs review"
-    },
-    "recipes/new_recipe_error_related_to_itself": {
-      "english": "A recipe can’t be related to itself",
-      "text": "Una receta no puede estar relacionada consigo misma",
-      "status": "needs review"
-    },
-    "recipes/new_recipe_error_related_twice": {
-      "english": "A related recipe can only be listed once",
-      "text": "Cada receta relacionada solo puede aparecer una vez",
-      "status": "needs review"
-    },
-    "recipes/recipe_related_heading": {
-      "english": "Related recipes",
-      "text": "Recetas relacionadas",
       "status": "needs review"
     }
   }

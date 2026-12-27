@@ -68,7 +68,8 @@ import recipecatalog.app.feature.recipes.generated.resources.recipe_steps_headin
 /**
  * The recipe form, for a new recipe (RC-45) or an edit (RC-46): title,
  * servings, language by name, ingredient rows with amounts and units
- * ([IngredientEditor], RC-47), step rows ([StepEditor], RC-48), and the
+ * ([IngredientEditor], RC-47), step rows ([StepEditor], RC-48), photos
+ * ([PhotoEditor], RC-50), and the
  * optional details ([RecipeDetailsSection], RC-49). Save stays off until everything
  * required is filled in; each field says what it still needs. Server errors
  * show next to their field. An edit first loads the recipe, with a retry if
@@ -90,6 +91,8 @@ fun RecipeFormScreen(
     onAddIngredient: () -> Unit = {},
     stepCallbacks: StepEditorCallbacks = StepEditorCallbacks(),
     onAddStep: () -> Unit = {},
+    hasCamera: Boolean = true,
+    photoCallbacks: PhotoEditorCallbacks = PhotoEditorCallbacks(),
     detailsCallbacks: RecipeDetailsCallbacks = RecipeDetailsCallbacks(),
     onSave: () -> Unit = {},
     onRetryLoad: () -> Unit = {},
@@ -132,7 +135,8 @@ fun RecipeFormScreen(
             loadError != null -> LoadError(loadError, LoadSubject.Recipe, onRetryLoad, Modifier.padding(padding))
             else -> FormContent(
                 uiState, padding, onTitleChange, onServingsChange, onLanguageChange,
-                ingredientCallbacks, onAddIngredient, stepCallbacks, onAddStep, detailsCallbacks, unsavedChangesCallbacks,
+                ingredientCallbacks, onAddIngredient, stepCallbacks, onAddStep, hasCamera, photoCallbacks,
+                detailsCallbacks, unsavedChangesCallbacks,
             )
         }
     }
@@ -150,6 +154,8 @@ private fun FormContent(
     onAddIngredient: () -> Unit,
     stepCallbacks: StepEditorCallbacks,
     onAddStep: () -> Unit,
+    hasCamera: Boolean,
+    photoCallbacks: PhotoEditorCallbacks,
     detailsCallbacks: RecipeDetailsCallbacks,
     unsavedChangesCallbacks: UnsavedChangesCallbacks,
 ) {
@@ -215,6 +221,9 @@ private fun FormContent(
             callbacks = stepCallbacks,
         )
         AddRowButton(Res.string.new_recipe_add_step, onAddStep)
+
+        PhotosHeading(photosLeft = uiState.photosLeft && !uiState.saving)
+        PhotoEditor(uiState, hasCamera, photoCallbacks)
 
         RecipeDetailsSection(
             details = uiState.details,
@@ -285,8 +294,8 @@ internal fun SectionHeading(text: StringResource) {
 }
 
 @Composable
-internal fun AddRowButton(text: StringResource, onClick: () -> Unit) {
-    TextButton(onClick = onClick) {
+internal fun AddRowButton(text: StringResource, onClick: () -> Unit, enabled: Boolean = true) {
+    TextButton(onClick = onClick, enabled = enabled) {
         Icon(painterResource(Res.drawable.ic_add), contentDescription = null)
         Text(stringResource(text), Modifier.padding(start = MaterialTheme.spacing.small))
     }

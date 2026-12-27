@@ -16,6 +16,8 @@ import kotlinx.serialization.json.Json
  * @param saveKey the form's key and the attempts made so far (RC-126), so
  *   saving after the app was closed is still a retry. Null in drafts from
  *   before it existed.
+ * @param photos the photo rows (RC-50). Null in drafts from before the form
+ *   had them, which leaves the recipe's photos as they are.
  */
 @Serializable
 data class RecipeFormDraft(
@@ -27,6 +29,7 @@ data class RecipeFormDraft(
     val details: RecipeDetailsDraft,
     val base: Recipe? = null,
     val saveKey: SaveKey? = null,
+    val photos: List<PhotoDraft>? = null,
 ) {
     /**
      * What the form would save, ignoring what doesn't change it: row keys and
@@ -40,6 +43,7 @@ data class RecipeFormDraft(
             ingredients = ingredients.filterNot { it.isBlank }.map { it.copy(key = 0) },
             steps = steps.map { it.text }.filter { it.isNotBlank() },
             details = details.copy(equipment = details.sentEquipment.map { it.copy(key = 0) }),
+            photos = photos.orEmpty().map(PhotoDraft::content),
         )
 
     fun encode(): String = json.encodeToString(this)
@@ -66,4 +70,5 @@ data class FormContent(
     val ingredients: List<IngredientDraft>,
     val steps: List<String>,
     val details: RecipeDetailsDraft,
+    val photos: List<PhotoContent> = emptyList(),
 )

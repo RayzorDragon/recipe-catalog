@@ -11,6 +11,7 @@ import androidx.navigation3.runtime.NavKey
 import androidx.navigationevent.NavigationEventInfo
 import androidx.navigationevent.compose.NavigationBackHandler
 import androidx.navigationevent.compose.rememberNavigationEventState
+import io.github.rayzordragon.recipecatalog.platform.rememberPhotoPicker
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.modules.PolymorphicModuleBuilder
 import kotlinx.serialization.modules.subclass
@@ -69,7 +70,7 @@ val recipesModule = module {
     viewModelOf(::RecipeListViewModel)
     viewModelOf(::RecipeDetailViewModel)
     // The recipe id comes from the destination: null for a new recipe.
-    viewModel { (recipeId: String?) -> RecipeFormViewModel(recipeId, get(), get(), get(), get(), get()) }
+    viewModel { (recipeId: String?) -> RecipeFormViewModel(recipeId, get(), get(), get(), get(), get(), get()) }
 }
 
 /** Connects the list screen to its ViewModel. */
@@ -153,6 +154,11 @@ fun RecipeFormRoute(recipeId: String?, onSaved: (recipeId: String) -> Unit, onBa
         isBackEnabled = uiState.hasChanges,
         onBackCompleted = viewModel::back,
     )
+    val photoPicker = rememberPhotoPicker(
+        maxPhotos = uiState.photoRoom,
+        onPhotos = viewModel::addPhotos,
+        onCameraBlocked = viewModel::cameraBlocked,
+    )
     RecipeFormScreen(
         uiState = uiState,
         onBack = viewModel::back,
@@ -180,6 +186,16 @@ fun RecipeFormRoute(recipeId: String?, onSaved: (recipeId: String) -> Unit, onBa
             )
         },
         onAddStep = viewModel::addStep,
+        hasCamera = photoPicker.hasCamera,
+        photoCallbacks = PhotoEditorCallbacks(
+            onChoose = photoPicker::choosePhotos,
+            onTake = photoPicker::takePhoto,
+            onTextChange = viewModel::setPhotoText,
+            onRemove = viewModel::removePhoto,
+            onMove = viewModel::movePhoto,
+            onMakeCover = viewModel::makeCover,
+            onRetry = viewModel::retryPhoto,
+        ),
         detailsCallbacks = remember(viewModel) {
             RecipeDetailsCallbacks(
                 onToggle = viewModel::toggleDetails,

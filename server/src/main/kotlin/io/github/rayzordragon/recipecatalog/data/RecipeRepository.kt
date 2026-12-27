@@ -5,6 +5,7 @@ import io.github.rayzordragon.recipecatalog.Ingredient
 import io.github.rayzordragon.recipecatalog.MAX_RECIPE_IMAGES
 import io.github.rayzordragon.recipecatalog.Recipe
 import io.github.rayzordragon.recipecatalog.RecipeImage
+import io.github.rayzordragon.recipecatalog.RecipeImageArrangement
 import io.github.rayzordragon.recipecatalog.RecipeReference
 import io.github.rayzordragon.recipecatalog.RecipeSource
 import io.github.rayzordragon.recipecatalog.SaveKey
@@ -55,7 +56,7 @@ interface RecipeRepository {
      * [Recipe.usedIn] and [Ingredient.linkedAllergens] are ignored: they're
      * read from the other recipes. So is [Recipe.translationLanguages]:
      * translations are kept as they are ([saveTranslation]). And so is
-     * [Recipe.images]: photos are added with [addImage].
+     * [Recipe.images]: photos are changed with [addImage] and [arrangeImages].
      *
      * An ingredient's [Ingredient.recipeId] must name a recipe that exists, or
      * the save fails and nothing is written. Self-links and loops aren't
@@ -114,12 +115,40 @@ interface RecipeRepository {
      * Adds [image] as recipe [id]'s last photo (RC-29); its first one is the
      * cover. The photo itself is in the [ImageStore]. Like a translation, it
      * isn't a save of the recipe: its version stays the same.
+     *
+     * [uploadKey] is the app's own key for this upload (RC-50). When the recipe
+     * already has a photo sent with it, this is a retry and adds nothing.
      */
-    suspend fun addImage(id: String, image: RecipeImage): AddImageResult
+    suspend fun addImage(id: String, image: RecipeImage, uploadKey: String? = null): AddImageResult
+
+    /** The photo that an upload with [uploadKey] added to recipe [id], or null if none has. */
+    suspend fun uploadedImage(id: String, uploadKey: String): RecipeImage?
+
+    /**
+     * Reorders recipe [id]'s photos, changes their descriptions and removes
+     * some, as [arrangement] says (RC-50). Like [addImage] it leaves the
+     * version alone. Deleting the removed photos' files is up to the caller.
+     * Null if there's no such recipe.
+     */
+    suspend fun arrangeImages(id: String, arrangement: RecipeImageArrangement): ArrangedImages?
 }
 
-/** What [RecipeRepository.addImage] did: [Full] when the recipe has [MAX_RECIPE_IMAGES], [Missing] when there's no such recipe. */
-enum class AddImageResult { Added, Full, Missing }
+/** What [RecipeRepository.addImage] did. */
+sealed interface AddImageResult {
+    data object Added : AddImageResult
+
+    /** An earlier upload with the same key had added [image]. */
+    data class AlreadyAdded(val image: RecipeImage) : AddImageResult
+
+    /** The recipe has [MAX_RECIPE_IMAGES]. */
+    data object Full : AddImageResult
+
+    /** There's no such recipe. */
+    data object Missing : AddImageResult
+}
+
+/** A recipe's photos after [RecipeRepository.arrangeImages], and the ids of those it [removed]. */
+data class ArrangedImages(val images: List<RecipeImage>, val removed: List<String>)
 
 /** What [RecipeRepository.update] did. */
 enum class UpdateResult { Saved, Stale, Missing }
@@ -211,12 +240,13 @@ private object TranslationsTable : Table("recipe_translations") {
     override val primaryKey = PrimaryKey(recipeId, language)
 }
 
-/** The `recipe_images` table, created by the V19 migration. */
+/** The `recipe_images` table, created by the V19 migration; V21 added the upload key. */
 private object ImagesTable : Table("recipe_images") {
     val id = text("id")
     val recipeId = text("recipe_id")
     val position = integer("position")
     val altText = text("alt_text").nullable()
+    val uploadKey = text("upload_key").nullable()
     override val primaryKey = PrimaryKey(id)
 }
 
@@ -429,9 +459,10 @@ class PostgresRecipeRepository(dataSource: DataSource) : RecipeRepository {
         }
     }
 
-    override suspend fun addImage(id: String, image: RecipeImage): AddImageResult = query {
+    override suspend fun addImage(id: String, image: RecipeImage, uploadKey: String?): AddImageResult = query {
         // The row lock makes two uploads for one recipe wait in turn, so each gets its own position.
         if (lockedSave(id) == null) return@query AddImageResult.Missing
+        uploadKey?.let { imageUploadedWith(id, it) }?.let { return@query AddImageResult.AlreadyAdded(it) }
         val count = ImagesTable.selectAll().where { ImagesTable.recipeId eq id }.count()
         if (count >= MAX_RECIPE_IMAGES) return@query AddImageResult.Full
         ImagesTable.insert {
@@ -439,8 +470,37 @@ class PostgresRecipeRepository(dataSource: DataSource) : RecipeRepository {
             it[recipeId] = id
             it[position] = count.toInt()
             it[altText] = image.altText
+            it[ImagesTable.uploadKey] = uploadKey
         }
         AddImageResult.Added
+    }
+
+    override suspend fun uploadedImage(id: String, uploadKey: String): RecipeImage? = query { imageUploadedWith(id, uploadKey) }
+
+    private fun imageUploadedWith(recipeId: String, uploadKey: String): RecipeImage? =
+        ImagesTable.selectAll()
+            .where { (ImagesTable.recipeId eq recipeId) and (ImagesTable.uploadKey eq uploadKey) }
+            .singleOrNull()
+            ?.let { RecipeImage(it[ImagesTable.id], it[ImagesTable.altText]) }
+
+    override suspend fun arrangeImages(id: String, arrangement: RecipeImageArrangement): ArrangedImages? = query {
+        // The row lock keeps an upload from adding a photo between the read and the write.
+        if (lockedSave(id) == null) return@query null
+        val stored = imagesByRecipe(id)[id].orEmpty()
+        val arranged = stored.arranged(arrangement)
+        val uploadKeys = ImagesTable.select(ImagesTable.id, ImagesTable.uploadKey)
+            .where { ImagesTable.recipeId eq id }
+            .associate { it[ImagesTable.id] to it[ImagesTable.uploadKey] }
+        // Written anew: moving rows one by one would put two photos in the same position for a moment.
+        ImagesTable.deleteWhere { recipeId eq id }
+        ImagesTable.batchInsert(arranged.images.withIndex()) { (position, image) ->
+            this[ImagesTable.id] = image.id
+            this[ImagesTable.recipeId] = id
+            this[ImagesTable.position] = position
+            this[ImagesTable.altText] = image.altText
+            this[ImagesTable.uploadKey] = uploadKeys[image.id]
+        }
+        arranged
     }
 
     /** Photos in order, grouped by recipe id: for one recipe, or all if [onlyRecipeId] is null. */
@@ -642,4 +702,13 @@ class PostgresRecipeRepository(dataSource: DataSource) : RecipeRepository {
     // JDBC blocks, so keep it off the server's request threads.
     private suspend fun <T> query(block: () -> T): T =
         withContext(Dispatchers.IO) { transaction(database) { block() } }
+}
+
+/** These photos as [arrangement] wants them: see [RecipeImageArrangement] for the ones only one of the two knows. */
+internal fun List<RecipeImage>.arranged(arrangement: RecipeImageArrangement): ArrangedImages {
+    val (removed, kept) = partition { it.id in arrangement.removed }
+    val keptIds = kept.map { it.id }
+    val wanted = arrangement.images.distinctBy { it.id }.filter { it.id in keptIds }
+    val unmentioned = kept.filter { image -> wanted.none { it.id == image.id } }
+    return ArrangedImages(wanted + unmentioned, removed.map { it.id })
 }

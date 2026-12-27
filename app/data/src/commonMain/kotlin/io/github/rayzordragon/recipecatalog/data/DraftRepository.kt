@@ -20,8 +20,9 @@ import kotlinx.serialization.json.Json
  * @param recipeId the recipe being edited, or null for a new recipe.
  * @param title the title as typed, to name the draft in the recipe list.
  * @param content the form as the recipes feature wrote it; this layer doesn't read it.
+ * @param photos the names of the photos it needs from the [DraftPhotoStore] (RC-50).
  */
-data class RecipeDraft(val recipeId: String?, val title: String, val content: String)
+data class RecipeDraft(val recipeId: String?, val title: String, val content: String, val photos: List<String> = emptyList())
 
 /**
  * Unsaved recipe drafts, kept on this device only and never synced. Each
@@ -45,9 +46,16 @@ interface DraftRepository {
 
 /**
  * Drafts in the app's DataStore Preferences file (the settings file), under
- * one key holding them all as JSON.
+ * one key holding them all as JSON. A photo that no draft names any more is
+ * deleted from [photos] (RC-50).
  */
-class DataStoreDraftRepository(private val dataStore: DataStore<Preferences>) : DraftRepository {
+class DataStoreDraftRepository(
+    private val dataStore: DataStore<Preferences>,
+    private val photos: DraftPhotoStore,
+) : DraftRepository {
+
+    /** Whether photos left behind by earlier runs of the app were cleared away in this one. */
+    private var clearedLeftovers = false
 
     override fun drafts(userId: String): Flow<List<RecipeDraft>> = dataStore.data
         .map { preferences -> stored(preferences).filter { it.userId == userId }.map(StoredDraft::toDraft) }
@@ -59,7 +67,7 @@ class DataStoreDraftRepository(private val dataStore: DataStore<Preferences>) : 
 
     override suspend fun saveDraft(userId: String, draft: RecipeDraft) = change { drafts ->
         drafts.filterNot { it.isFor(userId, draft.recipeId) } +
-            StoredDraft(userId, draft.recipeId, draft.title, draft.content)
+            StoredDraft(userId, draft.recipeId, draft.title, draft.content, draft.photos)
     }
 
     override suspend fun deleteDraft(userId: String, recipeId: String?) = change { drafts ->
@@ -68,9 +76,19 @@ class DataStoreDraftRepository(private val dataStore: DataStore<Preferences>) : 
 
     private suspend fun change(transform: (List<StoredDraft>) -> List<StoredDraft>) {
         try {
+            var before = emptySet<String>()
+            var after = emptySet<String>()
             dataStore.edit { preferences ->
-                val drafts = transform(stored(preferences))
+                val old = stored(preferences)
+                val drafts = transform(old)
+                before = old.photoNames()
+                after = drafts.photoNames()
                 if (drafts.isEmpty()) preferences.remove(DRAFTS) else preferences[DRAFTS] = json.encodeToString(drafts)
+            }
+            photos.delete(before - after)
+            if (!clearedLeftovers) {
+                clearedLeftovers = true
+                photos.deleteLeftovers(after)
             }
         } catch (e: CancellationException) {
             throw e
@@ -81,15 +99,23 @@ class DataStoreDraftRepository(private val dataStore: DataStore<Preferences>) : 
     }
 
     @Serializable
-    private data class StoredDraft(val userId: String, val recipeId: String?, val title: String, val content: String) {
+    private data class StoredDraft(
+        val userId: String,
+        val recipeId: String?,
+        val title: String,
+        val content: String,
+        val photos: List<String> = emptyList(),
+    ) {
         fun isFor(userId: String, recipeId: String?) = this.userId == userId && this.recipeId == recipeId
 
-        fun toDraft() = RecipeDraft(recipeId, title, content)
+        fun toDraft() = RecipeDraft(recipeId, title, content, photos)
     }
 
     private companion object {
         val DRAFTS = stringPreferencesKey("recipe_drafts")
         val json = Json { ignoreUnknownKeys = true }
+
+        fun List<StoredDraft>.photoNames(): Set<String> = flatMap { it.photos }.toSet()
 
         /** The drafts in [preferences]; none when the value can't be read, e.g. one a newer version wrote. */
         fun stored(preferences: Preferences): List<StoredDraft> {

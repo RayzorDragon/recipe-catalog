@@ -54,11 +54,14 @@ class MainActivity : ComponentActivity() {
         useAuthEmulatorIfAsked(intent, authService)
         // The settings file lives in the app's private files directory.
         val settingsPath = filesDir.resolve("settings.preferences_pb").absolutePath
+        // Not backed up: a few photos would fill up the small backup Android gives an app.
+        val draftPhotosPath = noBackupFilesDir.resolve("draft-photos").absolutePath
         setContent {
             App(
                 apiBaseUrl = BuildConfig.API_BASE_URL,
                 authService = authService,
                 settingsPath = settingsPath,
+                draftPhotosPath = draftPhotosPath,
                 languageNames = AndroidLanguageNames(),
                 appLanguage = (application as RecipeCatalogApplication).appLanguage,
                 numberFormat = AndroidNumberFormat(applicationContext),

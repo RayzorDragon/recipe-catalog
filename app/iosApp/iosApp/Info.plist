@@ -12,6 +12,8 @@
 	<string>Recipe Catalog</string>
 	<key>CADisableMinimumFrameDurationOnPhone</key>
 	<true/>
+	<key>NSCameraUsageDescription</key>
+	<string>Take photos of a dish to add them to your recipe.</string>
 	<key>UIPrefersShowingLanguageSettings</key>
 	<true/>
 	<key>UILaunchScreen</key>
