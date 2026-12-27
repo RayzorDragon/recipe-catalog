@@ -122,7 +122,7 @@ class KtorRecipeRepositoryTest {
 
         repository.getRecipes()
 
-        assertEquals(listOf("http://test-server/recipes"), urls)
+        assertEquals(listOf("http://test-server/api/v1/recipes"), urls)
     }
 
     @Test
@@ -132,7 +132,7 @@ class KtorRecipeRepositoryTest {
 
         repository.getRecipes(tag = "weeknight dinner")
 
-        assertEquals(listOf("http://test-server/recipes?tag=weeknight+dinner"), urls)
+        assertEquals(listOf("http://test-server/api/v1/recipes?tag=weeknight+dinner"), urls)
     }
 
     @Test
@@ -142,7 +142,7 @@ class KtorRecipeRepositoryTest {
 
         repository.getRecipes(dietaryLabel = "gluten-free")
 
-        assertEquals(listOf("http://test-server/recipes?label=gluten-free"), urls)
+        assertEquals(listOf("http://test-server/api/v1/recipes?label=gluten-free"), urls)
     }
 
     @Test
@@ -177,7 +177,7 @@ class KtorRecipeRepositoryTest {
         val recipe = repository.getRecipe("a")
 
         assertEquals(Recipe("a", "Pancakes", "Mix and fry."), recipe)
-        assertEquals(listOf("http://test-server/recipes/a"), urls)
+        assertEquals(listOf("http://test-server/api/v1/recipes/a"), urls)
     }
 
     @Test
@@ -190,7 +190,7 @@ class KtorRecipeRepositoryTest {
 
         repository.getRecipe("a/b c")
 
-        assertEquals(listOf("http://test-server/recipes/a%2Fb%20c"), urls)
+        assertEquals(listOf("http://test-server/api/v1/recipes/a%2Fb%20c"), urls)
     }
 
     @Test
@@ -301,7 +301,7 @@ class KtorRecipeRepositoryTest {
 
         val request = server.requests.single()
         assertEquals(HttpMethod.Post, request.method)
-        assertEquals("http://test-server/recipes", request.url.toString())
+        assertEquals("http://test-server/api/v1/recipes", request.url.toString())
         assertEquals("Bearer fake-id-token", request.headers[HttpHeaders.Authorization])
         val sent = Json.decodeFromString<Recipe>((request.body as TextContent).text)
         assertEquals(soup, sent)
@@ -390,7 +390,7 @@ class KtorRecipeRepositoryTest {
 
         val request = server.requests.single()
         assertEquals(HttpMethod.Put, request.method)
-        assertEquals("http://test-server/recipes/a%2Fb", request.url.toString())
+        assertEquals("http://test-server/api/v1/recipes/a%2Fb", request.url.toString())
         assertEquals("Bearer fake-id-token", request.headers[HttpHeaders.Authorization])
         assertEquals(storedSoup, Json.decodeFromString<Recipe>((request.body as TextContent).text))
     }

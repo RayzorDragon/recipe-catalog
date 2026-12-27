@@ -36,7 +36,7 @@ class CreateRecipeTest {
         token: String? = keys.token(uid = "ada"),
         key: SaveKey? = null,
     ): HttpResponse =
-        post("/recipes") {
+        post("/api/v1/recipes") {
             if (token != null) bearerAuth(token)
             if (key != null) {
                 header(SaveKey.ID_HEADER, key.id)

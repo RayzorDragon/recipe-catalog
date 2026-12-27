@@ -52,7 +52,7 @@ class KtorUserRepositoryTest {
 
         val request = requests.single()
         assertEquals(HttpMethod.Put, request.method)
-        assertEquals("http://test-server/me/preferred-language", request.url.toString())
+        assertEquals("http://test-server/api/v1/me/preferred-language", request.url.toString())
         assertEquals("Bearer fake-id-token", request.headers[HttpHeaders.Authorization])
         assertEquals("""{"preferredLanguage":"es-PR"}""", sentBodies().single())
     }

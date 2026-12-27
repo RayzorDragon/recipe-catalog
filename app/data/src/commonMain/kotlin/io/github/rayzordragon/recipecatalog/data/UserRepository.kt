@@ -4,6 +4,7 @@ import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.stringPreferencesKey
+import io.github.rayzordragon.recipecatalog.API_V1_PATH
 import io.github.rayzordragon.recipecatalog.PreferredLanguage
 import io.github.rayzordragon.recipecatalog.platform.AuthService
 import io.ktor.client.HttpClient
@@ -40,7 +41,7 @@ class KtorUserRepository(
     private val dataStore: DataStore<Preferences>,
 ) : UserRepository {
 
-    private val baseUrl = baseUrl.trimEnd('/')
+    private val apiUrl = baseUrl.trimEnd('/') + API_V1_PATH
 
     override suspend fun savePreferredLanguage(userId: String, languageTag: String) {
         // A tag never has a space, so the pair can't be read two ways.
@@ -48,7 +49,7 @@ class KtorUserRepository(
         if (lastSaved() == saved) return
         runCatchingData {
             val token = authService.idToken() ?: throw DataException(DataError.Unauthorized)
-            client.put("$baseUrl/me/preferred-language") {
+            client.put("$apiUrl/me/preferred-language") {
                 bearerAuth(token)
                 contentType(ContentType.Application.Json)
                 setBody(PreferredLanguage(languageTag))

@@ -43,14 +43,14 @@ class FirebaseAuthTest {
 
     @Test
     fun getRecipes_noToken_returnsOk() = testApp {
-        val response = client.get("/recipes")
+        val response = client.get("/api/v1/recipes")
 
         assertEquals(HttpStatusCode.OK, response.status)
     }
 
     @Test
     fun getRecipe_noToken_returnsOk() = testApp {
-        val response = client.get("/recipes/${sampleRecipes.first().id}")
+        val response = client.get("/api/v1/recipes/${sampleRecipes.first().id}")
 
         assertEquals(HttpStatusCode.OK, response.status)
     }
@@ -166,7 +166,7 @@ class FirebaseAuthTest {
 
     @Test
     fun getRecipes_noProjectConfigured_returnsOk() = testApp(auth = FirebaseAuthConfig(projectId = null, keys)) {
-        val response = client.get("/recipes")
+        val response = client.get("/api/v1/recipes")
 
         assertEquals(HttpStatusCode.OK, response.status)
     }

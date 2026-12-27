@@ -23,7 +23,7 @@ class PreferredLanguageRouteTest {
     }
 
     private suspend fun HttpClient.putLanguage(body: String, token: String? = keys.token(uid = "ada")): HttpResponse =
-        put("/me/preferred-language") {
+        put("/api/v1/me/preferred-language") {
             if (token != null) bearerAuth(token)
             contentType(ContentType.Application.Json)
             setBody(body)

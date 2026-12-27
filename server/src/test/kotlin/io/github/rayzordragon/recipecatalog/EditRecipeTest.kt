@@ -40,7 +40,7 @@ class EditRecipeTest {
         token: String? = keys.token(uid = "ada"),
         key: SaveKey? = null,
     ): HttpResponse =
-        put("/recipes/$id") {
+        put("/api/v1/recipes/$id") {
             if (token != null) bearerAuth(token)
             if (key != null) {
                 header(SaveKey.ID_HEADER, key.id)
@@ -51,7 +51,7 @@ class EditRecipeTest {
         }
 
     private suspend fun HttpClient.read(id: String, token: String?): Recipe =
-        get("/recipes/$id") { if (token != null) bearerAuth(token) }.body()
+        get("/api/v1/recipes/$id") { if (token != null) bearerAuth(token) }.body()
 
     @Test
     fun putRecipe_ownerWithCurrentVersion_returns200WithTheNextVersion() = testApp { json ->
@@ -148,7 +148,7 @@ class EditRecipeTest {
     fun getRecipe_expiredToken_stillReadsWithoutCanEdit() = testApp { json ->
         val expired = keys.token(uid = "ada", expiresAt = java.time.Instant.now().minusSeconds(3600))
 
-        val response = json.get("/recipes/${soup.id}") { bearerAuth(expired) }
+        val response = json.get("/api/v1/recipes/${soup.id}") { bearerAuth(expired) }
 
         assertEquals(HttpStatusCode.OK, response.status)
         assertFalse(response.body<Recipe>().canEdit)
