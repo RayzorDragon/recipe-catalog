@@ -2,12 +2,17 @@ package io.github.rayzordragon.recipecatalog.data
 
 import io.github.rayzordragon.recipecatalog.API_V1_PATH
 import io.github.rayzordragon.recipecatalog.Recipe
+import io.github.rayzordragon.recipecatalog.RecipeImage
+import io.github.rayzordragon.recipecatalog.RecipeImageArrangement
 import io.github.rayzordragon.recipecatalog.SaveKey
 import io.github.rayzordragon.recipecatalog.platform.AuthService
 import io.ktor.client.HttpClient
 import io.ktor.client.call.body
+import io.ktor.client.plugins.timeout
 import io.ktor.client.request.HttpRequestBuilder
 import io.ktor.client.request.bearerAuth
+import io.ktor.client.request.forms.MultiPartFormDataContent
+import io.ktor.client.request.forms.formData
 import io.ktor.client.request.get
 import io.ktor.client.request.header
 import io.ktor.client.request.parameter
@@ -15,9 +20,11 @@ import io.ktor.client.request.post
 import io.ktor.client.request.put
 import io.ktor.client.request.setBody
 import io.ktor.http.ContentType
+import io.ktor.http.HttpHeaders
 import io.ktor.http.appendEncodedPathSegments
 import io.ktor.http.contentType
 import io.ktor.http.encodeURLParameter
+import io.ktor.http.headersOf
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.asSharedFlow
@@ -70,6 +77,28 @@ interface RecipeRepository {
      *   not the owner, or another [DataError] if the server can't be reached or fails.
      */
     suspend fun updateRecipe(recipe: Recipe, key: SaveKey): Recipe
+
+    /**
+     * Adds a photo to the signed-in user's recipe [recipeId], after the ones it
+     * has (RC-50). [altText] describes it for screen readers. Returns the photo
+     * as stored.
+     *
+     * [key] is the app's own for this photo: calling again with it, after a
+     * failure that may have come too late to stop the upload, returns the
+     * photo that was added instead of adding another.
+     *
+     * @throws DataException with [DataError.Unauthorized] when signed out or
+     *   not the owner, or another [DataError] if the server can't be reached or refuses it.
+     */
+    suspend fun addPhoto(recipeId: String, jpeg: ByteArray, altText: String?, key: String): RecipeImage
+
+    /**
+     * Puts recipe [recipeId]'s photos in the order of [arrangement], with its
+     * descriptions, and deletes the ones it says (RC-50).
+     *
+     * @throws DataException as [addPhoto] does.
+     */
+    suspend fun arrangePhotos(recipeId: String, arrangement: RecipeImageArrangement)
 
     /**
      * Emits after this repository changed the recipes, such as [createRecipe] or [updateRecipe],
@@ -135,6 +164,46 @@ class KtorRecipeRepository(
         saved
     }
 
+    override suspend fun addPhoto(recipeId: String, jpeg: ByteArray, altText: String?, key: String): RecipeImage = runCatchingData {
+        val token = authService.idToken() ?: throw DataException(DataError.Unauthorized)
+        val image: RecipeImage = client.post(apiUrl) {
+            photosUrl(recipeId)
+            bearerAuth(token)
+            // Far more to send than a recipe, and mobile uploads are slow.
+            timeout { requestTimeoutMillis = PHOTO_UPLOAD_TIMEOUT_MILLIS }
+            setBody(
+                MultiPartFormDataContent(
+                    formData {
+                        append("key", key)
+                        if (altText != null) append("altText", altText)
+                        append(
+                            "image",
+                            jpeg,
+                            headersOf(
+                                HttpHeaders.ContentType to listOf(ContentType.Image.JPEG.toString()),
+                                HttpHeaders.ContentDisposition to listOf("filename=\"photo.jpg\""),
+                            ),
+                        )
+                    },
+                ),
+            )
+        }.body()
+        _changes.tryEmit(Unit)
+        image
+    }
+
+    override suspend fun arrangePhotos(recipeId: String, arrangement: RecipeImageArrangement) = runCatchingData {
+        val token = authService.idToken() ?: throw DataException(DataError.Unauthorized)
+        client.put(apiUrl) {
+            photosUrl(recipeId)
+            bearerAuth(token)
+            contentType(ContentType.Application.Json)
+            setBody(arrangement)
+        }
+        _changes.tryEmit(Unit)
+        Unit
+    }
+
     private fun HttpRequestBuilder.saveKey(key: SaveKey) {
         header(SaveKey.ID_HEADER, key.id)
         header(SaveKey.ATTEMPT_HEADER, key.attempt)
@@ -143,4 +212,11 @@ class KtorRecipeRepository(
     // Encoded by hand: appendPathSegments would split an id containing "/" into two segments.
     private fun HttpRequestBuilder.recipeUrl(id: String) =
         url { appendEncodedPathSegments("recipes", id.encodeURLParameter()) }
+
+    private fun HttpRequestBuilder.photosUrl(recipeId: String) =
+        url { appendEncodedPathSegments("recipes", recipeId.encodeURLParameter(), "images") }
+
+    private companion object {
+        const val PHOTO_UPLOAD_TIMEOUT_MILLIS = 60_000L
+    }
 }

@@ -214,6 +214,54 @@
     <!-- Button that keeps pasted text as one step. Keep it short, about 20 letters. -->
     <string name="new_recipe_step_keep_as_one">Keep as one</string>
 
+    <!-- Photo rows (RC-50) -->
+
+    <!-- Recipe form: heading of the section for the dish’s photos. -->
+    <string name="new_recipe_photos_heading">Photos</string>
+    <!-- Recipe form: explanation above the photos. “Describe” is about the text field each photo has, “Description”. The cover is the photo shown in the list of recipes. -->
+    <string name="new_recipe_photos_hint">The first photo is the cover. Describe each one for people who can’t see it.</string>
+    <!-- Recipe form: button that adds a photo; it opens a menu with “Choose photos” and “Take a photo”. -->
+    <string name="new_recipe_photo_add">Add photo</string>
+    <!-- Menu item under “Add photo”: opens the photos already on the phone. -->
+    <string name="new_recipe_photo_choose">Choose photos</string>
+    <!-- Menu item under “Add photo”: opens the camera. -->
+    <string name="new_recipe_photo_take">Take a photo</string>
+    <!-- Recipe form: label of the field next to a photo, for a sentence saying what it shows. Keep it short, about 15 letters. -->
+    <string name="new_recipe_photo_text">Description</string>
+    <!-- Screen readers say this for the “Description” field next to a photo. %1$s is the photo’s number. -->
+    <string name="new_recipe_photo_text_spoken">Description, photo %1$s</string>
+    <!-- Recipe form: label under the first photo, the one shown in the list of recipes. -->
+    <string name="new_recipe_photo_cover">Cover</string>
+    <!-- Recipe form: button under a photo that makes it the cover, the one shown in the list of recipes. Keep it short, about 20 letters. -->
+    <string name="new_recipe_photo_make_cover">Make cover</string>
+    <!-- Screen readers say this for the “Make cover” button. %1$s is the photo’s number. -->
+    <string name="new_recipe_photo_make_cover_spoken">Make photo %1$s the cover</string>
+    <!-- Screen readers say this for the button that removes a photo. %1$s is the photo’s number. -->
+    <string name="new_recipe_photo_remove">Remove photo %1$s</string>
+    <!-- Recipe form: shown for a moment while a photo that was just picked is being prepared. -->
+    <string name="new_recipe_photo_preparing">Adding photo…</string>
+    <!-- Recipe form: shown under a photo while it’s being sent to the server. -->
+    <string name="new_recipe_photo_uploading">Uploading…</string>
+    <!-- Recipe form: error under a photo that couldn’t be sent because there’s no connection. A “Retry” button follows. -->
+    <string name="new_recipe_photo_error_network">This photo couldn’t be uploaded. Check your connection, then try again.</string>
+    <!-- Recipe form: error under a photo that couldn’t be sent for another reason. A “Retry” button follows. -->
+    <string name="new_recipe_photo_error_failed">This photo couldn’t be uploaded.</string>
+    <!-- Recipe form: button that sends a photo again after it failed. Keep it short, about 15 letters. -->
+    <string name="new_recipe_photo_retry">Retry</string>
+    <!-- Screen readers say this for the “Retry” button. %1$s is the photo’s number. -->
+    <string name="new_recipe_photo_retry_spoken">Retry photo %1$s</string>
+    <!-- Recipe form: error when a picked photo can’t be opened. -->
+    <string name="new_recipe_photo_unreadable">That photo couldn’t be added. Try another one.</string>
+    <!-- Recipe form: error after tapping “Take a photo” when the app isn’t allowed to use the camera. -->
+    <string name="new_recipe_photo_camera_blocked">Recipe Catalog can’t use the camera. You can allow it in your phone’s settings.</string>
+    <!-- Recipe form: shown instead of the “Add photo” button when no more fit. %1$s is the most a recipe can have, 10. -->
+    <plurals name="new_recipe_photo_full">
+        <item quantity="one">A recipe can have %1$s photo.</item>
+        <item quantity="other">A recipe can have %1$s photos.</item>
+    </plurals>
+    <!-- Recipe form: message above the photos after saving, when the recipe was saved but some photos weren’t. Each of those photos has a “Retry” button. -->
+    <string name="new_recipe_photos_left">The recipe is saved, but not all of its photos. Retry them below, or go back without them.</string>
+
     <!-- Optional details (RC-49), in a section that opens and closes -->
 
     <!-- Recipe form: heading of a section with optional fields that opens and closes. -->

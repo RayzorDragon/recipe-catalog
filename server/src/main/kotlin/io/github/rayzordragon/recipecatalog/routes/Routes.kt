@@ -105,6 +105,7 @@ private fun Route.apiRoutes(recipes: RecipeRepository, users: UserRepository, im
             }
         }
         imageUploadRoute(recipes, images)
+        imageArrangementRoute(recipes, images)
         put("/me/preferred-language") {
             // RC-73: the app sends its language when the user sets or changes it.
             val language = call.receive<PreferredLanguage>().preferredLanguage

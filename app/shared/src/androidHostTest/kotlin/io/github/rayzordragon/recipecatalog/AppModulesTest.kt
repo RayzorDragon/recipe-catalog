@@ -12,7 +12,11 @@ import org.koin.dsl.module
 import org.koin.test.verify.definition
 import org.koin.test.verify.injectedParameters
 import org.koin.test.verify.verify
+import kotlinx.coroutines.CoroutineDispatcher
+import okio.FileSystem
+import okio.Path
 import kotlin.test.Test
+import kotlin.time.Clock
 
 /**
  * Checks the whole Koin graph (ADR 4), so a missing binding fails the tests
@@ -23,11 +27,15 @@ class AppModulesTest {
 
     @Test
     fun appModules_wholeGraph_resolvesEveryDefinition() {
-        val graph = module { includes(appModules(apiBaseUrl = "http://test-server", authService = FakeAuthService(), settingsPath = "/test/settings.preferences_pb", languageNames = FakeLanguageNames(), appLanguage = FakeAppLanguage(), numberFormat = FakeNumberFormat())) }
+        val graph = module { includes(appModules(apiBaseUrl = "http://test-server", authService = FakeAuthService(), settingsPath = "/test/settings.preferences_pb", draftPhotosPath = "/test/draft-photos", languageNames = FakeLanguageNames(), appLanguage = FakeAppLanguage(), numberFormat = FakeNumberFormat())) }
 
         graph.verify(
-            // HttpClient is built by createHttpClient(), not from its constructor.
-            extraTypes = listOf(HttpClientEngine::class, HttpClientConfig::class),
+            // HttpClient is built by createHttpClient(), not from its constructor. The
+            // draft photos' folder and what reads it are made in dataModule.
+            extraTypes = listOf(
+                HttpClientEngine::class, HttpClientConfig::class,
+                Path::class, FileSystem::class, CoroutineDispatcher::class, Clock::class,
+            ),
             // The recipe id comes from the destination, through parametersOf.
             injections = injectedParameters(
                 definition<RecipeDetailViewModel>(String::class),

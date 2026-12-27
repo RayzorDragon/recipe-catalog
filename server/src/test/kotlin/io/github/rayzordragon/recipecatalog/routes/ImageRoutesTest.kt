@@ -5,7 +5,9 @@ import io.github.rayzordragon.recipecatalog.MAX_ALT_TEXT_LENGTH
 import io.github.rayzordragon.recipecatalog.MAX_IMAGE_BYTES
 import io.github.rayzordragon.recipecatalog.MAX_RECIPE_IMAGES
 import io.github.rayzordragon.recipecatalog.Recipe
+import io.github.rayzordragon.recipecatalog.MAX_UPLOAD_KEY_LENGTH
 import io.github.rayzordragon.recipecatalog.RecipeImage
+import io.github.rayzordragon.recipecatalog.RecipeImageArrangement
 import io.github.rayzordragon.recipecatalog.data.FakeImageStore
 import io.github.rayzordragon.recipecatalog.data.FakeRecipeRepository
 import io.github.rayzordragon.recipecatalog.data.FakeUserRepository
@@ -25,7 +27,7 @@ import io.ktor.server.testing.*
 import kotlinx.coroutines.runBlocking
 import kotlin.test.*
 
-/** `POST /recipes/{id}/images` and `GET /images/{id}` (RC-29). */
+/** `POST /recipes/{id}/images` and `GET /images/{id}` (RC-29), and `PUT /recipes/{id}/images` (RC-50). */
 class ImageRoutesTest {
 
     private val keys = FakeFirebaseKeys()
@@ -49,18 +51,30 @@ class ImageRoutesTest {
         altText: String? = null,
         id: String = soup.id,
         token: String? = keys.token(uid = "ada"),
+        key: String? = null,
     ): HttpResponse = post("/api/v1/recipes/$id/images") {
         if (token != null) bearerAuth(token)
         setBody(
             MultiPartFormDataContent(
                 formData {
                     if (altText != null) append("altText", altText)
+                    if (key != null) append("key", key)
                     if (file != null) {
                         append("image", file, Headers.build { append(HttpHeaders.ContentDisposition, "filename=\"photo.jpg\"") })
                     }
                 },
             ),
         )
+    }
+
+    private suspend fun HttpClient.arrange(
+        arrangement: RecipeImageArrangement,
+        id: String = soup.id,
+        token: String? = keys.token(uid = "ada"),
+    ): HttpResponse = put("/api/v1/recipes/$id/images") {
+        if (token != null) bearerAuth(token)
+        contentType(ContentType.Application.Json)
+        setBody(arrangement)
     }
 
     private fun storedImages() = runBlocking { recipes.byId(soup.id) }?.images
@@ -172,5 +186,71 @@ class ImageRoutesTest {
         testApp(store = null) { statuses += client.get("/api/v1/images/nope/thumbnail").status }
 
         assertEquals(List(2) { HttpStatusCode.NotFound }, statuses)
+    }
+
+    @Test
+    fun postImage_sameKeyAgain_answersWithTheSamePhoto() = testApp { json ->
+        val first = json.upload(testPhoto(), key = "photo-1")
+
+        val retry = json.upload(testPhoto(), key = "photo-1")
+
+        assertEquals(HttpStatusCode.Created, retry.status)
+        assertEquals(first.body<RecipeImage>(), retry.body<RecipeImage>())
+        assertEquals(1, storedImages()?.size)
+        assertEquals(1, images.photos.size)
+    }
+
+    @Test
+    fun postImage_keyTooLong_returns400() = testApp { json ->
+        val response = json.upload(testPhoto(), key = "k".repeat(MAX_UPLOAD_KEY_LENGTH + 1))
+
+        assertEquals(HttpStatusCode.BadRequest, response.status)
+    }
+
+    @Test
+    fun putImages_newOrderTextAndRemoval_answersWithThemAndDeletesTheFile() = testApp { json ->
+        val (a, b, c) = List(3) { json.upload(testPhoto()).body<RecipeImage>() }
+
+        val response = json.arrange(RecipeImageArrangement(listOf(c.copy(altText = " Soup "), a.copy(altText = " ")), removed = listOf(b.id)))
+
+        val expected = listOf(c.copy(altText = "Soup"), a)
+        assertEquals(HttpStatusCode.OK, response.status)
+        assertEquals(expected, response.body<List<RecipeImage>>())
+        assertEquals(expected, storedImages())
+        assertEquals(setOf(a.id, c.id), images.photos.keys)
+    }
+
+    @Test
+    fun putImages_anotherRecipesPhoto_leavesItAlone() = testApp { json ->
+        runBlocking { recipes.save(soup.copy(id = "grace-soup"), ownerId = "grace") }
+        val other = json.upload(testPhoto(), id = "grace-soup", token = keys.token(uid = "grace")).body<RecipeImage>()
+
+        val response = json.arrange(RecipeImageArrangement(listOf(other), removed = listOf(other.id)))
+
+        assertEquals(emptyList(), response.body<List<RecipeImage>>())
+        assertEquals(setOf(other.id), images.photos.keys)
+    }
+
+    @Test
+    fun putImages_altTextTooLong_returns400() = testApp { json ->
+        val image = json.upload(testPhoto()).body<RecipeImage>()
+
+        val response = json.arrange(RecipeImageArrangement(listOf(image.copy(altText = "a".repeat(MAX_ALT_TEXT_LENGTH + 1)))))
+
+        assertEquals(HttpStatusCode.BadRequest, response.status)
+        assertEquals(listOf(image), storedImages())
+    }
+
+    @Test
+    fun putImages_notTheOwner_isRefused() = testApp { json ->
+        val nothing = RecipeImageArrangement(emptyList())
+
+        val statuses = listOf(
+            json.arrange(nothing, token = null),
+            json.arrange(nothing, token = keys.token(uid = "grace")),
+            json.arrange(nothing, id = "no-such-recipe"),
+        ).map { it.status }
+
+        assertEquals(listOf(HttpStatusCode.Unauthorized, HttpStatusCode.Forbidden, HttpStatusCode.NotFound), statuses)
     }
 }

@@ -23,7 +23,8 @@ fun MainViewController(authService: AuthService) =
         App(
             apiBaseUrl = infoPlistApiBaseUrl(),
             authService = authService,
-            settingsPath = settingsPath(),
+            settingsPath = "${applicationSupportPath()}/settings.preferences_pb",
+            draftPhotosPath = "${applicationSupportPath()}/draft-photos",
             languageNames = IosLanguageNames(),
             appLanguage = IosAppLanguage(),
             numberFormat = IosNumberFormat(),
@@ -35,9 +36,9 @@ private fun infoPlistApiBaseUrl(): String =
         "ApiBaseUrl is missing from Info.plist"
     }
 
-/** The settings file in Application Support, which iOS backs up but never shows the user. */
+/** Application Support, which iOS backs up but never shows the user. */
 @OptIn(ExperimentalForeignApi::class)
-private fun settingsPath(): String {
+private fun applicationSupportPath(): String {
     val directory: NSURL? = NSFileManager.defaultManager.URLForDirectory(
         directory = NSApplicationSupportDirectory,
         inDomain = NSUserDomainMask,
@@ -45,5 +46,5 @@ private fun settingsPath(): String {
         create = true,
         error = null,
     )
-    return checkNotNull(directory?.path) { "Application Support is not available" } + "/settings.preferences_pb"
+    return checkNotNull(directory?.path) { "Application Support is not available" }
 }

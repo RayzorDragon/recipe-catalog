@@ -3,6 +3,7 @@ package io.github.rayzordragon.recipecatalog.data
 import io.github.rayzordragon.recipecatalog.MAX_RECIPE_IMAGES
 import io.github.rayzordragon.recipecatalog.Recipe
 import io.github.rayzordragon.recipecatalog.RecipeImage
+import io.github.rayzordragon.recipecatalog.RecipeImageArrangement
 import io.github.rayzordragon.recipecatalog.SaveKey
 
 /** An in-memory [RecipeRepository] fake for route tests that don't need a database. */
@@ -28,10 +29,23 @@ class FakeRecipeRepository(initial: List<Recipe> = emptyList()) : RecipeReposito
         translations[id] = translations(id) + (language to translation)
     }
 
-    override suspend fun addImage(id: String, image: RecipeImage): AddImageResult {
+    /** Which upload added each photo: its recipe and key to the photo's id. */
+    private val uploads = HashMap<Pair<String, String>, String>()
+
+    override suspend fun uploadedImage(id: String, uploadKey: String) =
+        recipes[id]?.images?.firstOrNull { it.id == uploads[id to uploadKey] }
+
+    override suspend fun arrangeImages(id: String, arrangement: RecipeImageArrangement): ArrangedImages? {
+        val recipe = recipes[id] ?: return null
+        return recipe.images.arranged(arrangement).also { recipes[id] = recipe.copy(images = it.images) }
+    }
+
+    override suspend fun addImage(id: String, image: RecipeImage, uploadKey: String?): AddImageResult {
         val recipe = recipes[id] ?: return AddImageResult.Missing
+        uploadKey?.let { uploadedImage(id, it) }?.let { return AddImageResult.AlreadyAdded(it) }
         if (recipe.images.size >= MAX_RECIPE_IMAGES) return AddImageResult.Full
         recipes[id] = recipe.copy(images = recipe.images + image)
+        if (uploadKey != null) uploads[id to uploadKey] = image.id
         return AddImageResult.Added
     }
 

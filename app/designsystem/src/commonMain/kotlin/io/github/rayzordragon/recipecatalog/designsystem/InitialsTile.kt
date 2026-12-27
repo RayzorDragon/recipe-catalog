@@ -13,8 +13,8 @@ import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 
-/** The side of a list row's square tile. */
-private val TILE_SIZE: Dp = 56.dp
+/** The side of the square tile in a list row or next to a field. */
+internal val TILE_SIZE: Dp = 56.dp
 
 /** The letters' size as a part of the tile's, so that two wide ones ("WM") fit. */
 private const val LETTERS_TO_TILE = 0.36f

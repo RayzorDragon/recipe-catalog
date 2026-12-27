@@ -1,6 +1,8 @@
 package io.github.rayzordragon.recipecatalog.recipes
 
 import io.github.rayzordragon.recipecatalog.Recipe
+import io.github.rayzordragon.recipecatalog.RecipeImageArrangement
+import io.github.rayzordragon.recipecatalog.RecipeImage
 import io.github.rayzordragon.recipecatalog.SaveKey
 import io.github.rayzordragon.recipecatalog.data.DataError
 import io.github.rayzordragon.recipecatalog.data.DataException
@@ -60,6 +62,12 @@ class RecipeListViewModelTest {
         override suspend fun createRecipe(recipe: Recipe, key: SaveKey): Recipe = error("The list doesn't create recipes")
 
         override suspend fun updateRecipe(recipe: Recipe, key: SaveKey): Recipe = error("The list doesn't edit recipes")
+
+        override suspend fun addPhoto(recipeId: String, jpeg: ByteArray, altText: String?, key: String): RecipeImage =
+            error("The list doesn't add photos")
+
+        override suspend fun arrangePhotos(recipeId: String, arrangement: RecipeImageArrangement) =
+            error("The list doesn't arrange photos")
 
         override val changes = MutableSharedFlow<Unit>()
     }

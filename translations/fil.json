@@ -550,6 +550,116 @@
       "text": "Panatilihing isa",
       "status": "needs review"
     },
+    "recipes/new_recipe_photos_heading": {
+      "english": "Photos",
+      "text": "Mga Larawan",
+      "status": "needs review"
+    },
+    "recipes/new_recipe_photos_hint": {
+      "english": "The first photo is the cover. Describe each one for people who can’t see it.",
+      "text": "Ang unang larawan ang cover. Ilarawan ang bawat isa para sa mga hindi nakakakita nito.",
+      "status": "needs review"
+    },
+    "recipes/new_recipe_photo_add": {
+      "english": "Add photo",
+      "text": "Magdagdag ng larawan",
+      "status": "needs review"
+    },
+    "recipes/new_recipe_photo_choose": {
+      "english": "Choose photos",
+      "text": "Pumili ng mga larawan",
+      "status": "needs review"
+    },
+    "recipes/new_recipe_photo_take": {
+      "english": "Take a photo",
+      "text": "Kumuha ng larawan",
+      "status": "needs review"
+    },
+    "recipes/new_recipe_photo_text": {
+      "english": "Description",
+      "text": "Paglalarawan",
+      "status": "needs review"
+    },
+    "recipes/new_recipe_photo_text_spoken": {
+      "english": "Description, photo %1$s",
+      "text": "Paglalarawan, larawan %1$s",
+      "status": "needs review"
+    },
+    "recipes/new_recipe_photo_cover": {
+      "english": "Cover",
+      "text": "Cover",
+      "status": "needs review"
+    },
+    "recipes/new_recipe_photo_make_cover": {
+      "english": "Make cover",
+      "text": "Gawing cover",
+      "status": "needs review"
+    },
+    "recipes/new_recipe_photo_make_cover_spoken": {
+      "english": "Make photo %1$s the cover",
+      "text": "Gawing cover ang larawan %1$s",
+      "status": "needs review"
+    },
+    "recipes/new_recipe_photo_remove": {
+      "english": "Remove photo %1$s",
+      "text": "Alisin ang larawan %1$s",
+      "status": "needs review"
+    },
+    "recipes/new_recipe_photo_preparing": {
+      "english": "Adding photo…",
+      "text": "Idinadagdag ang larawan…",
+      "status": "needs review"
+    },
+    "recipes/new_recipe_photo_uploading": {
+      "english": "Uploading…",
+      "text": "Ina-upload…",
+      "status": "needs review"
+    },
+    "recipes/new_recipe_photo_error_network": {
+      "english": "This photo couldn’t be uploaded. Check your connection, then try again.",
+      "text": "Hindi ma-upload ang larawang ito. Tingnan ang internet connection mo, saka subukan ulit.",
+      "status": "needs review"
+    },
+    "recipes/new_recipe_photo_error_failed": {
+      "english": "This photo couldn’t be uploaded.",
+      "text": "Hindi ma-upload ang larawang ito.",
+      "status": "needs review"
+    },
+    "recipes/new_recipe_photo_retry": {
+      "english": "Retry",
+      "text": "Subukan ulit",
+      "status": "needs review"
+    },
+    "recipes/new_recipe_photo_retry_spoken": {
+      "english": "Retry photo %1$s",
+      "text": "Subukan ulit ang larawan %1$s",
+      "status": "needs review"
+    },
+    "recipes/new_recipe_photo_unreadable": {
+      "english": "That photo couldn’t be added. Try another one.",
+      "text": "Hindi maidagdag ang larawang iyon. Subukan ang iba.",
+      "status": "needs review"
+    },
+    "recipes/new_recipe_photo_camera_blocked": {
+      "english": "Recipe Catalog can’t use the camera. You can allow it in your phone’s settings.",
+      "text": "Hindi magamit ng Recipe Catalog ang camera. Puwede mo itong payagan sa settings ng phone mo.",
+      "status": "needs review"
+    },
+    "recipes/new_recipe_photo_full#one": {
+      "english": "A recipe can have %1$s photo.",
+      "text": "Puwedeng magkaroon ng hanggang %1$s larawan ang isang recipe.",
+      "status": "needs review"
+    },
+    "recipes/new_recipe_photo_full#other": {
+      "english": "A recipe can have %1$s photos.",
+      "text": "Puwedeng magkaroon ng hanggang %1$s larawan ang isang recipe.",
+      "status": "needs review"
+    },
+    "recipes/new_recipe_photos_left": {
+      "english": "The recipe is saved, but not all of its photos. Retry them below, or go back without them.",
+      "text": "Na-save ang recipe, pero hindi lahat ng larawan nito. Subukan ulit ang mga ito sa ibaba, o bumalik nang wala ang mga ito.",
+      "status": "needs review"
+    },
     "recipes/new_recipe_details_heading": {
       "english": "More details (optional)",
       "text": "Iba pang detalye (opsyonal)",
@@ -765,6 +875,16 @@
       "text": "Pumili ng dietary label mula sa listahan",
       "status": "needs review"
     },
+    "recipes/new_recipe_error_related_to_itself": {
+      "english": "A recipe can’t be related to itself",
+      "text": "Hindi puwedeng maging kaugnay na recipe ang recipe mismo",
+      "status": "needs review"
+    },
+    "recipes/new_recipe_error_related_twice": {
+      "english": "A related recipe can only be listed once",
+      "text": "Isang beses lang puwedeng ilista ang bawat kaugnay na recipe",
+      "status": "needs review"
+    },
     "recipes/new_recipe_error_network": {
       "english": "Couldn’t reach the server, so it isn’t saved yet. Your changes are kept on this device; save again once you’re online.",
       "text": "Hindi maabot ang server, kaya hindi pa ito naka-save. Nakatabi ang mga binago mo sa device na ito; i-save ulit kapag online ka na.",
@@ -918,6 +1038,11 @@
     "recipes/recipe_used_in_heading": {
       "english": "Used in",
       "text": "Ginagamit sa",
+      "status": "needs review"
+    },
+    "recipes/recipe_related_heading": {
+      "english": "Related recipes",
+      "text": "Mga kaugnay na recipe",
       "status": "needs review"
     },
     "recipes/ingredient_linked_spoken": {
@@ -1318,21 +1443,6 @@
     "settings/settings_language_phone": {
       "english": "Same as phone",
       "text": "Kapareho ng phone",
-      "status": "needs review"
-    },
-    "recipes/new_recipe_error_related_to_itself": {
-      "english": "A recipe can’t be related to itself",
-      "text": "Hindi puwedeng maging kaugnay na recipe ang recipe mismo",
-      "status": "needs review"
-    },
-    "recipes/new_recipe_error_related_twice": {
-      "english": "A related recipe can only be listed once",
-      "text": "Isang beses lang puwedeng ilista ang bawat kaugnay na recipe",
-      "status": "needs review"
-    },
-    "recipes/recipe_related_heading": {
-      "english": "Related recipes",
-      "text": "Mga kaugnay na recipe",
       "status": "needs review"
     }
   }

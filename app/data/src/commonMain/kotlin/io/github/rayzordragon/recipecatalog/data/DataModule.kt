@@ -1,5 +1,10 @@
 package io.github.rayzordragon.recipecatalog.data
 
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.IO
+import okio.FileSystem
+import okio.Path.Companion.toPath
+import okio.SYSTEM
 import org.koin.dsl.module
 
 /**
@@ -13,13 +18,15 @@ import org.koin.dsl.module
  * @param settingsPath where the settings file lives, an absolute path chosen
  * by each platform. One DataStore per file and process, hence a single; the
  * unsaved recipe drafts (RC-53) and the last language sent (RC-73) share it.
+ * @param draftPhotosPath the folder for the drafts' photos (RC-50), likewise.
  */
-fun dataModule(apiBaseUrl: String, settingsPath: String) = module {
+fun dataModule(apiBaseUrl: String, settingsPath: String, draftPhotosPath: String) = module {
     single { createHttpClient() }
     single<RecipeRepository> { KtorRecipeRepository(get(), apiBaseUrl, get()) }
-    single { PhotoLoaderFactory(get(), apiBaseUrl) }
+    single { PhotoLoaderFactory(get(), apiBaseUrl, draftPhotosPath.toPath()) }
     single<UserRepository> { KtorUserRepository(get(), apiBaseUrl, get(), get()) }
     single { createSettingsDataStore(settingsPath) }
     single<SettingsRepository> { DataStoreSettingsRepository(get()) }
-    single<DraftRepository> { DataStoreDraftRepository(get()) }
+    single<DraftRepository> { DataStoreDraftRepository(get(), get()) }
+    single<DraftPhotoStore> { FileDraftPhotoStore(FileSystem.SYSTEM, draftPhotosPath.toPath(), Dispatchers.IO) }
 }

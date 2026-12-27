@@ -4,6 +4,7 @@ import io.github.rayzordragon.recipecatalog.Ingredient
 import io.github.rayzordragon.recipecatalog.MAX_RECIPE_IMAGES
 import io.github.rayzordragon.recipecatalog.Recipe
 import io.github.rayzordragon.recipecatalog.RecipeImage
+import io.github.rayzordragon.recipecatalog.RecipeImageArrangement
 import io.github.rayzordragon.recipecatalog.RecipeReference
 import io.github.rayzordragon.recipecatalog.RecipeSource
 import io.github.rayzordragon.recipecatalog.SaveKey
@@ -972,5 +973,58 @@ class PostgresRecipeRepositoryTest {
         recipes.save(recipe.copy(images = listOf(RecipeImage("made-up"))))
 
         assertEquals(listOf(RecipeImage("cover")), recipes.byId(recipe.id)?.images)
+    }
+
+    @Test
+    fun addImage_sameUploadKeyTwice_keepsOnlyTheFirst() = withRepository { recipes ->
+        val (id, otherId) = sampleRecipes.map { it.id }
+        val first = RecipeImage("first", altText = "Soup")
+
+        val results = listOf(
+            recipes.addImage(id, first, uploadKey = "key"),
+            recipes.addImage(id, RecipeImage("again"), uploadKey = "key"),
+            recipes.addImage(otherId, RecipeImage("elsewhere"), uploadKey = "key"),
+        )
+
+        assertEquals(listOf(AddImageResult.Added, AddImageResult.AlreadyAdded(first), AddImageResult.Added), results)
+        assertEquals(listOf(first), recipes.byId(id)?.images)
+        assertEquals(first, recipes.uploadedImage(id, "key"))
+        assertNull(recipes.uploadedImage(id, "another key"))
+    }
+
+    @Test
+    fun arrangeImages_newOrderTextAndRemoval_storesThemWithoutANewVersion() = withRepository { recipes ->
+        val recipe = sampleRecipes.first()
+        listOf("a", "b", "c").forEach { recipes.addImage(recipe.id, RecipeImage(it), uploadKey = "key-$it") }
+        val wanted = listOf(RecipeImage("c", altText = "The whole cake"), RecipeImage("a"))
+
+        val result = recipes.arrangeImages(recipe.id, RecipeImageArrangement(wanted, removed = listOf("b")))
+
+        assertEquals(ArrangedImages(wanted, removed = listOf("b")), result)
+        assertEquals(recipe.copy(images = wanted), recipes.byId(recipe.id))
+        // Still known by their upload keys, and the next photo goes last.
+        assertEquals(wanted.first(), recipes.uploadedImage(recipe.id, "key-c"))
+        recipes.addImage(recipe.id, RecipeImage("d"))
+        assertEquals(wanted + RecipeImage("d"), recipes.byId(recipe.id)?.images)
+    }
+
+    @Test
+    fun arrangeImages_photosOnlyOneSideKnows_keepsStoredOnesLastAndIgnoresTheRest() = withRepository { recipes ->
+        val (id, otherId) = sampleRecipes.map { it.id }
+        listOf("a", "added-elsewhere", "b").forEach { recipes.addImage(id, RecipeImage(it)) }
+        recipes.addImage(otherId, RecipeImage("not-mine"))
+        val sent = listOf("b", "gone", "not-mine", "a", "b").map { RecipeImage(it) }
+
+        val result = recipes.arrangeImages(id, RecipeImageArrangement(sent, removed = listOf("not-mine", "gone")))
+
+        assertEquals(ArrangedImages(listOf("b", "a", "added-elsewhere").map { RecipeImage(it) }, removed = emptyList()), result)
+        assertEquals(listOf(RecipeImage("not-mine")), recipes.byId(otherId)?.images)
+    }
+
+    @Test
+    fun arrangeImages_noSuchRecipe_returnsNull() = withRepository { recipes ->
+        val result = recipes.arrangeImages("no-such-recipe", RecipeImageArrangement(emptyList()))
+
+        assertNull(result)
     }
 }

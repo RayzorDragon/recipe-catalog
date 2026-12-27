@@ -14,6 +14,21 @@ import kotlinx.serialization.Serializable
 @Serializable
 data class RecipeImage(val id: String, val altText: String? = null)
 
+/**
+ * What `PUT /recipes/{id}/images` takes (RC-50): how a recipe's photos should
+ * be from now on.
+ *
+ * @param images the photos in order, the cover first, with their descriptions.
+ *   One the recipe doesn't have is ignored; one it has that's neither here nor
+ *   in [removed], such as one just added on another phone, stays, after these.
+ * @param removed ids of the photos to delete for good.
+ */
+@Serializable
+data class RecipeImageArrangement(val images: List<RecipeImage>, val removed: List<String> = emptyList())
+
+/** The longest key an app can send with an upload, in characters. */
+const val MAX_UPLOAD_KEY_LENGTH = 100
+
 /** The largest photo file the server takes, in bytes: 10 MB. */
 const val MAX_IMAGE_BYTES = 10 * 1024 * 1024
 
