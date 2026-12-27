@@ -149,6 +149,19 @@ class ArchitectureTest {
     }
 
     @Test
+    fun dataPackage_inServer_importsNoRoutesOrKtorServerApi() {
+        val dataFiles = productionFiles.filter { it.relativePath().startsWith("server/") && it.appSubpackage() == DATA }
+        requireFound(dataFiles, "files in the server's data package")
+
+        assertNoImports(
+            rule = "The server's data package knows nothing about HTTP (ADR 3): " +
+                "no imports from the routes package or Ktor's server API",
+            files = dataFiles,
+            forbidden = SERVER_DATA_FORBIDDEN_IMPORTS,
+        )
+    }
+
+    @Test
     fun coreBuildFile_dependencies_declareNoComposeKtorOrAndroidLibraries() {
         val buildFile = File(projectRoot, "core/build.gradle.kts")
         val violations = buildFile.readLines()
@@ -466,6 +479,11 @@ class ArchitectureTest {
             Regex("""org\.jetbrains\.exposed\..+"""),
             Regex("""platform\..+"""),
             Regex("""(java|javax)\..+"""),
+        )
+
+        val SERVER_DATA_FORBIDDEN_IMPORTS = listOf(
+            Regex(ROOT_PACKAGE.replace(".", "\\.") + """\.routes(\..+)?"""),
+            Regex("""io\.ktor\.server(\..+)?"""),
         )
 
         val TEST_NAME = Regex("""^[a-z][a-zA-Z0-9]*_[a-z][a-zA-Z0-9]*_[a-z][a-zA-Z0-9]*$""")

@@ -1,0 +1,846 @@
+package io.github.rayzordragon.recipecatalog.data
+
+import io.github.rayzordragon.recipecatalog.Ingredient
+import io.github.rayzordragon.recipecatalog.Recipe
+import io.github.rayzordragon.recipecatalog.RecipeReference
+import io.github.rayzordragon.recipecatalog.RecipeSource
+import io.github.rayzordragon.recipecatalog.SaveKey
+import io.github.rayzordragon.recipecatalog.containedAllergens
+import io.github.rayzordragon.recipecatalog.module
+import io.ktor.client.call.*
+import io.ktor.client.plugins.contentnegotiation.*
+import io.ktor.client.request.*
+import io.ktor.serialization.kotlinx.json.*
+import io.ktor.server.testing.*
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.runBlocking
+import io.github.rayzordragon.recipecatalog.data.migration.structureTextRecipes
+import org.flywaydb.core.Flyway
+import org.junit.AfterClass
+import org.testcontainers.postgresql.PostgreSQLContainer
+import java.sql.DriverManager
+import java.util.concurrent.atomic.AtomicInteger
+import kotlin.test.*
+
+/**
+ * Runs against a real Postgres in Docker (Testcontainers), using the same
+ * major version as the NAS. Each test gets its own empty database.
+ */
+class PostgresRecipeRepositoryTest {
+
+    companion object {
+        private val postgres = PostgreSQLContainer("postgres:18").apply { start() }
+        private val databaseCount = AtomicInteger()
+
+        @JvmStatic
+        @AfterClass
+        fun stopPostgres() = postgres.stop()
+    }
+
+    /** Creates an empty database and returns how to reach it. */
+    private fun emptyDatabase(): DatabaseConfig {
+        val name = "test_${databaseCount.incrementAndGet()}"
+        DriverManager.getConnection(postgres.jdbcUrl, postgres.username, postgres.password).use {
+            it.createStatement().execute("CREATE DATABASE $name")
+        }
+        val url = postgres.jdbcUrl.replace(Regex("/${postgres.databaseName}(\\?|$)"), "/$name$1")
+        return DatabaseConfig(url, postgres.username, postgres.password)
+    }
+
+    private fun withRepository(block: suspend (RecipeRepository) -> Unit) {
+        openDatabase(emptyDatabase()).use { dataSource ->
+            runBlocking { block(PostgresRecipeRepository(dataSource)) }
+        }
+    }
+
+    @Test
+    fun openDatabase_emptyDatabase_migratesAndSeedsTheMvpRecipes() = withRepository { recipes ->
+        val all = recipes.all()
+
+        assertEquals(sampleRecipes, all)
+    }
+
+    @Test
+    fun openDatabase_alreadyMigrated_changesNothing() {
+        val config = emptyDatabase()
+        openDatabase(config).close()
+
+        val all = openDatabase(config).use { dataSource ->
+            runBlocking { PostgresRecipeRepository(dataSource).all() }
+        }
+
+        assertEquals(sampleRecipes, all)
+    }
+
+    @Test
+    fun openDatabase_seededRecipes_keepsTheirTextAsLegacyBody() {
+        val config = emptyDatabase()
+
+        val texts = openDatabase(config).use { dataSource ->
+            dataSource.connection.use { connection ->
+                connection.createStatement().executeQuery("SELECT id, legacy_body FROM recipes").use { rows ->
+                    buildMap { while (rows.next()) put(rows.getString(1), rows.getString(2)) }
+                }
+            }
+        }
+
+        assertEquals(sampleRecipeTexts, texts)
+    }
+
+    @Test
+    fun structureTextRecipes_runTwice_changesNothing() {
+        val config = emptyDatabase()
+        migrateTo(config, "12")
+        val afterFirstRun = snapshot(config)
+
+        DriverManager.getConnection(config.url, config.user, config.password).use { structureTextRecipes(it) }
+
+        assertEquals(afterFirstRun, snapshot(config))
+        assertTrue(afterFirstRun.any { it.startsWith("step buttermilk-pancakes 0 ") })
+    }
+
+    @Test
+    fun structureTextRecipes_recipeWithStepsAlready_isLeftAlone() {
+        val config = emptyDatabase()
+        migrateTo(config, "11")
+        DriverManager.getConnection(config.url, config.user, config.password).use { connection ->
+            connection.createStatement().execute(
+                """
+                INSERT INTO recipes (id, title, body, servings) VALUES ('toast', 'Toast', 'Ingredients:
+                - 1 slice bread', 1);
+                INSERT INTO recipe_steps (recipe_id, position, text) VALUES ('toast', 0, 'Toast the bread.');
+                """.trimIndent(),
+            )
+        }
+
+        migrateTo(config, "12")
+
+        val toast = snapshot(config).filter { " toast " in it || it.startsWith("recipe toast ") }
+        assertEquals(listOf("recipe toast servings=1 total=null notes=null", "step toast 0 Toast the bread."), toast)
+    }
+
+    /** Runs the migrations up to and including [version], as an older server would have. */
+    private fun migrateTo(config: DatabaseConfig, version: String) {
+        Flyway.configure()
+            .dataSource(config.url, config.user, config.password)
+            .locations(*MIGRATION_LOCATIONS)
+            .target(version)
+            .load()
+            .migrate()
+    }
+
+    /** Every recipe's structured columns, ingredients and steps, one line each, in a fixed order. */
+    private fun snapshot(config: DatabaseConfig): List<String> =
+        DriverManager.getConnection(config.url, config.user, config.password).use { connection ->
+            fun lines(sql: String, line: (java.sql.ResultSet) -> String) =
+                connection.createStatement().executeQuery(sql).use { rows -> buildList { while (rows.next()) add(line(rows)) } }
+            lines("SELECT id, servings, total_minutes, notes FROM recipes ORDER BY id") {
+                "recipe ${it.getString(1)} servings=${it.getObject(2)} total=${it.getObject(3)} notes=${it.getString(4)}"
+            } + lines("SELECT recipe_id, position, name, quantity, unit, note FROM recipe_ingredients ORDER BY recipe_id, position") {
+                "ingredient ${it.getString(1)} ${it.getInt(2)} ${it.getString(3)} ${it.getObject(4)} ${it.getString(5)} ${it.getString(6)}"
+            } + lines("SELECT recipe_id, position, text FROM recipe_steps ORDER BY recipe_id, position") {
+                "step ${it.getString(1)} ${it.getInt(2)} ${it.getString(3)}"
+            }
+        }
+
+    @Test
+    fun save_newRecipeWithTrickyText_readsBackUnchanged() = withRepository { recipes ->
+        val recipe = Recipe(
+            id = "tricky-text",
+            title = "Crème brûlée – \"Grandma's\" 🍮",
+            ingredients = listOf(
+                Ingredient("sugar; a pinch of salt\\n (literal backslash-n)", quantity = 0.5, unit = "cup"),
+                Ingredient("cream", quantity = 0.333, unit = "cup", note = "plus 1 ¾ cups"),
+            ),
+            steps = listOf(
+                "Tabs\tand  double  spaces stay.",
+                "'Quotes', ${'$'}dollar${'$'} and 100% — kept.",
+                "Line\nbreaks too.",
+            ),
+            notes = "  Leading and trailing spaces stay.\n\n",
+        )
+
+        recipes.save(recipe)
+
+        assertEquals(recipe, recipes.byId(recipe.id))
+        assertEquals(sampleRecipes + recipe, recipes.all())
+    }
+
+    @Test
+    fun ownership_seededRecipe_hasNoOwner() = withRepository { recipes ->
+        val ownership = recipes.ownership(sampleRecipes.first().id)
+
+        assertEquals(RecipeOwnership(ownerId = null), ownership)
+    }
+
+    @Test
+    fun ownership_unknownId_returnsNull() = withRepository { recipes ->
+        val ownership = recipes.ownership("no-such-recipe")
+
+        assertNull(ownership)
+    }
+
+    @Test
+    fun save_newRecipeWithOwner_storesTheOwner() = withRepository { recipes ->
+        val recipe = sampleRecipes.first().copy(id = "ada-pancakes")
+
+        recipes.save(recipe, ownerId = "ada")
+
+        assertEquals(RecipeOwnership(ownerId = "ada"), recipes.ownership("ada-pancakes"))
+    }
+
+    @Test
+    fun save_existingRecipeWithAnotherOwner_keepsTheFirstOwner() = withRepository { recipes ->
+        val recipe = sampleRecipes.first().copy(id = "ada-pancakes")
+        recipes.save(recipe, ownerId = "ada")
+
+        recipes.save(recipe.copy(title = "Taken Pancakes"), ownerId = "grace")
+
+        assertEquals(RecipeOwnership(ownerId = "ada"), recipes.ownership("ada-pancakes"))
+        assertEquals("Taken Pancakes", recipes.byId("ada-pancakes")?.title)
+    }
+
+    @Test
+    fun save_unownedSeededRecipeWithOwner_staysUnowned() = withRepository { recipes ->
+        val seeded = sampleRecipes.first()
+
+        recipes.save(seeded.copy(title = "Claimed?"), ownerId = "ada")
+
+        assertEquals(RecipeOwnership(ownerId = null), recipes.ownership(seeded.id))
+    }
+
+    @Test
+    fun save_existingId_replacesItInPlace() = withRepository { recipes ->
+        val first = sampleRecipes.first()
+        val edited = first.copy(title = "Fluffy Pancakes", notes = "New notes")
+
+        recipes.save(edited)
+
+        assertEquals(listOf(edited.copy(version = 2)) + sampleRecipes.drop(1), recipes.all())
+    }
+
+    @Test
+    fun save_newRecipe_isVersionOne() = withRepository { recipes ->
+        val recipe = Recipe("a", "A", "", version = 7, canEdit = true)
+
+        recipes.save(recipe)
+
+        assertEquals(recipe.copy(version = 1, canEdit = false), recipes.byId("a"))
+    }
+
+    @Test
+    fun update_storedVersion_savesItAsTheNextVersion() = withRepository { recipes ->
+        recipes.save(Recipe("a", "A", "", steps = listOf("Old.")))
+        val edited = Recipe("a", "A, better", "", steps = listOf("New."), version = 1)
+
+        val result = recipes.update(edited)
+
+        assertEquals(UpdateResult.Saved, result)
+        assertEquals(edited.copy(version = 2), recipes.byId("a"))
+    }
+
+    @Test
+    fun update_olderVersion_returnsStaleAndSavesNothing() = withRepository { recipes ->
+        recipes.save(Recipe("a", "A", "", steps = listOf("Old.")))
+        recipes.update(Recipe("a", "Edited on a phone", "", version = 1))
+
+        val result = recipes.update(Recipe("a", "Edited on a tablet", "", version = 1))
+
+        assertEquals(UpdateResult.Stale, result)
+        assertEquals("Edited on a phone", recipes.byId("a")?.title)
+        assertEquals(2, recipes.byId("a")?.version)
+    }
+
+    @Test
+    fun update_unknownId_returnsMissingAndAddsNothing() = withRepository { recipes ->
+        val result = recipes.update(Recipe("no-such-recipe", "A", ""))
+
+        assertEquals(UpdateResult.Missing, result)
+        assertNull(recipes.byId("no-such-recipe"))
+    }
+
+    @Test
+    fun update_ownedRecipe_keepsTheOwner() = withRepository { recipes ->
+        recipes.save(Recipe("a", "A", ""), ownerId = "ada")
+
+        recipes.update(Recipe("a", "A, edited", "", version = 1))
+
+        assertEquals(RecipeOwnership(ownerId = "ada"), recipes.ownership("a"))
+    }
+
+    @Test
+    fun save_recipeWithIngredients_readsThemBackInOrder() = withRepository { recipes ->
+        val recipe = Recipe(
+            id = "squash",
+            title = "Roast Squash",
+            ingredients = listOf(
+                Ingredient("flour", quantity = 1.75, unit = "cup"),
+                Ingredient("acorn squash", quantity = 2.0),
+                Ingredient("salt", note = "to taste"),
+                Ingredient("onion", quantity = 0.333, note = "diced"),
+            ),
+        )
+
+        recipes.save(recipe)
+
+        assertEquals(recipe, recipes.byId(recipe.id))
+        assertEquals(sampleRecipes + recipe, recipes.all())
+    }
+
+    @Test
+    fun save_existingRecipeWithFewerIngredients_replacesTheList() = withRepository { recipes ->
+        val original = Recipe("a", "A", "", listOf(Ingredient("x", 1.0), Ingredient("y", 2.0), Ingredient("z", 3.0)))
+        recipes.save(original)
+        val edited = original.copy(ingredients = listOf(Ingredient("z", 3.0, "g")))
+
+        recipes.save(edited)
+
+        assertEquals(edited.copy(version = 2), recipes.byId("a"))
+    }
+
+    @Test
+    fun save_unitNotOnTheList_throwsAndSavesNothing() = withRepository { recipes ->
+        val recipe = Recipe("a", "A", "", listOf(Ingredient("milk", 2.0, "cups")))
+
+        assertFails { recipes.save(recipe) }
+
+        assertNull(recipes.byId("a"))
+    }
+
+    private val pieCrust = Recipe("pie-crust", "Pie Crust", "", listOf(Ingredient("flour", 2.5, "cup")))
+
+    private fun pie(id: String, title: String) =
+        Recipe(id, title, "", listOf(Ingredient("pie crust", quantity = 1.0, recipeId = "pie-crust"), Ingredient("apples", 6.0)))
+
+    @Test
+    fun save_ingredientLinkedToARecipe_readsBackTheLink() = withRepository { recipes ->
+        recipes.save(pieCrust)
+        val applePie = pie("apple-pie", "Apple Pie")
+
+        recipes.save(applePie)
+
+        assertEquals(applePie, recipes.byId("apple-pie"))
+    }
+
+    @Test
+    fun save_linkToARecipeThatDoesNotExist_throwsAndSavesNothing() = withRepository { recipes ->
+        val applePie = pie("apple-pie", "Apple Pie")
+
+        assertFails { recipes.save(applePie) }
+
+        assertNull(recipes.byId("apple-pie"))
+    }
+
+    @Test
+    fun byId_recipeOthersLinkTo_listsThemOnceEachInAddedOrder() = withRepository { recipes ->
+        recipes.save(pieCrust)
+        recipes.save(pie("pecan-pie", "Pecan Pie"))
+        val twice = pie("apple-pie", "Apple Pie")
+        recipes.save(twice.copy(ingredients = twice.ingredients + Ingredient("lattice", quantity = 1.0, recipeId = "pie-crust")))
+
+        val crust = recipes.byId("pie-crust")
+
+        assertEquals(
+            listOf(RecipeReference("pecan-pie", "Pecan Pie"), RecipeReference("apple-pie", "Apple Pie")),
+            crust?.usedIn,
+        )
+    }
+
+    @Test
+    fun all_recipeOthersLinkTo_fillsInUsedInOnlyForIt() = withRepository { recipes ->
+        recipes.save(pieCrust)
+        recipes.save(pie("apple-pie", "Apple Pie"))
+
+        val all = recipes.all().associate { it.id to it.usedIn }
+
+        assertEquals(listOf(RecipeReference("apple-pie", "Apple Pie")), all["pie-crust"])
+        assertEquals(emptyList(), all["apple-pie"])
+    }
+
+    @Test
+    fun save_recipeWithUsedIn_ignoresItAndReadsTheLinks() = withRepository { recipes ->
+        recipes.save(pieCrust.copy(usedIn = listOf(RecipeReference("made-up", "Made Up"))))
+
+        val crust = recipes.byId("pie-crust")
+
+        assertEquals(emptyList(), crust?.usedIn)
+    }
+
+    @Test
+    fun save_recipeWithSteps_readsThemBackInOrder() = withRepository { recipes ->
+        val steps = (1..12).map { "Step $it: ${"stir ".repeat(it)}".trim() }
+        val recipe = Recipe("soup", "Soup", "", steps = steps)
+
+        recipes.save(recipe)
+
+        assertEquals(steps, recipes.byId("soup")?.steps)
+        assertEquals(sampleRecipes + recipe, recipes.all())
+    }
+
+    @Test
+    fun save_existingRecipeWithFewerSteps_replacesTheList() = withRepository { recipes ->
+        recipes.save(Recipe("a", "A", "", steps = listOf("One.", "Two.", "Three.")))
+        val edited = Recipe("a", "A", "", steps = listOf("Only."))
+
+        recipes.save(edited)
+
+        assertEquals(edited.copy(version = 2), recipes.byId("a"))
+    }
+
+    @Test
+    fun save_whitespaceOnlyStep_throwsAndSavesNothing() = withRepository { recipes ->
+        val recipe = Recipe("a", "A", "", steps = listOf("Mix.", "  "))
+
+        assertFails { recipes.save(recipe) }
+
+        assertNull(recipes.byId("a"))
+    }
+
+    @Test
+    fun save_recipeWithEquipment_readsItBackInOrder() = withRepository { recipes ->
+        val recipe = Recipe("cake", "Cake", "", equipment = listOf("stand mixer", "8-inch springform pan", "piping bag"))
+
+        recipes.save(recipe)
+
+        assertEquals(recipe, recipes.byId("cake"))
+        assertEquals(sampleRecipes + recipe, recipes.all())
+    }
+
+    @Test
+    fun save_duplicateEquipment_storesEachItemOnce() = withRepository { recipes ->
+        val recipe = Recipe("cake", "Cake", "", equipment = listOf("Stand mixer", "whisk", " stand MIXER", "Whisk "))
+
+        recipes.save(recipe)
+
+        assertEquals(listOf("Stand mixer", "whisk"), recipes.byId("cake")?.equipment)
+    }
+
+    @Test
+    fun save_sameTagInOtherCaseOrSpacing_storesItOnceLowerCaseAndTrimmed() = withRepository { recipes ->
+        val recipe = Recipe("cake", "Cake", "", tags = listOf("Dessert", "dessert ", "Baking"))
+
+        recipes.save(recipe)
+
+        assertEquals(listOf("baking", "dessert"), recipes.byId("cake")?.tags)
+    }
+
+    @Test
+    fun save_existingRecipeWithOtherTags_replacesThem() = withRepository { recipes ->
+        recipes.save(Recipe("a", "A", "", tags = listOf("soup", "winter")))
+        val edited = Recipe("a", "A", "", tags = listOf("summer"))
+
+        recipes.save(edited)
+
+        assertEquals(listOf("summer"), recipes.byId("a")?.tags)
+    }
+
+    // Allergens and dietary labels (RC-31).
+
+    @Test
+    fun save_allergensAndLabels_storesEachOnceInOrder() = withRepository { recipes ->
+        val custard = Recipe(
+            "custard",
+            "Custard",
+            ingredients = listOf(Ingredient("custard powder", allergens = listOf("eggs", "milk", "eggs")), Ingredient("sugar")),
+            dietaryLabels = listOf("nut-free", "vegetarian"),
+        )
+
+        recipes.save(custard)
+
+        val stored = recipes.byId("custard")
+        assertEquals(listOf(listOf("milk", "eggs"), emptyList()), stored?.ingredients?.map { it.allergens })
+        assertEquals(listOf("vegetarian", "nut-free"), stored?.dietaryLabels)
+    }
+
+    @Test
+    fun save_existingRecipe_replacesItsAllergensAndLabels() = withRepository { recipes ->
+        recipes.save(Recipe("a", "A", ingredients = listOf(Ingredient("milk", allergens = listOf("milk"))), dietaryLabels = listOf("vegetarian")))
+        val edited = Recipe("a", "A", ingredients = listOf(Ingredient("soy milk", allergens = listOf("soy"))), dietaryLabels = listOf("vegan"))
+
+        recipes.save(edited)
+
+        val stored = recipes.byId("a")
+        assertEquals(listOf("soy"), stored?.containedAllergens())
+        assertEquals(listOf("vegan"), stored?.dietaryLabels)
+    }
+
+    /** A tart made from a crust, made from a butter mix: links two deep. */
+    private suspend fun saveTart(recipes: RecipeRepository) {
+        recipes.save(Recipe("mix", "Butter Mix", ingredients = listOf(Ingredient("butter", allergens = listOf("milk")))))
+        recipes.save(
+            Recipe("crust", "Crust", ingredients = listOf(Ingredient("butter mix", recipeId = "mix"), Ingredient("flour", allergens = listOf("wheat")))),
+        )
+        recipes.save(
+            Recipe("tart", "Tart", ingredients = listOf(Ingredient("crust", recipeId = "crust"), Ingredient("eggs", allergens = listOf("eggs")))),
+        )
+    }
+
+    @Test
+    fun byId_linkedRecipesHaveAllergens_carriesThemUpFromEveryLevel() = withRepository { recipes ->
+        saveTart(recipes)
+
+        val tart = recipes.byId("tart")
+
+        assertEquals(listOf(listOf("milk", "wheat"), emptyList()), tart?.ingredients?.map { it.linkedAllergens })
+        assertEquals(listOf("milk", "eggs", "wheat"), tart?.containedAllergens())
+    }
+
+    @Test
+    fun all_linkedRecipesHaveAllergens_carriesThemUpAsByIdDoes() = withRepository { recipes ->
+        saveTart(recipes)
+
+        val all = recipes.all().associateBy { it.id }
+
+        assertEquals(
+            mapOf("mix" to listOf("milk"), "crust" to listOf("milk", "wheat"), "tart" to listOf("milk", "eggs", "wheat")),
+            listOf("mix", "crust", "tart").associateWith { all.getValue(it).containedAllergens() },
+        )
+    }
+
+    @Test
+    fun byId_linkedRecipeLosesAnAllergen_dropsItFromTheParentToo() = withRepository { recipes ->
+        saveTart(recipes)
+        recipes.save(Recipe("mix", "Margarine Mix", ingredients = listOf(Ingredient("margarine"))))
+
+        val tart = recipes.byId("tart")
+
+        assertEquals(listOf("eggs", "wheat"), tart?.containedAllergens())
+    }
+
+    @Test
+    fun save_linkedAllergensSentByTheApp_ignoresThem() = withRepository { recipes ->
+        recipes.save(Recipe("crust", "Crust"))
+
+        recipes.save(Recipe("tart", "Tart", ingredients = listOf(Ingredient("crust", recipeId = "crust", linkedAllergens = listOf("fish")))))
+
+        assertEquals(emptyList(), recipes.byId("tart")?.containedAllergens())
+    }
+
+    @Test
+    fun byId_storedLinksFormALoop_stillReturnsTheRecipe() = withRepository { recipes ->
+        recipes.save(Recipe("a", "A", ingredients = listOf(Ingredient("milk", allergens = listOf("milk")))))
+        recipes.save(Recipe("b", "B", ingredients = listOf(Ingredient("a", recipeId = "a"), Ingredient("eggs", allergens = listOf("eggs")))))
+        // The write routes reject this; the repository doesn't check.
+        recipes.save(Recipe("a", "A", ingredients = listOf(Ingredient("b", recipeId = "b"), Ingredient("milk", allergens = listOf("milk")))))
+
+        val a = recipes.byId("a")
+
+        assertEquals(listOf("milk", "eggs"), a?.containedAllergens())
+    }
+
+    @Test
+    fun all_dietaryLabel_returnsOnlyRecipesLabeledWithIt() = withRepository { recipes ->
+        recipes.save(Recipe("salad", "Salad", dietaryLabels = listOf("vegan", "nut-free"), tags = listOf("dinner")))
+        recipes.save(Recipe("cake", "Cake", dietaryLabels = listOf("nut-free")))
+        recipes.save(Recipe("stew", "Stew", dietaryLabels = listOf("vegan")))
+
+        val vegan = recipes.all(dietaryLabel = "vegan")
+        val veganDinner = recipes.all(tag = "dinner", dietaryLabel = "vegan")
+
+        assertEquals(listOf("salad", "stew"), vegan.map { it.id })
+        assertEquals(listOf("salad"), veganDinner.map { it.id })
+    }
+
+    @Test
+    fun all_tag_returnsOnlyRecipesWithThatTagInAddedOrder() = withRepository { recipes ->
+        recipes.save(Recipe("cake", "Cake", "", tags = listOf("dessert")))
+        recipes.save(Recipe("soup", "Soup", "", tags = listOf("dinner")))
+        recipes.save(Recipe("pie", "Pie", "", tags = listOf("dessert", "dinner")))
+
+        val desserts = recipes.all("dessert")
+
+        assertEquals(listOf("cake", "pie"), desserts.map { it.id })
+    }
+
+    @Test
+    fun all_tagNoRecipeHas_returnsNothing() = withRepository { recipes ->
+        recipes.save(Recipe("cake", "Cake", "", tags = listOf("dessert")))
+
+        val found = recipes.all("breakfast")
+
+        assertEquals(emptyList(), found)
+    }
+
+    @Test
+    fun save_existingRecipeWithLessEquipment_replacesTheList() = withRepository { recipes ->
+        recipes.save(Recipe("a", "A", "", equipment = listOf("wok", "bamboo steamer")))
+        val edited = Recipe("a", "A", "", equipment = listOf("wok"))
+
+        recipes.save(edited)
+
+        assertEquals(edited.copy(version = 2), recipes.byId("a"))
+    }
+
+    @Test
+    fun save_recipeWithTimes_readsThemBack() = withRepository { recipes ->
+        val recipe = Recipe("tiramisu", "Tiramisu", "", prepMinutes = 30, cookMinutes = 0, totalMinutes = 390)
+
+        recipes.save(recipe)
+
+        assertEquals(recipe, recipes.byId("tiramisu"))
+    }
+
+    @Test
+    fun save_negativeCookTime_throwsAndSavesNothing() = withRepository { recipes ->
+        val recipe = Recipe("a", "A", "", cookMinutes = -1)
+
+        assertFails { recipes.save(recipe) }
+
+        assertNull(recipes.byId("a"))
+    }
+
+    @Test
+    fun save_recipeWithNotesLanguageAndSource_readsThemBack() = withRepository { recipes ->
+        val recipe = Recipe(
+            "feijoada", "Feijoada", "",
+            steps = listOf("Soak the beans."),
+            notes = "Better the next day.",
+            language = "pt-BR",
+            source = RecipeSource(name = "Family cookbook", author = "Ana", url = "https://example.com/feijoada"),
+        )
+
+        recipes.save(recipe)
+
+        assertEquals(recipe, recipes.byId("feijoada"))
+        assertEquals(sampleRecipes + recipe, recipes.all())
+    }
+
+    @Test
+    fun save_sourceWithOnlyAnAuthor_readsBackWithoutNameOrUrl() = withRepository { recipes ->
+        val recipe = Recipe("a", "A", "", source = RecipeSource(author = "Ana"))
+
+        recipes.save(recipe)
+
+        assertEquals(RecipeSource(author = "Ana"), recipes.byId("a")?.source)
+    }
+
+    @Test
+    fun save_malformedLanguage_throwsAndSavesNothing() = withRepository { recipes ->
+        val recipe = Recipe("a", "A", "", language = "english")
+
+        assertFails { recipes.save(recipe) }
+
+        assertNull(recipes.byId("a"))
+    }
+
+    @Test
+    fun save_recipeWithServingsAndYield_readsThemBack() = withRepository { recipes ->
+        val recipe = Recipe("pie", "Apple Pie", "", steps = listOf("Bake."), servings = 8, yieldLabel = "1 pie")
+
+        recipes.save(recipe)
+
+        assertEquals(recipe, recipes.byId("pie"))
+    }
+
+    @Test
+    fun save_zeroServings_throwsAndSavesNothing() = withRepository { recipes ->
+        val recipe = Recipe("a", "A", "", servings = 0)
+
+        assertFails { recipes.save(recipe) }
+
+        assertNull(recipes.byId("a"))
+    }
+
+    @Test
+    fun byId_unknownId_returnsNull() = withRepository { recipes ->
+        val recipe = recipes.byId("no-such-recipe")
+
+        assertNull(recipe)
+    }
+
+    @Test
+    fun getRecipes_postgresRepository_servesTheDatabaseRecipes() {
+        openDatabase(emptyDatabase()).use { dataSource ->
+            testApplication {
+                application { module(PostgresRecipeRepository(dataSource), FakeUserRepository()) }
+                val client = createClient { install(ContentNegotiation) { json() } }
+
+                val recipes = client.get("/api/v1/recipes").body<List<Recipe>>()
+
+                assertEquals(sampleRecipes, recipes)
+            }
+        }
+    }
+
+    // Save keys (RC-126).
+
+    private val toast = Recipe(
+        id = "toast",
+        title = "Toast",
+        ingredients = listOf(Ingredient("bread")),
+        steps = listOf("Toast the bread."),
+        servings = 2,
+    )
+    private val form = "7d0f4c3e-2f43-4f7a-9d3b-0f6a5a1c9e21"
+
+    private suspend fun RecipeRepository.added() = all().drop(sampleRecipes.size)
+
+    @Test
+    fun create_sameKeyAgain_replacesTheRecipeItMade() = withRepository { recipes ->
+        recipes.create(toast, "ada", SaveKey(form, 1))
+
+        val result = recipes.create(toast.copy(id = "toast-2", title = "French Toast"), "ada", SaveKey(form, 2))
+
+        assertEquals(CreateResult("toast", stale = false), result)
+        assertEquals(listOf(toast.copy(title = "French Toast", version = 2)), recipes.added())
+        assertEquals("toast", recipes.createdId("ada", SaveKey(form, 3)))
+    }
+
+    @Test
+    fun create_earlierAttemptArrivesLate_keepsTheLaterText() = withRepository { recipes ->
+        recipes.create(toast.copy(title = "Latest"), "ada", SaveKey(form, 2))
+
+        val result = recipes.create(toast.copy(id = "toast-2", title = "Older"), "ada", SaveKey(form, 1))
+
+        assertEquals(CreateResult("toast", stale = false), result)
+        assertEquals(listOf("Latest"), recipes.added().map { it.title })
+    }
+
+    @Test
+    fun create_sameKeyAtTheSameTime_addsOneRecipe() = withRepository { recipes ->
+        coroutineScope {
+            (1..8).map { attempt ->
+                async { recipes.create(toast.copy(id = "toast-$attempt", title = "Attempt $attempt"), "ada", SaveKey(form, attempt)) }
+            }.awaitAll()
+        }
+
+        assertEquals(listOf("Attempt 8"), recipes.added().map { it.title })
+    }
+
+    @Test
+    fun create_recipeEditedSinceWithoutTheKey_isStaleAndSavesNothing() = withRepository { recipes ->
+        recipes.create(toast, "ada", SaveKey(form, 1))
+        recipes.update(toast.copy(title = "Edited elsewhere"))
+
+        val result = recipes.create(toast, "ada", SaveKey(form, 2))
+
+        assertEquals(CreateResult("toast", stale = true), result)
+        assertEquals(listOf("Edited elsewhere"), recipes.added().map { it.title })
+    }
+
+    @Test
+    fun create_sameKeyByAnotherOwner_addsTheirOwn() = withRepository { recipes ->
+        recipes.create(toast, "ada", SaveKey(form, 1))
+
+        recipes.create(toast.copy(id = "graces-toast"), "grace", SaveKey(form, 2))
+
+        assertEquals(listOf("toast", "graces-toast"), recipes.added().map { it.id })
+        assertEquals(RecipeOwnership("ada"), recipes.ownership("toast"))
+    }
+
+    @Test
+    fun create_noKeyTwice_addsBoth() = withRepository { recipes ->
+        recipes.create(toast, "ada", key = null)
+
+        recipes.create(toast.copy(id = "toast-2"), "ada", key = null)
+
+        assertEquals(listOf("toast", "toast-2"), recipes.added().map { it.id })
+    }
+
+    @Test
+    fun update_sameKeyFromTheOldVersion_savesOverItsOwnEdit() = withRepository { recipes ->
+        recipes.create(toast, "ada", SaveKey(form, 1))
+        val edit = "1b9d6bcd-bbfd-4b2d-9b5d-ab8dfbbd4bed"
+        recipes.update(toast.copy(title = "First try"), SaveKey(edit, 1))
+
+        val result = recipes.update(toast.copy(title = "Second try"), SaveKey(edit, 2))
+
+        assertEquals(UpdateResult.Saved, result)
+        assertEquals(toast.copy(title = "Second try", version = 3), recipes.byId("toast"))
+    }
+
+    @Test
+    fun update_anotherKeyFromTheOldVersion_isStale() = withRepository { recipes ->
+        recipes.create(toast, "ada", SaveKey(form, 1))
+        recipes.update(toast.copy(title = "First try"), SaveKey("1b9d6bcd-bbfd-4b2d-9b5d-ab8dfbbd4bed", 1))
+
+        val result = recipes.update(toast.copy(title = "Too late"), SaveKey(form, 2))
+
+        assertEquals(UpdateResult.Stale, result)
+        assertEquals("First try", recipes.byId("toast")?.title)
+    }
+
+    private val brodo = Recipe(
+        id = "brodo",
+        title = "Broth",
+        ingredients = listOf(Ingredient("chicken", 1.0, note = "whole"), Ingredient("salt")),
+        steps = listOf("Simmer.", "Strain."),
+        equipment = listOf("stockpot"),
+        notes = "Freezes well.",
+    )
+
+    private val caldo = RecipeTranslation(
+        text = RecipeText(
+            title = "Caldo",
+            ingredients = listOf(IngredientText("pollo", note = "entero"), IngredientText("sal")),
+            steps = listOf("Cocine a fuego lento, sin tapar.", "Cuele \"bien\" {todo}."),
+            equipment = listOf("olla grande"),
+            notes = "Se congela bien.",
+        ),
+        machineTranslated = true,
+        reviewed = false,
+        recipeVersion = 1,
+    )
+
+    @Test
+    fun saveTranslation_everyField_readsBackUnchangedByLanguage() = withRepository { recipes ->
+        recipes.save(brodo)
+
+        recipes.saveTranslation("brodo", "es", caldo)
+
+        assertEquals(mapOf("es" to caldo), recipes.translations("brodo"))
+    }
+
+    @Test
+    fun saveTranslation_onlyATitle_readsBackWithEmptyListsAndNoNotes() = withRepository { recipes ->
+        val titleOnly = caldo.copy(text = RecipeText("Sabaw"))
+        recipes.save(brodo)
+
+        recipes.saveTranslation("brodo", "fil", titleOnly)
+
+        assertEquals(mapOf("fil" to titleOnly), recipes.translations("brodo"))
+    }
+
+    @Test
+    fun saveTranslation_sameLanguageAgain_replacesIt() = withRepository { recipes ->
+        val corrected = caldo.copy(text = caldo.text.copy(title = "Caldo de pollo"), machineTranslated = false, reviewed = true, recipeVersion = 2)
+        recipes.save(brodo)
+        recipes.saveTranslation("brodo", "es", caldo)
+
+        recipes.saveTranslation("brodo", "es", corrected)
+
+        assertEquals(mapOf("es" to corrected), recipes.translations("brodo"))
+    }
+
+    @Test
+    fun saveTranslation_twoLanguages_listsThemOnTheRecipeAndChangesNothingElse() = withRepository { recipes ->
+        recipes.save(brodo)
+
+        recipes.saveTranslation("brodo", "fil", caldo.copy(text = RecipeText("Sabaw")))
+        recipes.saveTranslation("brodo", "es", caldo)
+
+        val expected = brodo.copy(translationLanguages = listOf("es", "fil"))
+        assertEquals(expected, recipes.byId("brodo"))
+        assertEquals(sampleRecipes + expected, recipes.all())
+    }
+
+    @Test
+    fun saveTranslation_noSuchRecipe_fails() = withRepository { recipes ->
+        assertFails { recipes.saveTranslation("missing", "es", caldo) }
+
+        assertEquals(emptyMap(), recipes.translations("missing"))
+    }
+
+    @Test
+    fun update_translatedRecipe_keepsTheTranslationAndTheVersionItWasMadeFrom() = withRepository { recipes ->
+        recipes.save(brodo)
+        recipes.saveTranslation("brodo", "es", caldo)
+
+        recipes.update(brodo.copy(title = "Chicken broth", version = 1, translationLanguages = emptyList()))
+
+        assertEquals(mapOf("es" to caldo), recipes.translations("brodo"))
+        assertEquals(brodo.copy(title = "Chicken broth", version = 2, translationLanguages = listOf("es")), recipes.byId("brodo"))
+    }
+}
