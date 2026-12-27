@@ -59,7 +59,9 @@ interface RecipeRepository {
      *
      * An ingredient's [Ingredient.recipeId] must name a recipe that exists, or
      * the save fails and nothing is written. Self-links and loops aren't
-     * checked yet (RC-45).
+     * checked yet (RC-45). The same goes for [Recipe.relatedRecipes], which
+     * also can't have the recipe itself or a recipe twice (RC-117); only their
+     * ids are stored.
      *
      * [ownerId] is the Firebase uid of the user adding it, stored only when
      * the recipe is new: replacing a recipe never changes its owner. Null
@@ -185,6 +187,14 @@ private object StepsTable : Table("recipe_steps") {
     override val primaryKey = PrimaryKey(recipeId, position)
 }
 
+/** The `related_recipes` table, created by the V20 migration. */
+private object RelatedRecipesTable : Table("related_recipes") {
+    val recipeId = text("recipe_id")
+    val position = integer("position")
+    val relatedRecipeId = text("related_recipe_id")
+    override val primaryKey = PrimaryKey(recipeId, position)
+}
+
 /** The `recipe_translations` table, created by the V18 migration. */
 private object TranslationsTable : Table("recipe_translations") {
     val recipeId = text("recipe_id")
@@ -218,6 +228,7 @@ class PostgresRecipeRepository(dataSource: DataSource) : RecipeRepository {
         val steps = stepsByRecipe()
         val equipment = equipmentByRecipe()
         val tags = tagsByRecipe()
+        val relatedRecipes = relatedRecipesByRecipe()
         val usedIn = usedInByRecipe()
         val translationLanguages = translationLanguagesByRecipe()
         val images = imagesByRecipe()
@@ -236,6 +247,7 @@ class PostgresRecipeRepository(dataSource: DataSource) : RecipeRepository {
                     steps[id].orEmpty(),
                     equipment[id].orEmpty(),
                     tags[id].orEmpty(),
+                    relatedRecipes[id].orEmpty(),
                     usedIn[id].orEmpty(),
                     translationLanguages[id].orEmpty(),
                     images[id].orEmpty(),
@@ -252,6 +264,7 @@ class PostgresRecipeRepository(dataSource: DataSource) : RecipeRepository {
                 stepsByRecipe(id)[id].orEmpty(),
                 equipmentByRecipe(id)[id].orEmpty(),
                 tagsByRecipe(id)[id].orEmpty(),
+                relatedRecipesByRecipe(id)[id].orEmpty(),
                 usedInByRecipe(id)[id].orEmpty(),
                 translationLanguagesByRecipe(id)[id].orEmpty(),
                 imagesByRecipe(id)[id].orEmpty(),
@@ -374,6 +387,12 @@ class PostgresRecipeRepository(dataSource: DataSource) : RecipeRepository {
         TagsTable.batchInsert(normalized.tags) { tag ->
             this[TagsTable.recipeId] = recipe.id
             this[TagsTable.tag] = tag
+        }
+        RelatedRecipesTable.deleteWhere { recipeId eq recipe.id }
+        RelatedRecipesTable.batchInsert(recipe.relatedRecipes.withIndex()) { (index, related) ->
+            this[RelatedRecipesTable.recipeId] = recipe.id
+            this[RelatedRecipesTable.position] = index
+            this[RelatedRecipesTable.relatedRecipeId] = related.id
         }
     }
 
@@ -530,6 +549,17 @@ class PostgresRecipeRepository(dataSource: DataSource) : RecipeRepository {
             .groupBy({ it[TranslationsTable.recipeId] }, { it[TranslationsTable.language] })
     }
 
+    /** Related recipes in the author's order, grouped by recipe id: for one recipe, or all if [onlyRecipeId] is null. */
+    private fun relatedRecipesByRecipe(onlyRecipeId: String? = null): Map<String, List<RecipeReference>> {
+        val related = RelatedRecipesTable
+            .join(RecipesTable, JoinType.INNER, RelatedRecipesTable.relatedRecipeId, RecipesTable.id)
+            .select(RelatedRecipesTable.recipeId, RecipesTable.id, RecipesTable.title)
+        val rows = if (onlyRecipeId == null) related else related.where { RelatedRecipesTable.recipeId eq onlyRecipeId }
+        return rows
+            .orderBy(RelatedRecipesTable.recipeId to SortOrder.ASC, RelatedRecipesTable.position to SortOrder.ASC)
+            .groupBy({ it[RelatedRecipesTable.recipeId] }, { RecipeReference(it[RecipesTable.id], it[RecipesTable.title]) })
+    }
+
     /**
      * For each recipe that other recipes link to (for one, or all if
      * [onlyLinkedId] is null), the recipes that link to it: each once, in the
@@ -551,6 +581,7 @@ class PostgresRecipeRepository(dataSource: DataSource) : RecipeRepository {
         steps: List<String>,
         equipment: List<String>,
         tags: List<String>,
+        relatedRecipes: List<RecipeReference>,
         usedIn: List<RecipeReference>,
         translationLanguages: List<String>,
         images: List<RecipeImage>,
@@ -576,6 +607,7 @@ class PostgresRecipeRepository(dataSource: DataSource) : RecipeRepository {
         tags = tags,
         dietaryLabels = this[RecipesTable.dietaryLabels],
         images = images,
+        relatedRecipes = relatedRecipes,
         usedIn = usedIn,
         version = this[RecipesTable.version],
     )

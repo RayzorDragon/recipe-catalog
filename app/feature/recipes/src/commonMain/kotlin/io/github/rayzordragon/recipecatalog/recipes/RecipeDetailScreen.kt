@@ -45,6 +45,7 @@ import org.jetbrains.compose.resources.pluralStringResource
 import org.jetbrains.compose.resources.stringResource
 import recipecatalog.app.feature.recipes.generated.resources.Res
 import recipecatalog.app.feature.recipes.generated.resources.ic_edit
+import recipecatalog.app.feature.recipes.generated.resources.ingredient_linked_spoken
 import recipecatalog.app.feature.recipes.generated.resources.list_bullet_item
 import recipecatalog.app.feature.recipes.generated.resources.recipe_detail_edit
 import recipecatalog.app.feature.recipes.generated.resources.recipe_detail_loading
@@ -55,6 +56,7 @@ import recipecatalog.app.feature.recipes.generated.resources.recipe_languages_pa
 import recipecatalog.app.feature.recipes.generated.resources.recipe_languages_spoken
 import recipecatalog.app.feature.recipes.generated.resources.recipe_languages_spoken_pair
 import recipecatalog.app.feature.recipes.generated.resources.recipe_notes_heading
+import recipecatalog.app.feature.recipes.generated.resources.recipe_related_heading
 import recipecatalog.app.feature.recipes.generated.resources.recipe_serves
 import recipecatalog.app.feature.recipes.generated.resources.recipe_serves_and_yield
 import recipecatalog.app.feature.recipes.generated.resources.recipe_source_heading
@@ -67,8 +69,8 @@ import recipecatalog.app.feature.recipes.generated.resources.step_number
 /**
  * One recipe, or a loading indicator, or why it couldn't be loaded. A recipe
  * that no longer exists offers no retry; other errors do. Back is always there.
- * [onOpenRecipe] opens another recipe: one an ingredient is made from, or one
- * that uses this recipe (RC-30). [onScale] picks the batch size (RC-26).
+ * [onOpenRecipe] opens another recipe: one an ingredient is made from, one
+ * that uses this recipe (RC-30), or a related one (RC-117). [onScale] picks the batch size (RC-26).
  * [onEdit] opens the form; its button shows only when [Recipe.canEdit] (RC-46).
  */
 @OptIn(ExperimentalMaterial3Api::class)
@@ -112,7 +114,7 @@ fun RecipeDetailScreen(
  * read in when there's more than one (RC-74), how many it serves, how long it takes and the
  * language it's written in (by name, RC-108), its dietary labels and
  * allergens (RC-31), the special equipment it needs, its ingredient list and numbered steps, its text, and its
- * notes and source, and the recipes that use it. Sections the recipe has no
+ * notes and source, its related recipes (RC-117) and the recipes that use it. Sections the recipe has no
  * content for are left out, not shown empty. Servings, yield and ingredient
  * amounts are shown at the state's scale; a recipe with no amounts to scale has no
  * batch size chips.
@@ -230,6 +232,14 @@ private fun RecipeText(
             Spacer(Modifier.height(MaterialTheme.spacing.medium))
             SectionHeading(stringResource(Res.string.recipe_source_heading))
             SourceCredit(credit, source.url)
+        }
+        if (recipe.relatedRecipes.isNotEmpty()) {
+            Spacer(Modifier.height(MaterialTheme.spacing.medium))
+            SectionHeading(stringResource(Res.string.recipe_related_heading))
+            recipe.relatedRecipes.forEach { related ->
+                val spoken = stringResource(Res.string.ingredient_linked_spoken, related.title)
+                RecipeLink(related.title, onClick = { onOpenRecipe(related.id) }, Modifier.semantics { contentDescription = spoken })
+            }
         }
         if (recipe.usedIn.isNotEmpty()) {
             Spacer(Modifier.height(MaterialTheme.spacing.medium))

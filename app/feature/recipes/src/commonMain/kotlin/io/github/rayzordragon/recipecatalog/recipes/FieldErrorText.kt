@@ -13,6 +13,8 @@ import recipecatalog.app.feature.recipes.generated.resources.new_recipe_error_di
 import recipecatalog.app.feature.recipes.generated.resources.new_recipe_error_language
 import recipecatalog.app.feature.recipes.generated.resources.new_recipe_error_link_loop
 import recipecatalog.app.feature.recipes.generated.resources.new_recipe_error_link_missing
+import recipecatalog.app.feature.recipes.generated.resources.new_recipe_error_related_to_itself
+import recipecatalog.app.feature.recipes.generated.resources.new_recipe_error_related_twice
 import recipecatalog.app.feature.recipes.generated.resources.new_recipe_error_source_empty
 import recipecatalog.app.feature.recipes.generated.resources.new_recipe_error_unit
 import recipecatalog.app.feature.recipes.generated.resources.new_recipe_ingredient_name_required
@@ -55,4 +57,6 @@ internal fun FieldError.text(): String = when (code?.let(FieldErrorCode::fromNam
     FieldErrorCode.LINK_LOOP -> stringResource(Res.string.new_recipe_error_link_loop)
     FieldErrorCode.INVALID_ALLERGEN -> stringResource(Res.string.new_recipe_error_allergen)
     FieldErrorCode.INVALID_DIETARY_LABEL -> stringResource(Res.string.new_recipe_error_dietary_label)
+    FieldErrorCode.RELATED_TO_ITSELF -> stringResource(Res.string.new_recipe_error_related_to_itself)
+    FieldErrorCode.RELATED_TWICE -> stringResource(Res.string.new_recipe_error_related_twice)
 }

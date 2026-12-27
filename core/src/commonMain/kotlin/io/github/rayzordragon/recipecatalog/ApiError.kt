@@ -93,6 +93,8 @@ enum class FieldErrorCode {
     LINK_LOOP,
     INVALID_ALLERGEN,
     INVALID_DIETARY_LABEL,
+    RELATED_TO_ITSELF,
+    RELATED_TWICE,
     ;
 
     companion object {

@@ -75,7 +75,7 @@ private fun Route.apiRoutes(recipes: RecipeRepository, users: UserRepository, im
             val ownerId = call.firebaseUser.uid
             val key = call.saveKey()
             val id = key?.let { recipes.createdId(ownerId, it) } ?: UUID.randomUUID().toString()
-            val recipe = call.receiveValidRecipe()?.copy(id = id) ?: return@post
+            val recipe = call.receiveValidRecipe(id) ?: return@post
             val loop = findLinkLoop(recipe) { recipes.linksOf(it) }
             if (loop != null) {
                 call.respondInvalid(listOf(loop))
@@ -90,7 +90,7 @@ private fun Route.apiRoutes(recipes: RecipeRepository, users: UserRepository, im
             // RC-46: the owner replaces the whole recipe, sending the version they started from.
             val id = call.parameters["id"]!!
             if (!call.requireOwner(recipes, id)) return@put
-            val recipe = call.receiveValidRecipe()?.copy(id = id) ?: return@put
+            val recipe = call.receiveValidRecipe(id) ?: return@put
             val loop = findLinkLoop(recipe) { recipes.linksOf(it) }
             if (loop != null) {
                 call.respondInvalid(listOf(loop))

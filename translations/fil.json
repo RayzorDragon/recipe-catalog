@@ -1319,6 +1319,21 @@
       "english": "Same as phone",
       "text": "Kapareho ng phone",
       "status": "needs review"
+    },
+    "recipes/new_recipe_error_related_to_itself": {
+      "english": "A recipe can’t be related to itself",
+      "text": "Hindi puwedeng maging kaugnay na recipe ang recipe mismo",
+      "status": "needs review"
+    },
+    "recipes/new_recipe_error_related_twice": {
+      "english": "A related recipe can only be listed once",
+      "text": "Isang beses lang puwedeng ilista ang bawat kaugnay na recipe",
+      "status": "needs review"
+    },
+    "recipes/recipe_related_heading": {
+      "english": "Related recipes",
+      "text": "Mga kaugnay na recipe",
+      "status": "needs review"
     }
   }
 }

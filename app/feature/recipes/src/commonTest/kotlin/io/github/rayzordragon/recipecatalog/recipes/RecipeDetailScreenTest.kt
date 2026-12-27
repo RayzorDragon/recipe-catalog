@@ -9,12 +9,14 @@ import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.platform.UriHandler
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.ExperimentalTestApi
+import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertHasClickAction
 import androidx.compose.ui.test.assertHasNoClickAction
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsNotSelected
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.getBoundsInRoot
+import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
@@ -62,6 +64,7 @@ import recipecatalog.app.feature.recipes.generated.resources.recipe_detail_not_f
 import recipecatalog.app.feature.recipes.generated.resources.recipe_equipment_heading
 import recipecatalog.app.feature.recipes.generated.resources.recipe_ingredients_heading
 import recipecatalog.app.feature.recipes.generated.resources.recipe_notes_heading
+import recipecatalog.app.feature.recipes.generated.resources.recipe_related_heading
 import recipecatalog.app.feature.recipes.generated.resources.recipe_scale_double_spoken
 import recipecatalog.app.feature.recipes.generated.resources.recipe_scale_half_spoken
 import recipecatalog.app.feature.recipes.generated.resources.recipe_scale_one_spoken
@@ -542,6 +545,69 @@ class RecipeDetailScreenTest : ScreenTest() {
         onNodeWithText(getString(Res.string.recipe_used_in_heading)).assertDoesNotExist()
     }
 
+    // Related recipes (RC-117).
+    private val roast = recipe.copy(
+        title = "Roast Chicken",
+        relatedRecipes = listOf(RecipeReference("gravy", "Pan Gravy"), RecipeReference("apple-pie", "Apple Pie")),
+    )
+
+    @Test
+    fun content_relatedRecipes_listsThemInOrderUnderTheirHeading() = runComposeUiTest {
+        setContent { RecipeDetailScreen(RecipeDetailUiState.Success(roast), onBack = {}) }
+
+        val heading = onNodeWithText(getString(Res.string.recipe_related_heading)).performScrollTo().assertIsDisplayed()
+        val tops = listOf(heading, onNodeWithText("Pan Gravy"), onNodeWithText("Apple Pie")).map { it.fetchSemanticsNode().positionInRoot.y }
+        assertEquals(tops.sorted(), tops)
+    }
+
+    @Test
+    fun relatedRecipe_tapped_opensThatRecipe() = runComposeUiTest {
+        val opened = mutableListOf<String>()
+        setContent { RecipeDetailScreen(RecipeDetailUiState.Success(roast), onBack = {}, onOpenRecipe = { opened += it }) }
+
+        onNodeWithText("Pan Gravy").performScrollTo().performClick()
+
+        assertEquals(listOf("gravy"), opened)
+    }
+
+    @Test
+    fun content_noRelatedRecipes_showsNoRelatedHeading() = runComposeUiTest {
+        setContent { RecipeDetailScreen(RecipeDetailUiState.Success(applePie), onBack = {}) }
+
+        onNodeWithText(getString(Res.string.recipe_related_heading)).assertDoesNotExist()
+    }
+
+    @Test
+    fun content_relatedRecipeAlsoLinkedAndUsedIn_showsItInEachPlace() = runComposeUiTest {
+        val crust = RecipeReference("pie-crust", "Pie Crust")
+        val pie = applePie.copy(relatedRecipes = listOf(crust), usedIn = listOf(crust))
+
+        setContent { RecipeDetailScreen(RecipeDetailUiState.Success(pie), onBack = {}) }
+
+        onNodeWithText("1 × pie crust").assertExists()
+        onAllNodesWithText("Pie Crust").assertCountEquals(2)
+    }
+
+    @Test
+    fun content_relatedRecipe_announcesItAsALinkWithItsTitle() = runComposeUiTest {
+        setContent { RecipeDetailScreen(RecipeDetailUiState.Success(roast), onBack = {}) }
+
+        val link = onNodeWithContentDescription(getString(Res.string.ingredient_linked_spoken, "Pan Gravy"))
+
+        link.assertHasClickAction()
+        val label = link.fetchSemanticsNode().config[SemanticsActions.OnClick].label
+        assertEquals(getString(Res.string.open_recipe_action), label)
+    }
+
+    @Test
+    fun content_relatedRecipesAt200Percent_cutsNoTextOff() = runComposeUiTest {
+        setContent {
+            AtTextScale(LARGEST_SUPPORTED_TEXT_SCALE) { RecipeDetailScreen(RecipeDetailUiState.Success(roast), onBack = {}) }
+        }
+
+        assertNoTextCutOff()
+    }
+
     // Scaling (RC-26).
     private val scalable = squash.copy(servings = 4, yieldLabel = "24 cookies")
 
@@ -723,6 +789,7 @@ class RecipeDetailScreenTest : ScreenTest() {
             steps = listOf("Preheat the oven.", "Bake until golden."),
             notes = "Better the next day.",
             source = RecipeSource("Soups", "Ana Cruz", "https://example.com"),
+            relatedRecipes = listOf(RecipeReference("c", "Garlic Bread"), RecipeReference("b", "Lasagne")),
             usedIn = listOf(RecipeReference("b", "Lasagne")),
             canEdit = true,
         )

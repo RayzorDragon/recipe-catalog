@@ -305,6 +305,10 @@
     <string name="new_recipe_error_allergen">Choose allergens from the list</string>
     <!-- Recipe form: error when the recipe has a dietary label, such as “Vegan”, that the server doesn’t know. -->
     <string name="new_recipe_error_dietary_label">Choose dietary labels from the list</string>
+    <!-- Recipe form: error when a recipe’s list of related recipes includes the recipe itself. -->
+    <string name="new_recipe_error_related_to_itself">A recipe can’t be related to itself</string>
+    <!-- Recipe form: error when a recipe’s list of related recipes has the same recipe more than once. -->
+    <string name="new_recipe_error_related_twice">A related recipe can only be listed once</string>
     <!-- Recipe form: error when saving fails because the phone has no connection. Nothing typed is lost. -->
     <string name="new_recipe_error_network">Couldn’t reach the server, so it isn’t saved yet. Your changes are kept on this device; save again once you’re online.</string>
     <!-- Recipe form: error when saving fails because the person is no longer signed in. -->
@@ -387,7 +391,9 @@
 
     <!-- Heading above the list of recipes that use this recipe as an ingredient. A pie crust is used in an apple pie. -->
     <string name="recipe_used_in_heading">Used in</string>
-    <!-- What screen readers say for an ingredient that is itself a recipe, “1 pie crust, linked recipe”. %1$s is the ingredient. -->
+    <!-- Heading above the list of recipes the author picked to go with this one, such as a gravy for a roast. -->
+    <string name="recipe_related_heading">Related recipes</string>
+    <!-- What screen readers say for a link to another recipe: an ingredient that is itself a recipe, “1 pie crust, linked recipe”, or a related recipe, “Pan Gravy, linked recipe”. %1$s is the ingredient or the recipe’s title. -->
     <string name="ingredient_linked_spoken">%1$s, linked recipe</string>
     <!-- What screen readers say that tapping a linked recipe does. -->
     <string name="open_recipe_action">Open recipe</string>

@@ -88,6 +88,14 @@ data class Recipe(
      */
     val images: List<RecipeImage> = emptyList(),
     /**
+     * Recipes that go with this one, such as a sauce for a roast, picked by
+     * the author and in their order (RC-117). Not tied to an ingredient, and
+     * kept apart from [usedIn]: a recipe can be in both. [validate] rejects
+     * the recipe itself and duplicates. Only the ids are saved; the server
+     * fills in the titles when reading.
+     */
+    val relatedRecipes: List<RecipeReference> = emptyList(),
+    /**
      * The recipes with an ingredient made from this one ([Ingredient.recipeId]),
      * each once, in the order they were added. The server fills this in when
      * reading and ignores it when saving: it follows from the other recipes.
@@ -151,7 +159,7 @@ fun Recipe.withOrderedAllergensAndLabels(): Recipe = copy(
  */
 fun Recipe.normalized(): Recipe = withDistinctEquipment().withNormalizedTags().withOrderedAllergensAndLabels()
 
-/** Another recipe, named by its [id] and [title], e.g. in [Recipe.usedIn]. */
+/** Another recipe, named by its [id] and [title], e.g. in [Recipe.usedIn] or [Recipe.relatedRecipes]. */
 @Serializable
 data class RecipeReference(val id: String, val title: String)
 
