@@ -9,7 +9,12 @@ import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.runComposeUiTest
+import io.github.rayzordragon.recipecatalog.FieldError
+import io.github.rayzordragon.recipecatalog.FieldErrorCode
+import io.github.rayzordragon.recipecatalog.data.DataError
 import io.github.rayzordragon.recipecatalog.testing.AtTextScale
 import io.github.rayzordragon.recipecatalog.testing.LARGEST_SUPPORTED_TEXT_SCALE
 import io.github.rayzordragon.recipecatalog.testing.ScreenTest
@@ -37,6 +42,15 @@ import recipecatalog.app.feature.account.generated.resources.account_signed_out
 import recipecatalog.app.feature.account.generated.resources.account_signing_in
 import recipecatalog.app.feature.account.generated.resources.account_test_accounts
 import recipecatalog.app.feature.account.generated.resources.account_title
+import recipecatalog.app.feature.account.generated.resources.display_name_error_network
+import recipecatalog.app.feature.account.generated.resources.display_name_error_too_long
+import recipecatalog.app.feature.account.generated.resources.display_name_explanation
+import recipecatalog.app.feature.account.generated.resources.display_name_field
+import recipecatalog.app.feature.account.generated.resources.display_name_heading
+import recipecatalog.app.feature.account.generated.resources.display_name_remove
+import recipecatalog.app.feature.account.generated.resources.display_name_retry
+import recipecatalog.app.feature.account.generated.resources.display_name_save
+import recipecatalog.app.feature.account.generated.resources.display_name_saving
 
 @OptIn(ExperimentalTestApi::class)
 class AccountScreenTest : ScreenTest() {
@@ -196,5 +210,128 @@ class AccountScreenTest : ScreenTest() {
         val screen = setContentInLongerText { AccountScreen(state, onBack = {}) }
 
         screen.assertTextFits()
+    }
+
+    // The display name (RC-129).
+
+    private val ada = AuthUser(id = "ada", name = "Ada Lovelace", email = null)
+
+    private fun signedIn(name: DisplayNameUiState) = AccountUiState(user = ada, displayName = name)
+
+    @Test
+    fun content_signedInWithNoDisplayName_explainsItAndOffersNoRemove() = runComposeUiTest {
+        setContent { AccountScreen(signedIn(DisplayNameUiState()), onBack = {}) }
+
+        onNodeWithText(getString(Res.string.display_name_explanation)).performScrollTo().assertIsDisplayed()
+        onNodeWithText(getString(Res.string.display_name_field)).performScrollTo().assertIsDisplayed()
+        onNodeWithText(getString(Res.string.display_name_remove)).assertDoesNotExist()
+    }
+
+    @Test
+    fun content_signedOut_showsNoDisplayName() = runComposeUiTest {
+        setContent { AccountScreen(AccountUiState(), onBack = {}) }
+
+        onNodeWithText(getString(Res.string.display_name_heading)).assertDoesNotExist()
+    }
+
+    @Test
+    fun displayNameField_typed_reportsTheText() = runComposeUiTest {
+        val typed = mutableListOf<String>()
+        setContent {
+            AccountScreen(signedIn(DisplayNameUiState()), onBack = {}, displayNameCallbacks = DisplayNameCallbacks(onChange = { typed += it }))
+        }
+
+        onNodeWithText(getString(Res.string.display_name_field)).performTextInput("Chef Ada")
+
+        assertEquals(listOf("Chef Ada"), typed)
+    }
+
+    @Test
+    fun displayNameButtons_tapped_saveAndRemove() = runComposeUiTest {
+        val calls = mutableListOf<String>()
+        val callbacks = DisplayNameCallbacks(onSave = { calls += "save" }, onRemove = { calls += "remove" })
+        setContent { AccountScreen(signedIn(DisplayNameUiState("Ada", saved = "Ada")), onBack = {}, displayNameCallbacks = callbacks) }
+
+        onNodeWithText(getString(Res.string.display_name_save)).performScrollTo().performClick()
+        onNodeWithText(getString(Res.string.display_name_remove)).performScrollTo().performClick()
+
+        assertEquals(listOf("save", "remove"), calls)
+    }
+
+    @Test
+    fun content_savingDisplayName_disablesTheButtons() = runComposeUiTest {
+        setContent { AccountScreen(signedIn(DisplayNameUiState("Ada", saved = "Ada", saving = true)), onBack = {}) }
+
+        onNodeWithText(getString(Res.string.display_name_save)).assertIsNotEnabled()
+        onNodeWithText(getString(Res.string.display_name_remove)).assertIsNotEnabled()
+        // No scrolling to it: a scroll waits for the progress bar to stop moving.
+        onNodeWithContentDescription(getString(Res.string.display_name_saving)).assertExists()
+    }
+
+    @Test
+    fun content_displayNameTooLong_saysTheLimit() = runComposeUiTest {
+        val state = DisplayNameUiState("a".repeat(51), fieldError = nameProblem(FieldErrorCode.DISPLAY_NAME_TOO_LONG))
+
+        setContent { AccountScreen(signedIn(state), onBack = {}) }
+
+        onNodeWithText(getString(Res.string.display_name_error_too_long, "50"), useUnmergedTree = true).performScrollTo().assertIsDisplayed()
+    }
+
+    @Test
+    fun content_displayNameProblemAddedLater_showsTheServersText() = runComposeUiTest {
+        val state = DisplayNameUiState("Ada", fieldError = FieldError("displayName", "Pick another.", "ADDED_LATER"))
+
+        setContent { AccountScreen(signedIn(state), onBack = {}) }
+
+        onNodeWithText("Pick another.", useUnmergedTree = true).performScrollTo().assertIsDisplayed()
+    }
+
+    @Test
+    fun displayNameRetry_tapped_loadsAgain() = runComposeUiTest {
+        var retries = 0
+        val state = signedIn(DisplayNameUiState(loadError = DataError.Network))
+        setContent { AccountScreen(state, onBack = {}, displayNameCallbacks = DisplayNameCallbacks(onRetry = { retries++ })) }
+
+        onNodeWithText(getString(Res.string.display_name_retry)).performScrollTo().performClick()
+
+        onNodeWithText(getString(Res.string.display_name_error_network)).assertExists()
+        onNodeWithText(getString(Res.string.display_name_field)).assertDoesNotExist()
+        assertEquals(1, retries)
+    }
+
+    @Test
+    fun content_everyDisplayNameStateAt200Percent_cutsNoTextOff() = runComposeUiTest {
+        var state by mutableStateOf(nameStates.first())
+        setContent { AtTextScale(LARGEST_SUPPORTED_TEXT_SCALE) { AccountScreen(signedIn(state), onBack = {}) } }
+
+        nameStates.forEach {
+            state = it
+            waitForIdle()
+            assertNoTextCutOff()
+        }
+    }
+
+    @Test
+    fun content_everyDisplayNameStateInLongerText_textFits() = runComposeUiTest {
+        var state by mutableStateOf(nameStates.first())
+        val screen = setContentInLongerText { AccountScreen(signedIn(state), onBack = {}) }
+
+        nameStates.forEach {
+            state = it
+            screen.assertTextFits()
+        }
+    }
+
+    private fun nameProblem(code: FieldErrorCode) = FieldError("displayName", code, "Server text")
+
+    private val nameStates: List<DisplayNameUiState> = buildList {
+        val set = DisplayNameUiState("Chef Ada", saved = "Chef Ada")
+        listOf(FieldErrorCode.DISPLAY_NAME_REQUIRED, FieldErrorCode.DISPLAY_NAME_TOO_LONG, FieldErrorCode.INVALID_DISPLAY_NAME)
+            .forEach { add(set.copy(fieldError = nameProblem(it))) }
+        listOf(DataError.Network, DataError.Server, DataError.TooManyRequests, DataError.Unauthorized)
+            .forEach { add(set.copy(error = it)); add(DisplayNameUiState(loadError = it)) }
+        DisplayNameNotice.entries.forEach { add(set.copy(notice = it)) }
+        add(DisplayNameUiState(loading = true))
+        add(set.copy(saving = true))
     }
 }

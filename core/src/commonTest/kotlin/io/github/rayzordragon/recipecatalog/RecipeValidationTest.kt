@@ -336,8 +336,13 @@ class RecipeValidationTest {
 
         val codes = recipes.flatMap { it.validate() }.map { it.code }
 
-        // Only the server can tell whether links make a loop.
-        val expected = FieldErrorCode.entries - FieldErrorCode.LINK_LOOP
+        // Only the server can tell whether links make a loop, and display names aren't part of a recipe.
+        val expected = FieldErrorCode.entries - setOf(
+            FieldErrorCode.LINK_LOOP,
+            FieldErrorCode.DISPLAY_NAME_REQUIRED,
+            FieldErrorCode.DISPLAY_NAME_TOO_LONG,
+            FieldErrorCode.INVALID_DISPLAY_NAME,
+        )
         assertEquals(expected.map { it.name }.sorted(), codes.map { it.orEmpty() }.sorted())
     }
 

@@ -56,6 +56,7 @@ import recipecatalog.app.feature.recipes.generated.resources.recipe_languages_pa
 import recipecatalog.app.feature.recipes.generated.resources.recipe_languages_spoken
 import recipecatalog.app.feature.recipes.generated.resources.recipe_languages_spoken_pair
 import recipecatalog.app.feature.recipes.generated.resources.recipe_notes_heading
+import recipecatalog.app.feature.recipes.generated.resources.recipe_owner_name
 import recipecatalog.app.feature.recipes.generated.resources.recipe_related_heading
 import recipecatalog.app.feature.recipes.generated.resources.recipe_serves
 import recipecatalog.app.feature.recipes.generated.resources.recipe_serves_and_yield
@@ -110,7 +111,8 @@ fun RecipeDetailScreen(
 }
 
 /**
- * The recipe's content: its photos, if any (RC-29), the languages it can be
+ * The recipe's content: its photos, if any (RC-29), the name its cook chose to
+ * show, if any (RC-129), the languages it can be
  * read in when there's more than one (RC-74), how many it serves, how long it takes and the
  * language it's written in (by name, RC-108), its dietary labels and
  * allergens (RC-31), the special equipment it needs, its ingredient list and numbered steps, its text, and its
@@ -150,6 +152,15 @@ private fun RecipeText(
             .fillMaxWidth()
             .padding(horizontal = MaterialTheme.spacing.medium, vertical = MaterialTheme.spacing.small),
     ) {
+        val ownerName = recipe.ownerName
+        if (!ownerName.isNullOrBlank()) {
+            Text(
+                stringResource(Res.string.recipe_owner_name, ownerName),
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            Spacer(Modifier.height(MaterialTheme.spacing.medium))
+        }
         if (state.availableLanguages.size > 1) {
             LanguagesBadge(state.availableLanguages)
             Spacer(Modifier.height(MaterialTheme.spacing.medium))

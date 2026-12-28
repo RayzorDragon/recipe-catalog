@@ -64,6 +64,7 @@ import recipecatalog.app.feature.recipes.generated.resources.recipe_detail_not_f
 import recipecatalog.app.feature.recipes.generated.resources.recipe_equipment_heading
 import recipecatalog.app.feature.recipes.generated.resources.recipe_ingredients_heading
 import recipecatalog.app.feature.recipes.generated.resources.recipe_notes_heading
+import recipecatalog.app.feature.recipes.generated.resources.recipe_owner_name
 import recipecatalog.app.feature.recipes.generated.resources.recipe_related_heading
 import recipecatalog.app.feature.recipes.generated.resources.recipe_scale_double_spoken
 import recipecatalog.app.feature.recipes.generated.resources.recipe_scale_half_spoken
@@ -338,6 +339,24 @@ class RecipeDetailScreenTest : ScreenTest() {
     }
 
     @Test
+    fun content_ownerWithADisplayName_showsIt() = runComposeUiTest {
+        val state = RecipeDetailUiState.Success(recipe.copy(ownerName = "Chef Ana"))
+
+        setContent { RecipeDetailScreen(state, onBack = {}) }
+
+        onNodeWithText(getString(Res.string.recipe_owner_name, "Chef Ana")).assertIsDisplayed()
+    }
+
+    @Test
+    fun content_ownerWithoutADisplayName_showsNoName() = runComposeUiTest {
+        val label = getString(Res.string.recipe_owner_name, "")
+
+        setContent { RecipeDetailScreen(RecipeDetailUiState.Success(recipe), onBack = {}) }
+
+        onNodeWithText(label.trim(), substring = true).assertDoesNotExist()
+    }
+
+    @Test
     fun content_textAt200Percent_cutsNoTextOff() = runComposeUiTest {
         val longRecipe = recipe.copy(
             title = "Grandma's Slow-Roasted Tomato and Garlic Soup with Basil Oil",
@@ -347,6 +366,7 @@ class RecipeDetailScreenTest : ScreenTest() {
             cookMinutes = 95,
             equipment = listOf("8-inch springform pan"),
             language = "pt-BR",
+            ownerName = "Wilhelmina of the Very Long Display Name, Baker 1st",
             ingredients = listOf(
                 Ingredient("all-purpose flour", quantity = 1.75, unit = "cup"),
                 Ingredient("baking soda", quantity = 0.5, unit = "tsp"),
@@ -792,6 +812,7 @@ class RecipeDetailScreenTest : ScreenTest() {
             relatedRecipes = listOf(RecipeReference("c", "Garlic Bread"), RecipeReference("b", "Lasagne")),
             usedIn = listOf(RecipeReference("b", "Lasagne")),
             canEdit = true,
+            ownerName = "Chef Ana",
         )
         val state = RecipeDetailUiState.Success(full, language = brazilian, availableLanguages = listOf(brazilian, english, spanish))
 

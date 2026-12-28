@@ -113,6 +113,14 @@ data class Recipe(
      * and the answers to writes, and ignores it when saving.
      */
     val canEdit: Boolean = false,
+    /**
+     * The name the recipe's owner chose to show others ([DisplayName], RC-129).
+     * Null when they haven't set one or the recipe has no owner. The server
+     * fills this in for `GET /recipes/{id}` and the answers to writes, not in
+     * the list, and ignores it when saving. Not the same as [source]'s author,
+     * who may be anyone.
+     */
+    val ownerName: String? = null,
 ) {
     companion object {
         /** The language of recipes written before [language] existed. */

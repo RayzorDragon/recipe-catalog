@@ -5,6 +5,7 @@ import androidx.datastore.core.okio.OkioStorage
 import androidx.datastore.preferences.core.PreferenceDataStoreFactory
 import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.PreferencesSerializer
+import io.github.rayzordragon.recipecatalog.FieldError
 import io.github.rayzordragon.recipecatalog.platform.AuthUser
 import io.github.rayzordragon.recipecatalog.testing.FakeAuthService
 import io.ktor.client.engine.mock.MockEngine
@@ -14,6 +15,7 @@ import io.ktor.http.HttpHeaders
 import io.ktor.http.HttpMethod
 import io.ktor.http.HttpStatusCode
 import io.ktor.http.content.TextContent
+import io.ktor.http.headersOf
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.runTest
 import okio.Path.Companion.toPath
@@ -21,6 +23,7 @@ import okio.fakefilesystem.FakeFileSystem
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
+import kotlin.test.assertNull
 
 class KtorUserRepositoryTest {
 
@@ -28,12 +31,13 @@ class KtorUserRepositoryTest {
     private val path = "/app/settings.preferences_pb".toPath()
     private val requests = mutableListOf<HttpRequestData>()
     private var status = HttpStatusCode.NoContent
+    private var answer = ""
     private val signedIn = FakeAuthService(user = AuthUser("ada", "Ada", null))
 
     private fun TestScope.repository(authService: FakeAuthService = signedIn): KtorUserRepository {
         val engine = MockEngine { request ->
             requests += request
-            respond("", status)
+            respond(answer, status, headersOf(HttpHeaders.ContentType, "application/json"))
         }
         val dataStore: DataStore<Preferences> = PreferenceDataStoreFactory.create(
             storage = OkioStorage(fileSystem, PreferencesSerializer) { path },
@@ -105,6 +109,72 @@ class KtorUserRepositoryTest {
         val repository = repository(FakeAuthService())
 
         val error = assertFailsWith<DataException> { repository.savePreferredLanguage("ada", "es") }.error
+
+        assertEquals(DataError.Unauthorized, error)
+        assertEquals(emptyList(), requests)
+    }
+
+    @Test
+    fun displayName_set_getsItWithTheIdToken() = runTest {
+        status = HttpStatusCode.OK
+        answer = """{"displayName":"Chef Ada"}"""
+
+        val name = repository().displayName()
+
+        val request = requests.single()
+        assertEquals("Chef Ada", name)
+        assertEquals(HttpMethod.Get, request.method)
+        assertEquals("http://test-server/api/v1/me/display-name", request.url.toString())
+        assertEquals("Bearer fake-id-token", request.headers[HttpHeaders.Authorization])
+    }
+
+    @Test
+    fun displayName_neverSet_isNull() = runTest {
+        status = HttpStatusCode.OK
+        answer = """{"displayName":null}"""
+
+        val name = repository().displayName()
+
+        assertNull(name)
+    }
+
+    @Test
+    fun saveDisplayName_valid_putsItAndReturnsItAsStored() = runTest {
+        status = HttpStatusCode.OK
+        answer = """{"displayName":"Chef Ada"}"""
+
+        val stored = repository().saveDisplayName(" Chef  Ada ")
+
+        assertEquals("Chef Ada", stored)
+        assertEquals(HttpMethod.Put, requests.single().method)
+        assertEquals("""{"displayName":" Chef  Ada "}""", sentBodies().single())
+    }
+
+    @Test
+    fun saveDisplayName_rejected_failsWithTheFieldError() = runTest {
+        status = HttpStatusCode.BadRequest
+        answer = """{"code":"INVALID_REQUEST","errors":[{"field":"displayName","message":"Too long","code":"DISPLAY_NAME_TOO_LONG"}]}"""
+
+        val error = assertFailsWith<DataException> { repository().saveDisplayName("Ada") }.error
+
+        assertEquals(DataError.Invalid(listOf(FieldError("displayName", "Too long", "DISPLAY_NAME_TOO_LONG"))), error)
+    }
+
+    @Test
+    fun clearDisplayName_signedIn_deletesItWithTheIdToken() = runTest {
+        repository().clearDisplayName()
+
+        val request = requests.single()
+        assertEquals(HttpMethod.Delete, request.method)
+        assertEquals("http://test-server/api/v1/me/display-name", request.url.toString())
+        assertEquals("Bearer fake-id-token", request.headers[HttpHeaders.Authorization])
+    }
+
+    @Test
+    fun displayName_signedOut_failsWithUnauthorizedWithoutAsking() = runTest {
+        val repository = repository(FakeAuthService())
+
+        val error = assertFailsWith<DataException> { repository.displayName() }.error
 
         assertEquals(DataError.Unauthorized, error)
         assertEquals(emptyList(), requests)

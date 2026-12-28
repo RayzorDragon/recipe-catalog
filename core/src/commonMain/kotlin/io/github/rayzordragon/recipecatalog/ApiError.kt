@@ -56,7 +56,7 @@ enum class ApiErrorCode(val message: String) {
 }
 
 /**
- * A problem with one field of a recipe.
+ * A problem with one field of what was sent, usually a recipe.
  *
  * @param field its path, e.g. `ingredients[2].unit`.
  * @param message what's wrong, in English, for codes the app doesn't know.
@@ -95,6 +95,13 @@ enum class FieldErrorCode {
     INVALID_DIETARY_LABEL,
     RELATED_TO_ITSELF,
     RELATED_TWICE,
+
+    // The signed-in user's display name (RC-129).
+    DISPLAY_NAME_REQUIRED,
+    DISPLAY_NAME_TOO_LONG,
+
+    /** Has a line break or a character that doesn't show: see [displayNameError]. */
+    INVALID_DISPLAY_NAME,
     ;
 
     companion object {

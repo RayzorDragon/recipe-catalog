@@ -225,6 +225,28 @@ class PostgresRecipeRepositoryTest {
     }
 
     @Test
+    fun byId_ownerWithADisplayName_hasIt() = openDatabase(emptyDatabase()).use { dataSource ->
+        runBlocking {
+            val recipes = PostgresRecipeRepository(dataSource)
+            PostgresUserRepository(dataSource).saveDisplayName("ada", "Chef Ada")
+            recipes.save(Recipe("a", "A", ownerName = "Someone else"), ownerId = "ada")
+
+            val recipe = recipes.byId("a")
+
+            assertEquals("Chef Ada", recipe?.ownerName)
+        }
+    }
+
+    @Test
+    fun byId_ownerWithoutADisplayName_hasNone() = withRepository { recipes ->
+        recipes.save(Recipe("a", "A", ownerName = "Someone else"), ownerId = "ada")
+
+        val recipe = recipes.byId("a")
+
+        assertNull(recipe?.ownerName)
+    }
+
+    @Test
     fun save_newRecipe_isVersionOne() = withRepository { recipes ->
         val recipe = Recipe("a", "A", "", version = 7, canEdit = true)
 

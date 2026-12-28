@@ -34,7 +34,12 @@ import recipecatalog.app.feature.recipes.generated.resources.new_recipe_unit_nee
  */
 @Composable
 internal fun FieldError.text(): String = when (code?.let(FieldErrorCode::fromName)) {
-    null -> message
+    null,
+    // Not about a recipe: the Account screen has their text (RC-129).
+    FieldErrorCode.DISPLAY_NAME_REQUIRED,
+    FieldErrorCode.DISPLAY_NAME_TOO_LONG,
+    FieldErrorCode.INVALID_DISPLAY_NAME,
+    -> message
     FieldErrorCode.TITLE_REQUIRED, FieldErrorCode.SERVINGS_REQUIRED -> stringResource(Res.string.new_recipe_required)
     FieldErrorCode.INGREDIENT_REQUIRED -> stringResource(Res.string.new_recipe_ingredient_required)
     FieldErrorCode.STEP_REQUIRED -> stringResource(Res.string.new_recipe_step_required)

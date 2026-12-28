@@ -83,6 +83,7 @@ class RecipeOwnersTest {
         val response = client.get("/api/v1/recipes/${adaRecipe.id}")
 
         assertEquals(HttpStatusCode.OK, response.status)
-        assertFalse("owner" in response.bodyAsText(), "The owner isn't part of the public API yet")
+        val text = response.bodyAsText()
+        assertFalse("ownerId" in text || "\"ada\"" in text, "The owner's id must never leave the server")
     }
 }

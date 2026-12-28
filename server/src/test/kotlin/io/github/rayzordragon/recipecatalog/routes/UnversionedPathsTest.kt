@@ -1,5 +1,6 @@
 package io.github.rayzordragon.recipecatalog.routes
 
+import io.github.rayzordragon.recipecatalog.DisplayName
 import io.github.rayzordragon.recipecatalog.Ingredient
 import io.github.rayzordragon.recipecatalog.PreferredLanguage
 import io.github.rayzordragon.recipecatalog.Recipe
@@ -103,6 +104,15 @@ class UnversionedPathsTest {
 
         assertEquals(HttpStatusCode.NoContent, response.status)
         assertEquals("es-PR", runBlocking { users.preferredLanguage("ada") })
+    }
+
+    @Test
+    fun getDisplayName_unversionedPath_returnsIt() = testApp { client ->
+        users.saveDisplayName("ada", "Chef Ada")
+
+        val response = client.get("/me/display-name") { bearerAuth(keys.token(uid = "ada")) }
+
+        assertEquals(DisplayName("Chef Ada"), response.body<DisplayName>())
     }
 
     @Test

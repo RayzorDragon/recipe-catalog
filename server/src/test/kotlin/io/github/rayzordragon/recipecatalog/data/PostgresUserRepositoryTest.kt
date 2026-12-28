@@ -45,4 +45,57 @@ class PostgresUserRepositoryTest {
 
         assertEquals(listOf("fr", "fil"), listOf("grace", "linus").map { users.preferredLanguage(it) })
     }
+
+    @Test
+    fun displayName_neverSet_isNull() = runBlocking {
+        val name = users.displayName("nameless")
+
+        assertNull(name)
+    }
+
+    @Test
+    fun saveDisplayName_noLanguageSent_storesOnlyTheName() = runBlocking {
+        users.saveDisplayName("maria", "Maria")
+
+        assertEquals("Maria", users.displayName("maria"))
+        assertNull(users.preferredLanguage("maria"))
+    }
+
+    @Test
+    fun saveDisplayName_nameSomeoneElseHas_storesItForBoth() = runBlocking {
+        users.saveDisplayName("first", "Chef")
+
+        users.saveDisplayName("second", "Chef")
+
+        assertEquals(listOf("Chef", "Chef"), listOf("first", "second").map { users.displayName(it) })
+    }
+
+    @Test
+    fun saveDisplayName_null_clearsItAndKeepsTheLanguage() = runBlocking {
+        users.savePreferredLanguage("ken", "es")
+        users.saveDisplayName("ken", "Ken")
+
+        users.saveDisplayName("ken", null)
+
+        assertNull(users.displayName("ken"))
+        assertEquals("es", users.preferredLanguage("ken"))
+    }
+
+    @Test
+    fun savePreferredLanguage_nameAlreadySet_keepsTheName() = runBlocking {
+        users.saveDisplayName("rosa", "Rosa")
+
+        users.savePreferredLanguage("rosa", "es")
+
+        assertEquals("Rosa", users.displayName("rosa"))
+    }
+
+    @Test
+    fun saveDisplayName_fiftyEmoji_fits() = runBlocking {
+        val name = "🍰".repeat(50)
+
+        users.saveDisplayName("baker", name)
+
+        assertEquals(name, users.displayName("baker"))
+    }
 }
