@@ -3,6 +3,7 @@ package io.github.rayzordragon.recipecatalog.routes
 import ch.qos.logback.classic.Logger
 import ch.qos.logback.classic.spi.ILoggingEvent
 import ch.qos.logback.core.read.ListAppender
+import io.github.rayzordragon.recipecatalog.data.FakeDeviceRepository
 import io.github.rayzordragon.recipecatalog.data.FakeRecipeRepository
 import io.github.rayzordragon.recipecatalog.data.FakeUserRepository
 import io.github.rayzordragon.recipecatalog.data.sampleRecipes
@@ -28,7 +29,7 @@ class RequestLoggingTest {
     }
 
     private fun testApp(block: suspend ApplicationTestBuilder.() -> Unit) = testApplication {
-        application { module(FakeRecipeRepository(sampleRecipes), FakeUserRepository()) }
+        application { module(FakeRecipeRepository(sampleRecipes), FakeUserRepository(), FakeDeviceRepository()) }
         block()
     }
 

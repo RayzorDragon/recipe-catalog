@@ -89,8 +89,10 @@ project. Set `FIREBASE_PROJECT_ID` to the project ID (Firebase console →
 **Project settings → General**) wherever the server runs: in the NAS `.env`
 (see `deploy/nas/README.md`), or in your shell before `./gradlew :server:run`.
 Without it, reading recipes works and every route that changes data answers
-401. The server needs no service account or other Firebase key: it checks
-tokens against Google's public signing keys.
+401. Checking tokens needs no service account or other Firebase key, only a way
+out to `www.googleapis.com` for Google's public signing keys. Sending
+notifications does need one: see
+[push-notifications-setup.md](push-notifications-setup.md).
 
 ## 7. Trying it
 

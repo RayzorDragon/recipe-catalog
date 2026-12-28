@@ -21,9 +21,9 @@ fun PolymorphicModuleBuilder<NavKey>.accountNavKeys() {
     subclass(Account::class)
 }
 
-/** This feature's destinations; leaving them is reported through [onBack] (ADR 5). */
-fun EntryProviderScope<NavKey>.accountEntries(onBack: () -> Unit) {
-    entry<Account> { AccountRoute(onBack) }
+/** This feature's destinations; where the user wants to go is reported through the callbacks (ADR 5). */
+fun EntryProviderScope<NavKey>.accountEntries(onOpenSettings: () -> Unit, onBack: () -> Unit) {
+    entry<Account> { AccountRoute(onOpenSettings, onBack) }
 }
 
 /** This feature's Koin definitions (ADR 4). */
@@ -33,7 +33,7 @@ val accountModule = module {
 
 /** Connects the Account screen to its ViewModel. */
 @Composable
-fun AccountRoute(onBack: () -> Unit) {
+fun AccountRoute(onOpenSettings: () -> Unit, onBack: () -> Unit) {
     val viewModel = koinViewModel<AccountViewModel>()
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     AccountScreen(
@@ -42,6 +42,11 @@ fun AccountRoute(onBack: () -> Unit) {
         onSignIn = viewModel::signIn,
         onSignInWithTestAccount = viewModel::signInWithTestAccount,
         onSignOut = viewModel::signOut,
+        onOpenNotificationSettings = {
+            viewModel.dismissNotifications()
+            onOpenSettings()
+        },
+        onDismissNotifications = viewModel::dismissNotifications,
         displayNameCallbacks = DisplayNameCallbacks(
             onChange = viewModel::changeDisplayName,
             onSave = viewModel::saveDisplayName,

@@ -4,6 +4,7 @@ import io.github.rayzordragon.recipecatalog.DisplayName
 import io.github.rayzordragon.recipecatalog.Ingredient
 import io.github.rayzordragon.recipecatalog.PreferredLanguage
 import io.github.rayzordragon.recipecatalog.Recipe
+import io.github.rayzordragon.recipecatalog.data.FakeDeviceRepository
 import io.github.rayzordragon.recipecatalog.data.FakeRecipeRepository
 import io.github.rayzordragon.recipecatalog.data.FakeUserRepository
 import io.github.rayzordragon.recipecatalog.module
@@ -48,7 +49,7 @@ class UnversionedPathsTest {
         rateLimits: RateLimitConfig = RateLimitConfig(),
         block: suspend (HttpClient) -> Unit,
     ) = testApplication {
-        application { module(recipes, users, rateLimits, FirebaseAuthConfig(FakeFirebaseKeys.PROJECT_ID, keys)) }
+        application { module(recipes, users, FakeDeviceRepository(), rateLimits, FirebaseAuthConfig(FakeFirebaseKeys.PROJECT_ID, keys)) }
         block(createClient { install(ContentNegotiation) { json() } })
     }
 

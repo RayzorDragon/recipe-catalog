@@ -4,6 +4,7 @@ import io.github.rayzordragon.recipecatalog.testing.FakeAppLanguage
 import io.github.rayzordragon.recipecatalog.testing.FakeAuthService
 import io.github.rayzordragon.recipecatalog.testing.FakeLanguageNames
 import io.github.rayzordragon.recipecatalog.testing.FakeNumberFormat
+import io.github.rayzordragon.recipecatalog.testing.FakePushNotifications
 import io.github.rayzordragon.recipecatalog.recipes.RecipeDetailViewModel
 import io.github.rayzordragon.recipecatalog.recipes.RecipeFormViewModel
 import io.ktor.client.HttpClientConfig
@@ -27,7 +28,7 @@ class AppModulesTest {
 
     @Test
     fun appModules_wholeGraph_resolvesEveryDefinition() {
-        val graph = module { includes(appModules(apiBaseUrl = "http://test-server", authService = FakeAuthService(), settingsPath = "/test/settings.preferences_pb", draftPhotosPath = "/test/draft-photos", languageNames = FakeLanguageNames(), appLanguage = FakeAppLanguage(), numberFormat = FakeNumberFormat())) }
+        val graph = module { includes(appModules(apiBaseUrl = "http://test-server", authService = FakeAuthService(), settingsPath = "/test/settings.preferences_pb", draftPhotosPath = "/test/draft-photos", languageNames = FakeLanguageNames(), appLanguage = FakeAppLanguage(), numberFormat = FakeNumberFormat(), push = FakePushNotifications())) }
 
         graph.verify(
             // HttpClient is built by createHttpClient(), not from its constructor. The

@@ -74,4 +74,13 @@
     <string name="display_name_error_too_many_requests">You’re going a bit fast. Wait a minute, then try again.</string>
     <!-- Account screen: error when the sign-in is no longer valid. -->
     <string name="display_name_error_signed_out">Your sign-in has ended. Sign out, then sign in again.</string>
+
+    <!-- Notifications (RC-41), mentioned until the user has decided about them -->
+
+    <!-- Account screen, signed in: mentions notifications once. “Recipe updates” is the name of a switch on the Settings screen; translate both the same way. -->
+    <string name="account_notifications">Want to know when someone edits a recipe that one of yours uses? Turn on “Recipe updates” in Settings.</string>
+    <!-- Account screen: button under the text about “Recipe updates”. Opens the app’s Settings screen. -->
+    <string name="account_notifications_open_settings">Open Settings</string>
+    <!-- Account screen: button that hides the text about “Recipe updates”. -->
+    <string name="account_notifications_dismiss">Not now</string>
 </resources>

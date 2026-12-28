@@ -10,6 +10,7 @@
 		A1F00D0A5E1A4C0B9E7D0021 /* FirebaseAuth in Frameworks */ = {isa = PBXBuildFile; productRef = A1F00D0A5E1A4C0B9E7D0011 /* FirebaseAuth */; };
 		A1F00D0A5E1A4C0B9E7D0022 /* FirebaseCore in Frameworks */ = {isa = PBXBuildFile; productRef = A1F00D0A5E1A4C0B9E7D0012 /* FirebaseCore */; };
 		A1F00D0A5E1A4C0B9E7D0023 /* GoogleSignIn in Frameworks */ = {isa = PBXBuildFile; productRef = A1F00D0A5E1A4C0B9E7D0013 /* GoogleSignIn */; };
+		A1F00D0A5E1A4C0B9E7D0024 /* FirebaseMessaging in Frameworks */ = {isa = PBXBuildFile; productRef = A1F00D0A5E1A4C0B9E7D0014 /* FirebaseMessaging */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXFileReference section */
@@ -59,6 +60,7 @@
 				A1F00D0A5E1A4C0B9E7D0021 /* FirebaseAuth in Frameworks */,
 				A1F00D0A5E1A4C0B9E7D0022 /* FirebaseCore in Frameworks */,
 				A1F00D0A5E1A4C0B9E7D0023 /* GoogleSignIn in Frameworks */,
+				A1F00D0A5E1A4C0B9E7D0024 /* FirebaseMessaging in Frameworks */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -107,6 +109,7 @@
 				A1F00D0A5E1A4C0B9E7D0011 /* FirebaseAuth */,
 				A1F00D0A5E1A4C0B9E7D0012 /* FirebaseCore */,
 				A1F00D0A5E1A4C0B9E7D0013 /* GoogleSignIn */,
+				A1F00D0A5E1A4C0B9E7D0014 /* FirebaseMessaging */,
 			);
 			productName = iosApp;
 			productReference = AA09A81DEC1AB9D1F6A1A36C /* RecipeCatalog.app */;
@@ -450,6 +453,11 @@
 			isa = XCSwiftPackageProductDependency;
 			package = A1F00D0A5E1A4C0B9E7D0002 /* XCRemoteSwiftPackageReference "GoogleSignIn-iOS" */;
 			productName = GoogleSignIn;
+		};
+		A1F00D0A5E1A4C0B9E7D0014 /* FirebaseMessaging */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = A1F00D0A5E1A4C0B9E7D0001 /* XCRemoteSwiftPackageReference "firebase-ios-sdk" */;
+			productName = FirebaseMessaging;
 		};
 /* End XCSwiftPackageProductDependency section */
 	};

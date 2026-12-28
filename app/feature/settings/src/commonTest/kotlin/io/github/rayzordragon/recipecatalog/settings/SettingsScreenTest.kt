@@ -6,10 +6,13 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsNotSelected
+import androidx.compose.ui.test.assertIsOff
+import androidx.compose.ui.test.assertIsOn
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.runComposeUiTest
 import io.github.rayzordragon.recipecatalog.testing.AtTextScale
 import io.github.rayzordragon.recipecatalog.testing.LARGEST_SUPPORTED_TEXT_SCALE
@@ -30,6 +33,10 @@ import recipecatalog.app.feature.settings.generated.resources.settings_language_
 import recipecatalog.app.feature.settings.generated.resources.settings_language_open_hint
 import recipecatalog.app.feature.settings.generated.resources.settings_language_open_steps
 import recipecatalog.app.feature.settings.generated.resources.settings_language_phone
+import recipecatalog.app.feature.settings.generated.resources.settings_notifications_blocked
+import recipecatalog.app.feature.settings.generated.resources.settings_notifications_open_phone
+import recipecatalog.app.feature.settings.generated.resources.settings_notifications_signed_out
+import recipecatalog.app.feature.settings.generated.resources.settings_recipe_updates
 import recipecatalog.app.feature.settings.generated.resources.settings_theme_dark
 import recipecatalog.app.feature.settings.generated.resources.settings_theme_light
 import recipecatalog.app.feature.settings.generated.resources.settings_theme_system
@@ -204,5 +211,85 @@ class SettingsScreenTest : ScreenTest() {
         }
 
         screen.assertTextFits()
+    }
+
+    // Notifications (RC-41).
+
+    private val everyNotificationSetting = listOf(
+        NotificationSetting.SignedOut,
+        NotificationSetting.Choices(recipeUpdates = false),
+        NotificationSetting.Choices(recipeUpdates = true),
+        NotificationSetting.Choices(recipeUpdates = true, blocked = true),
+    )
+
+    @Test
+    fun notifications_signedOut_saysToSignIn() = runComposeUiTest {
+        setContent { SettingsScreen(SettingsUiState(notifications = NotificationSetting.SignedOut), onBack = {}) }
+
+        onNodeWithText(getString(Res.string.settings_notifications_signed_out)).performScrollTo().assertIsDisplayed()
+        onNodeWithText(getString(Res.string.settings_recipe_updates)).assertDoesNotExist()
+    }
+
+    @Test
+    fun recipeUpdatesSwitch_tapped_reportsTheNewChoice() = runComposeUiTest {
+        val changes = mutableListOf<Boolean>()
+        setContent {
+            SettingsScreen(
+                SettingsUiState(notifications = NotificationSetting.Choices(recipeUpdates = false)),
+                onBack = {},
+                onRecipeUpdatesChange = { changes += it },
+            )
+        }
+
+        onNodeWithText(getString(Res.string.settings_recipe_updates)).performScrollTo().assertIsOff().performClick()
+
+        assertEquals(listOf(true), changes)
+        onNodeWithText(getString(Res.string.settings_notifications_blocked)).assertDoesNotExist()
+    }
+
+    @Test
+    fun recipeUpdatesSwitch_blockedByThePhone_saysSoAndOpensItsSettings() = runComposeUiTest {
+        var opened = 0
+        setContent {
+            SettingsScreen(
+                SettingsUiState(notifications = NotificationSetting.Choices(recipeUpdates = true, blocked = true)),
+                onBack = {},
+                onOpenNotificationSettings = { opened++ },
+            )
+        }
+
+        onNodeWithText(getString(Res.string.settings_notifications_open_phone)).performScrollTo().performClick()
+
+        assertEquals(1, opened)
+        onNodeWithText(getString(Res.string.settings_recipe_updates)).assertIsOn()
+        onNodeWithText(getString(Res.string.settings_notifications_blocked)).assertExists()
+    }
+
+    @Test
+    fun notifications_everyStateAt200Percent_cutsNoTextOff() = runComposeUiTest {
+        var setting by mutableStateOf(everyNotificationSetting.first())
+        setContent {
+            AtTextScale(LARGEST_SUPPORTED_TEXT_SCALE) {
+                SettingsScreen(SettingsUiState(ThemeMode.SYSTEM, notifications = setting), onBack = {})
+            }
+        }
+
+        everyNotificationSetting.forEach {
+            setting = it
+            assertNoTextCutOff()
+        }
+    }
+
+    @Test
+    fun notifications_everyStateInLongerText_textFits() = runComposeUiTest {
+        var setting by mutableStateOf(everyNotificationSetting.first())
+        val screen = setContentInLongerText {
+            SettingsScreen(SettingsUiState(ThemeMode.SYSTEM, notifications = setting), onBack = {})
+        }
+
+        everyNotificationSetting.forEach {
+            setting = it
+            screen.assertTextFits()
+        }
     }
 }

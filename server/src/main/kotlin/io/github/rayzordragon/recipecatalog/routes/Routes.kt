@@ -3,11 +3,13 @@ package io.github.rayzordragon.recipecatalog.routes
 import io.github.rayzordragon.recipecatalog.API_V1_PATH
 import io.github.rayzordragon.recipecatalog.ApiError
 import io.github.rayzordragon.recipecatalog.ApiErrorCode
+import io.github.rayzordragon.recipecatalog.DeviceRegistration
 import io.github.rayzordragon.recipecatalog.DisplayName
 import io.github.rayzordragon.recipecatalog.FieldError
 import io.github.rayzordragon.recipecatalog.FieldErrorCode
 import io.github.rayzordragon.recipecatalog.INVALID_LANGUAGE_MESSAGE
 import io.github.rayzordragon.recipecatalog.PreferredLanguage
+import io.github.rayzordragon.recipecatalog.data.DeviceRepository
 import io.github.rayzordragon.recipecatalog.data.ImageStore
 import io.github.rayzordragon.recipecatalog.data.RecipeRepository
 import io.github.rayzordragon.recipecatalog.data.UpdateResult
@@ -16,9 +18,11 @@ import io.github.rayzordragon.recipecatalog.data.findLinkLoop
 import io.github.rayzordragon.recipecatalog.data.linksOf
 import io.github.rayzordragon.recipecatalog.displayNameError
 import io.github.rayzordragon.recipecatalog.displayNameMessage
+import io.github.rayzordragon.recipecatalog.isDeviceToken
 import io.github.rayzordragon.recipecatalog.isLanguageTag
 import io.github.rayzordragon.recipecatalog.normalizeDisplayName
 import io.github.rayzordragon.recipecatalog.normalizeTag
+import io.github.rayzordragon.recipecatalog.service.RecipeUpdateNotifier
 import io.ktor.http.*
 import io.ktor.server.application.*
 import io.ktor.server.request.*
@@ -27,17 +31,24 @@ import io.ktor.server.routing.*
 import java.util.UUID
 
 /** Everything the server answers: the API ([apiRoutes]), `/` and `/health`. */
-fun Route.serverRoutes(recipes: RecipeRepository, users: UserRepository, images: ImageStore?, auth: FirebaseAuthConfig) {
+fun Route.serverRoutes(
+    recipes: RecipeRepository,
+    users: UserRepository,
+    devices: DeviceRepository,
+    images: ImageStore?,
+    auth: FirebaseAuthConfig,
+    notifier: RecipeUpdateNotifier,
+) {
     get("/") {
         call.respondText("Hello, Ktor!")
     }
     get("/health") {
         call.respondText("OK")
     }
-    route(API_V1_PATH) { apiRoutes(recipes, users, images, auth) }
+    route(API_V1_PATH) { apiRoutes(recipes, users, devices, images, auth, notifier) }
     // The same routes without the version, for apps released before RC-111. The
     // request log shows whether any still call them; remove them once none do.
-    apiRoutes(recipes, users, images, auth)
+    apiRoutes(recipes, users, devices, images, auth, notifier)
 }
 
 /**
@@ -45,7 +56,14 @@ fun Route.serverRoutes(recipes: RecipeRepository, users: UserRepository, images:
  * `/health` isn't among them, so it stays unlimited: Docker's health check calls
  * it every few seconds.
  */
-private fun Route.apiRoutes(recipes: RecipeRepository, users: UserRepository, images: ImageStore?, auth: FirebaseAuthConfig) {
+private fun Route.apiRoutes(
+    recipes: RecipeRepository,
+    users: UserRepository,
+    devices: DeviceRepository,
+    images: ImageStore?,
+    auth: FirebaseAuthConfig,
+    notifier: RecipeUpdateNotifier,
+) {
     rateLimitImages { imageRoutes(images) }
     rateLimitReads {
         get("/recipes") {
@@ -101,7 +119,11 @@ private fun Route.apiRoutes(recipes: RecipeRepository, users: UserRepository, im
                 return@put
             }
             when (recipes.update(recipe, call.saveKey())) {
-                UpdateResult.Saved -> call.respond(checkNotNull(recipes.byId(id)).copy(canEdit = true))
+                UpdateResult.Saved -> {
+                    val stored = checkNotNull(recipes.byId(id)).copy(canEdit = true)
+                    notifier.recipeEdited(id, stored.title)
+                    call.respond(stored)
+                }
                 // Saved since the app read it: send what's stored now, so the app can reload or overwrite.
                 UpdateResult.Stale -> call.respondConflict(checkNotNull(recipes.byId(id)).copy(canEdit = true))
                 // Deleted between the owner check and the update.
@@ -139,6 +161,24 @@ private fun Route.apiRoutes(recipes: RecipeRepository, users: UserRepository, im
         }
         delete("/me/display-name") {
             users.saveDisplayName(call.firebaseUser.uid, null)
+            call.respond(HttpStatusCode.NoContent)
+        }
+        put("/me/device") {
+            // RC-41: this phone wants the signed-in user's notifications.
+            val token = call.receive<DeviceRegistration>().token
+            if (!isDeviceToken(token)) {
+                call.respond(HttpStatusCode.BadRequest, ApiError(ApiErrorCode.INVALID_REQUEST))
+                return@put
+            }
+            devices.register(call.firebaseUser.uid, token)
+            call.respond(HttpStatusCode.NoContent)
+        }
+    }
+    rateLimitWrites {
+        // Needs no sign-in: the app calls it after signing out, and again later if it was offline then.
+        // Knowing the token is proof enough, and the answer doesn't say whether it was registered.
+        post("/devices/unregister") {
+            devices.unregister(call.receive<DeviceRegistration>().token)
             call.respond(HttpStatusCode.NoContent)
         }
     }

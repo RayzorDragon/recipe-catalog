@@ -2,6 +2,7 @@ package io.github.rayzordragon.recipecatalog.settings
 
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation3.runtime.EntryProviderScope
 import androidx.navigation3.runtime.NavKey
@@ -35,6 +36,11 @@ val settingsModule = module {
 @Composable
 fun SettingsRoute(onBack: () -> Unit) {
     val viewModel = koinViewModel<SettingsViewModel>()
+    // Runs again after the phone's settings, where the permission may have changed.
+    LifecycleResumeEffect(viewModel) {
+        viewModel.refreshNotificationPermission()
+        onPauseOrDispose {}
+    }
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     SettingsScreen(
         uiState = uiState,
@@ -42,5 +48,7 @@ fun SettingsRoute(onBack: () -> Unit) {
         onThemeModeSelect = viewModel::selectThemeMode,
         onLanguageSelect = viewModel::selectLanguage,
         onOpenLanguageSettings = viewModel::openLanguageSettings,
+        onRecipeUpdatesChange = viewModel::setRecipeUpdates,
+        onOpenNotificationSettings = viewModel::openNotificationSettings,
     )
 }

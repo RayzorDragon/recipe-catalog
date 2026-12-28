@@ -21,14 +21,18 @@ Files in this folder:
 
 ## Isolation
 
-- **No ports, and one folder.** The only NAS folder mounted into a container is
-  the project's own `images/`, where the server keeps recipe photos, so they
+- **No ports, and two folders.** The only NAS folders mounted into a container
+  are the project's own `images/`, where the server keeps recipe photos, and
+  `secrets/` (read-only), with the key for sending notifications. So they
   can't read personal shares, and nothing listens on the LAN.
   The database keeps its files in `db-data`, a Docker volume of its own.
-- **Network.** The server and the database are only on `internal`, a Docker
-  network with no route out. `cloudflared` is on `internal` and `egress`, so it
-  alone can reach Cloudflare. Postgres is never published: only the server can
-  connect to it, from inside the project.
+- **Network.** The database is only on `internal`, a Docker network with no
+  route out. `cloudflared` and the server are also on `egress`: `cloudflared`
+  to reach Cloudflare, and the server to reach Google, for the public keys that
+  check sign-ins and to send notifications. `egress` limits nothing, so both
+  could also open connections to the LAN; neither accepts any from it.
+  Postgres is never published: only the server can connect to it, from inside
+  the project.
 - **Hardening.** Read-only root filesystems, all Linux capabilities dropped,
   `no-new-privileges`, memory limits, and a lower CPU priority than DSM's own
   services (Synology's kernel has no hard CPU caps or PID limits). The server
@@ -39,7 +43,7 @@ Files in this folder:
 
 The server keeps nothing inside its container and reads its config from environment variables
 (`DATABASE_URL`, `DATABASE_USER`, `DATABASE_PASSWORD`, `PORT`, `LOG_LEVEL`,
-`CLIENT_IP_HEADER`, `FIREBASE_PROJECT_ID`, `IMAGES_DIR`), so
+`CLIENT_IP_HEADER`, `FIREBASE_PROJECT_ID`, `IMAGES_DIR`, `FCM_CREDENTIALS`), so
 the same image can move to Google Cloud Run with a managed Postgres later
 without changes. On start it creates or updates the database tables itself
 (Flyway migrations in `server/src/main/resources/db/migration`).
@@ -94,6 +98,9 @@ has the current path.
    mkdir -p /volume1/docker/recipe-catalog/images && chown 10001:10001 /volume1/docker/recipe-catalog/images
    ```
 
+   Create the folder `secrets` too, in File Station. It can stay empty until
+   you set up notifications (below).
+
 5. In **Container Manager → Project → Create**, set the path to that folder and
    choose **Use existing docker-compose.yml**. Skip the Web Station portal step.
 6. Build. `db` starts first and turns **healthy**, then `server` (about 20
@@ -134,6 +141,23 @@ server works as before but refuses photo uploads (503):
 2. Run the `recipe-catalog update` task (section 3) once by hand. It creates
    `images/`, lets the server write to it, and restarts the server.
 3. Add `docker/recipe-catalog/images` to the Hyper Backup task (section 6).
+
+### Adding notifications to an existing project
+
+Projects from before RC-41 have no route from the server to Google. It needs
+one to check sign-ins, so do steps 2 to 4 even without notifications.
+
+1. Get the server's key as in
+   [docs/push-notifications-setup.md](../../docs/push-notifications-setup.md),
+   steps 1 and 2.
+2. In File Station, create the folder `secrets` in the project folder. Upload
+   the key there as `fcm-service-account.json`, then delete it from your Mac's
+   Downloads folder. Don't add `secrets` to the Hyper Backup task: a lost key
+   is replaced with a new one.
+3. Upload the new `docker-compose.yml` and `update.sh` over the old ones.
+4. Run the `recipe-catalog update` task (section 3) once by hand. It lets only
+   the server's user read the key, and restarts the server.
+5. The server's log should say "Notifications are on".
 
 ## 3. Keep it updated (DSM Task Scheduler)
 
@@ -303,8 +327,11 @@ emulator, `localhost:8080` on the iOS simulator).
 
 - **`server` logs "Can't write to IMAGES_DIR":** the `images` folder belongs to
   another user. Run the update task by hand; it sets the owner.
-- **`server` doesn't start with "bind mount failed":** the `images` folder is
-  missing. Run the update task by hand; it creates it.
+- **`server` doesn't start with "bind mount failed":** the `images` or `secrets`
+  folder is missing. Run the update task by hand; it creates them.
+- **`server` logs "Notifications are off":** the key is missing from `secrets/`,
+  has another name, or isn't readable. Run the update task by hand after
+  uploading it.
 - **`cloudflared` exits right away:** the token in `.env` is missing or wrong.
   The project won't start at all without `TUNNEL_TOKEN`.
 - **Tunnel healthy but the hostname returns 502:** the published application's

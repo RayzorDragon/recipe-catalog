@@ -105,6 +105,91 @@
       "text": "Hindi makapag-sign in. Subukan ulit.",
       "status": "needs review"
     },
+    "account/display_name_heading": {
+      "english": "Your name on recipes",
+      "text": "Pangalan mo sa mga recipe",
+      "status": "needs review"
+    },
+    "account/display_name_explanation": {
+      "english": "Others see this name on your recipes. It can be a nickname. Your Apple or Google name is never shown to them. If you don’t set one, your recipes show no name.",
+      "text": "Makikita ng iba ang pangalang ito sa mga recipe mo. Puwede itong nickname. Hindi kailanman ipapakita sa kanila ang pangalan mo sa Apple o Google. Kung hindi ka maglalagay, walang pangalang lalabas sa mga recipe mo.",
+      "status": "needs review"
+    },
+    "account/display_name_field": {
+      "english": "Display name",
+      "text": "Display name",
+      "status": "needs review"
+    },
+    "account/display_name_save": {
+      "english": "Save name",
+      "text": "I-save ang pangalan",
+      "status": "needs review"
+    },
+    "account/display_name_remove": {
+      "english": "Remove name",
+      "text": "Alisin ang pangalan",
+      "status": "needs review"
+    },
+    "account/display_name_saved": {
+      "english": "Saved. Others see this name on your recipes.",
+      "text": "Na-save na. Makikita ng iba ang pangalang ito sa mga recipe mo.",
+      "status": "needs review"
+    },
+    "account/display_name_removed": {
+      "english": "Removed. Your recipes show no name.",
+      "text": "Naalis na. Walang pangalang lalabas sa mga recipe mo.",
+      "status": "needs review"
+    },
+    "account/display_name_loading": {
+      "english": "Loading your name…",
+      "text": "Nilo-load ang pangalan mo…",
+      "status": "needs review"
+    },
+    "account/display_name_saving": {
+      "english": "Saving…",
+      "text": "Sine-save…",
+      "status": "needs review"
+    },
+    "account/display_name_retry": {
+      "english": "Try again",
+      "text": "Subukan ulit",
+      "status": "needs review"
+    },
+    "account/display_name_error_required": {
+      "english": "Enter a name.",
+      "text": "Maglagay ng pangalan.",
+      "status": "needs review"
+    },
+    "account/display_name_error_too_long": {
+      "english": "The name is too long. The limit is %1$s.",
+      "text": "Masyadong mahaba ang pangalan. Hanggang %1$s character lang.",
+      "status": "needs review"
+    },
+    "account/display_name_error_hidden_characters": {
+      "english": "Remove line breaks and hidden characters.",
+      "text": "Alisin ang mga line break at nakatagong character.",
+      "status": "needs review"
+    },
+    "account/display_name_error_network": {
+      "english": "Couldn’t reach the server. Check your connection and try again.",
+      "text": "Hindi maabot ang server. Tingnan ang internet connection mo, saka subukan ulit.",
+      "status": "needs review"
+    },
+    "account/display_name_error_server": {
+      "english": "Something went wrong on our side. Try again later.",
+      "text": "Nagkaproblema sa panig namin. Subukan ulit mamaya.",
+      "status": "needs review"
+    },
+    "account/display_name_error_too_many_requests": {
+      "english": "You’re going a bit fast. Wait a minute, then try again.",
+      "text": "Medyo mabilis ka yata. Maghintay ng isang minuto, saka subukan ulit.",
+      "status": "needs review"
+    },
+    "account/display_name_error_signed_out": {
+      "english": "Your sign-in has ended. Sign out, then sign in again.",
+      "text": "Nag-expire na ang sign-in mo. Mag-sign out, saka mag-sign in ulit.",
+      "status": "needs review"
+    },
     "recipes/recipe_list_title": {
       "english": "Recipes",
       "text": "Mga Recipe",
@@ -970,6 +1055,11 @@
       "text": "Para sa %1$s tao",
       "status": "needs review"
     },
+    "recipes/recipe_owner_name": {
+      "english": "By %1$s",
+      "text": "Ni %1$s",
+      "status": "needs review"
+    },
     "recipes/recipe_serves_and_yield": {
       "english": "%1$s · %2$s",
       "text": "%1$s · %2$s",
@@ -1505,94 +1595,49 @@
       "text": "Kapareho ng phone",
       "status": "needs review"
     },
-    "account/display_name_heading": {
-      "english": "Your name on recipes",
-      "text": "Pangalan mo sa mga recipe",
+    "account/account_notifications": {
+      "english": "Want to know when someone edits a recipe that one of yours uses? Turn on “Recipe updates” in Settings.",
+      "text": "Gusto mo bang malaman kapag may nag-edit ng recipe na ginagamit ng isa sa mga recipe mo? I-on ang “Mga update sa recipe” sa Settings.",
       "status": "needs review"
     },
-    "account/display_name_explanation": {
-      "english": "Others see this name on your recipes. It can be a nickname. Your Apple or Google name is never shown to them. If you don’t set one, your recipes show no name.",
-      "text": "Makikita ng iba ang pangalang ito sa mga recipe mo. Puwede itong nickname. Hindi kailanman ipapakita sa kanila ang pangalan mo sa Apple o Google. Kung hindi ka maglalagay, walang pangalang lalabas sa mga recipe mo.",
+    "account/account_notifications_open_settings": {
+      "english": "Open Settings",
+      "text": "Buksan ang Settings",
       "status": "needs review"
     },
-    "account/display_name_field": {
-      "english": "Display name",
-      "text": "Display name",
+    "account/account_notifications_dismiss": {
+      "english": "Not now",
+      "text": "Mamaya na",
       "status": "needs review"
     },
-    "account/display_name_save": {
-      "english": "Save name",
-      "text": "I-save ang pangalan",
+    "settings/settings_notifications": {
+      "english": "Notifications",
+      "text": "Mga Notification",
       "status": "needs review"
     },
-    "account/display_name_remove": {
-      "english": "Remove name",
-      "text": "Alisin ang pangalan",
+    "settings/settings_notifications_signed_out": {
+      "english": "Sign in to choose which notifications you get.",
+      "text": "Mag-sign in para mapili kung aling mga notification ang matatanggap mo.",
       "status": "needs review"
     },
-    "account/display_name_saved": {
-      "english": "Saved. Others see this name on your recipes.",
-      "text": "Na-save na. Makikita ng iba ang pangalang ito sa mga recipe mo.",
+    "settings/settings_recipe_updates": {
+      "english": "Recipe updates",
+      "text": "Mga update sa recipe",
       "status": "needs review"
     },
-    "account/display_name_removed": {
-      "english": "Removed. Your recipes show no name.",
-      "text": "Naalis na. Walang pangalang lalabas sa mga recipe mo.",
+    "settings/settings_recipe_updates_hint": {
+      "english": "When someone else edits a recipe that one of yours uses as an ingredient",
+      "text": "Kapag may ibang nag-edit ng recipe na ginagamit na sangkap ng isa sa mga recipe mo",
       "status": "needs review"
     },
-    "account/display_name_loading": {
-      "english": "Loading your name…",
-      "text": "Nilo-load ang pangalan mo…",
+    "settings/settings_notifications_blocked": {
+      "english": "Your phone’s settings don’t allow notifications from Recipe Catalog, so you won’t see any.",
+      "text": "Hindi pinapayagan ng settings ng phone mo ang mga notification mula sa Recipe Catalog, kaya wala kang makikita.",
       "status": "needs review"
     },
-    "account/display_name_saving": {
-      "english": "Saving…",
-      "text": "Sine-save…",
-      "status": "needs review"
-    },
-    "account/display_name_retry": {
-      "english": "Try again",
-      "text": "Subukan ulit",
-      "status": "needs review"
-    },
-    "account/display_name_error_required": {
-      "english": "Enter a name.",
-      "text": "Maglagay ng pangalan.",
-      "status": "needs review"
-    },
-    "account/display_name_error_too_long": {
-      "english": "The name is too long. The limit is %1$s.",
-      "text": "Masyadong mahaba ang pangalan. Hanggang %1$s character lang.",
-      "status": "needs review"
-    },
-    "account/display_name_error_hidden_characters": {
-      "english": "Remove line breaks and hidden characters.",
-      "text": "Alisin ang mga line break at nakatagong character.",
-      "status": "needs review"
-    },
-    "account/display_name_error_network": {
-      "english": "Couldn’t reach the server. Check your connection and try again.",
-      "text": "Hindi maabot ang server. Tingnan ang internet connection mo, saka subukan ulit.",
-      "status": "needs review"
-    },
-    "account/display_name_error_server": {
-      "english": "Something went wrong on our side. Try again later.",
-      "text": "Nagkaproblema sa panig namin. Subukan ulit mamaya.",
-      "status": "needs review"
-    },
-    "account/display_name_error_too_many_requests": {
-      "english": "You’re going a bit fast. Wait a minute, then try again.",
-      "text": "Medyo mabilis ka yata. Maghintay ng isang minuto, saka subukan ulit.",
-      "status": "needs review"
-    },
-    "account/display_name_error_signed_out": {
-      "english": "Your sign-in has ended. Sign out, then sign in again.",
-      "text": "Nag-expire na ang sign-in mo. Mag-sign out, saka mag-sign in ulit.",
-      "status": "needs review"
-    },
-    "recipes/recipe_owner_name": {
-      "english": "By %1$s",
-      "text": "Ni %1$s",
+    "settings/settings_notifications_open_phone": {
+      "english": "Open phone settings",
+      "text": "Buksan ang settings ng phone",
       "status": "needs review"
     }
   }

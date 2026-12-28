@@ -4,6 +4,8 @@
     <uses-permission android:name="android.permission.INTERNET" />
     <!-- Lets sign-in tell "offline" from other failures. -->
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
+    <!-- Notifications (RC-41); Android 13+ asks when the user turns them on in Settings. -->
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
 
     <application
         android:name=".RecipeCatalogApplication"
@@ -16,6 +18,7 @@
         android:theme="@style/Theme.RecipeCatalog">
         <activity
             android:exported="true"
+            android:launchMode="singleTop"
             android:name=".MainActivity"
             android:theme="@style/Theme.RecipeCatalog.Launch">
             <intent-filter>
@@ -24,6 +27,21 @@
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
         </activity>
+        <!-- Shows notifications that arrive while the app is open (RC-41); Firebase shows the others. -->
+        <service
+            android:name=".NotificationService"
+            android:exported="false">
+            <intent-filter>
+                <action android:name="com.google.firebase.MESSAGING_EVENT" />
+            </intent-filter>
+        </service>
+        <!-- No push token until someone turns notifications on. -->
+        <meta-data
+            android:name="firebase_messaging_auto_init_enabled"
+            android:value="false" />
+        <meta-data
+            android:name="com.google.firebase.messaging.default_notification_icon"
+            android:resource="@drawable/ic_notification" />
         <!-- Lets the phone's camera app put a new photo in this app's cache (RC-50); see PhotoPicker.android.kt. -->
         <provider
             android:name="androidx.core.content.FileProvider"

@@ -184,7 +184,7 @@ Everything app-side was in one module, `:app:shared`, until a second feature exi
 5. **The server stays one module**, with these packages:
    - The root package holds only `Application.kt`: the entry point, and the wiring in `module`.
    - `routes/` holds everything about HTTP: the routes (`Routes.kt`), reading requests, error answers, sign-in checks, rate limits and request logging.
-   - `service/` comes with the first logic that needs it.
+   - `service/` holds logic that is neither HTTP nor storage: sending notifications (RC-41).
    - `data/` holds the repositories, the database setup and the types they store, with the Kotlin migrations in `data/migration/`. It never imports from `routes/` or uses Ktor's server API. *Checked by `ArchitectureTest`.*
 
    Tests are in the same package as what they test. Test data and fakes that several packages use sit with the type they stand in for.

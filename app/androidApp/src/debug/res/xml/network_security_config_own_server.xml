@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+    Debug builds with recipeCatalog.debugApiBaseUrl in local.properties only:
+    that server can be at any address, so plain HTTP is allowed everywhere.
+-->
+<network-security-config>
+    <base-config cleartextTrafficPermitted="true" />
+</network-security-config>

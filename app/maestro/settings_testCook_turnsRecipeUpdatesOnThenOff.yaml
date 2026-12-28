@@ -1,0 +1,81 @@
+# End-to-end flow (ADR 7, RC-41): the Account screen mentions notifications
+# once, its button leads to the switch in Settings, and turning that on asks the
+# phone and sticks. Sends no notification: that needs a real Firebase project.
+# Needs the same setup as recipeForm_testCook_createsThenEditsRecipe.yaml.
+# Android by default, iOS with -e APP_ID=io.github.rayzordragon.recipecatalog.RecipeCatalog
+appId: io.github.rayzordragon.recipecatalog
+name: Settings - test cook - turns recipe updates on then off
+---
+- launchApp:
+    appId: ${APP_ID || 'io.github.rayzordragon.recipecatalog'}
+    clearState: true
+    permissions:
+      all: allow
+    arguments:
+      authEmulator: true
+
+# Up to 60 s: a cold launch on a busy CI runner can be slow (RC-119).
+- extendedWaitUntil:
+    visible: "Buttermilk Pancakes"
+    timeout: 60000
+    label: "List shows the recipes from the server"
+
+- runFlow:
+    file: subflows/signInAsTestCook.yaml
+    env:
+      NAME: Test cook 1
+
+# "Account" is also the title of the screen that is still sliding away.
+- extendedWaitUntil:
+    notVisible: "Sign out"
+    timeout: 15000
+    label: "The Account screen is gone"
+- tapOn:
+    text: "Account"
+    label: "Open the Account screen"
+- scrollUntilVisible:
+    element: "Open Settings"
+    direction: DOWN
+    timeout: 30000
+    label: "Account mentions notifications"
+- takeScreenshot: notificationsMentioned
+- tapOn: "Open Settings"
+
+- scrollUntilVisible:
+    element: "Recipe updates.*"
+    direction: DOWN
+    label: "Settings has the switch"
+- tapOn: "Recipe updates.*"
+# The phone's own question; Maestro has already answered it on Android.
+- tapOn:
+    text: "Allow"
+    optional: true
+    label: "Allow notifications if the phone asks"
+- runFlow:
+    file: subflows/assertRecipeUpdates.yaml
+    env:
+      ON: "true"
+- assertNotVisible: "Open phone settings"
+- takeScreenshot: recipeUpdatesOn
+
+- tapOn: "Recipe updates.*"
+- runFlow:
+    file: subflows/assertRecipeUpdates.yaml
+    env:
+      ON: "false"
+
+- tapOn: "Back"
+# Both screens have a Back button, so wait until Settings has slid away.
+- extendedWaitUntil:
+    notVisible: "Notifications"
+    timeout: 15000
+    label: "The Settings screen is gone"
+- assertNotVisible:
+    text: "Open Settings"
+    label: "Account doesn't mention notifications again"
+- tapOn: "Back"
+- extendedWaitUntil:
+    visible: "Buttermilk Pancakes"
+    timeout: 15000
+    label: "Back on the list"
+- runFlow: subflows/signOut.yaml

@@ -1,8 +1,10 @@
 package io.github.rayzordragon.recipecatalog
 
 import io.github.rayzordragon.recipecatalog.data.DatabaseConfig
+import io.github.rayzordragon.recipecatalog.data.DeviceRepository
 import io.github.rayzordragon.recipecatalog.data.FolderImageStore
 import io.github.rayzordragon.recipecatalog.data.ImageStore
+import io.github.rayzordragon.recipecatalog.data.PostgresDeviceRepository
 import io.github.rayzordragon.recipecatalog.data.PostgresRecipeRepository
 import io.github.rayzordragon.recipecatalog.data.PostgresUserRepository
 import io.github.rayzordragon.recipecatalog.data.RecipeRepository
@@ -15,6 +17,9 @@ import io.github.rayzordragon.recipecatalog.routes.installFirebaseAuth
 import io.github.rayzordragon.recipecatalog.routes.installRateLimits
 import io.github.rayzordragon.recipecatalog.routes.installRequestLogging
 import io.github.rayzordragon.recipecatalog.routes.serverRoutes
+import io.github.rayzordragon.recipecatalog.service.FcmPushSender
+import io.github.rayzordragon.recipecatalog.service.PushSender
+import io.github.rayzordragon.recipecatalog.service.RecipeUpdateNotifier
 import io.ktor.serialization.kotlinx.json.*
 import io.ktor.server.application.*
 import io.ktor.server.engine.*
@@ -33,9 +38,11 @@ fun main() {
         module(
             recipes,
             PostgresUserRepository(dataSource),
+            PostgresDeviceRepository(dataSource),
             RateLimitConfig.fromEnvironment(),
             FirebaseAuthConfig.fromEnvironment(),
             FolderImageStore.fromEnvironment(),
+            FcmPushSender.fromEnvironment(),
         )
     }.start(wait = true)
 }
@@ -54,9 +61,11 @@ fun portFrom(value: String?): Int {
 fun Application.module(
     recipes: RecipeRepository,
     users: UserRepository,
+    devices: DeviceRepository,
     rateLimits: RateLimitConfig = RateLimitConfig(),
     auth: FirebaseAuthConfig = FirebaseAuthConfig(projectId = null),
     images: ImageStore? = null,
+    push: PushSender? = null,
 ) {
     install(ContentNegotiation) {
         json()
@@ -65,5 +74,7 @@ fun Application.module(
     installErrorResponses()
     installRateLimits(rateLimits)
     installFirebaseAuth(auth)
-    routing { serverRoutes(recipes, users, images, auth) }
+    // The application's scope: sending outlives the request, and stops with the server.
+    val notifier = RecipeUpdateNotifier(devices, push, scope = this)
+    routing { serverRoutes(recipes, users, devices, images, auth, notifier) }
 }

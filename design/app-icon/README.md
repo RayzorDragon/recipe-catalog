@@ -7,6 +7,7 @@ version:
 | --- | --- | --- |
 | Adaptive icon (Android 8+) | `app/androidApp/src/main/res/drawable/ic_launcher_{background,foreground}.xml` | Vector background and foreground layers |
 | Themed icon (Android 13+) | `app/androidApp/src/main/res/drawable/ic_launcher_monochrome.xml` | One-colour layer; parts are separated by real gaps, since only its alpha is used |
+| Notification icon (RC-41) | `app/androidApp/src/main/res/drawable/ic_notification.xml` | The themed icon's shape in white, 24 dp, for the status bar |
 | Legacy icons (Android 7) | `app/androidApp/src/main/res/mipmap-*/ic_launcher{,_round}.png` | 48–192 px PNGs |
 | iOS icon | `app/iosApp/iosApp/Assets.xcassets/AppIcon.appiconset/` | 1024 px light, dark and tinted PNGs, no alpha channel |
 | iOS launch screen icon (RC-61) | `app/iosApp/iosApp/Assets.xcassets/LaunchIcon.imageset/` | Light and dark SVGs with their own rounded corners; Xcode turns them into images |

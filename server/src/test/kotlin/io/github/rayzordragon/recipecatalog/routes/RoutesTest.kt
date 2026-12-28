@@ -3,6 +3,7 @@ package io.github.rayzordragon.recipecatalog.routes
 import io.github.rayzordragon.recipecatalog.Ingredient
 import io.github.rayzordragon.recipecatalog.Recipe
 import io.github.rayzordragon.recipecatalog.RecipeReference
+import io.github.rayzordragon.recipecatalog.data.FakeDeviceRepository
 import io.github.rayzordragon.recipecatalog.data.FakeRecipeRepository
 import io.github.rayzordragon.recipecatalog.data.FakeUserRepository
 import io.github.rayzordragon.recipecatalog.data.RecipeText
@@ -24,7 +25,7 @@ import kotlin.test.*
 class RoutesTest {
 
     private fun testApp(block: suspend ApplicationTestBuilder.() -> Unit) = testApplication {
-        application { module(FakeRecipeRepository(sampleRecipes), FakeUserRepository()) }
+        application { module(FakeRecipeRepository(sampleRecipes), FakeUserRepository(), FakeDeviceRepository()) }
         block()
     }
 
@@ -71,7 +72,7 @@ class RoutesTest {
     fun getRecipes_tagParameter_returnsOnlyRecipesWithThatTag() = testApplication {
         val cake = Recipe("cake", "Cake", "", tags = listOf("dessert"))
         val soup = Recipe("soup", "Soup", "", tags = listOf("dinner"))
-        application { module(FakeRecipeRepository(listOf(cake, soup)), FakeUserRepository()) }
+        application { module(FakeRecipeRepository(listOf(cake, soup)), FakeUserRepository(), FakeDeviceRepository()) }
 
         val response = client.get("/api/v1/recipes?tag=%20Dessert")
 
@@ -103,7 +104,7 @@ class RoutesTest {
         val translation = RecipeTranslation(RecipeText("Panqueques"), machineTranslated = true, reviewed = false, recipeVersion = 1)
         recipes.saveTranslation(id, "es", translation)
         recipes.saveTranslation(id, "fil", translation)
-        application { module(recipes, FakeUserRepository()) }
+        application { module(recipes, FakeUserRepository(), FakeDeviceRepository()) }
 
         val response = client.get("/api/v1/recipes/$id")
 
@@ -122,7 +123,7 @@ class RoutesTest {
     fun getRecipes_labelParameter_returnsOnlyRecipesWithThatLabel() = testApplication {
         val salad = Recipe("salad", "Salad", dietaryLabels = listOf("vegan"))
         val cake = Recipe("cake", "Cake", dietaryLabels = listOf("nut-free"))
-        application { module(FakeRecipeRepository(listOf(salad, cake)), FakeUserRepository()) }
+        application { module(FakeRecipeRepository(listOf(salad, cake)), FakeUserRepository(), FakeDeviceRepository()) }
 
         val response = client.get("/api/v1/recipes?label=Vegan")
 
@@ -131,7 +132,7 @@ class RoutesTest {
 
     @Test
     fun getRecipes_unknownLabel_returnsNothing() = testApplication {
-        application { module(FakeRecipeRepository(sampleRecipes), FakeUserRepository()) }
+        application { module(FakeRecipeRepository(sampleRecipes), FakeUserRepository(), FakeDeviceRepository()) }
 
         val response = client.get("/api/v1/recipes?label=keto")
 
@@ -150,7 +151,7 @@ class RoutesTest {
                 Ingredient("salt", note = "to taste"),
             ),
         )
-        application { module(FakeRecipeRepository(listOf(recipe)), FakeUserRepository()) }
+        application { module(FakeRecipeRepository(listOf(recipe)), FakeUserRepository(), FakeDeviceRepository()) }
 
         val response = client.get("/api/v1/recipes")
 
@@ -169,7 +170,7 @@ class RoutesTest {
             ingredients = listOf(Ingredient("pie crust", quantity = 1.0, recipeId = "pie-crust"), Ingredient("apples", 6.0)),
             usedIn = listOf(RecipeReference("dessert-box", "Dessert Box")),
         )
-        application { module(FakeRecipeRepository(listOf(applePie)), FakeUserRepository()) }
+        application { module(FakeRecipeRepository(listOf(applePie)), FakeUserRepository(), FakeDeviceRepository()) }
 
         val response = client.get("/api/v1/recipes/apple-pie")
 
@@ -183,7 +184,7 @@ class RoutesTest {
     @Test
     fun getRecipes_recipeWithSteps_returnsThemAsAnOrderedArrayOfStrings() = testApplication {
         val recipe = Recipe("soup", "Soup", "", steps = listOf("Chop.", "Simmer.", "Serve."))
-        application { module(FakeRecipeRepository(listOf(recipe)), FakeUserRepository()) }
+        application { module(FakeRecipeRepository(listOf(recipe)), FakeUserRepository(), FakeDeviceRepository()) }
 
         val response = client.get("/api/v1/recipes")
 
@@ -194,7 +195,7 @@ class RoutesTest {
 
     @Test
     fun getRecipes_recipeWithoutNotesOrSource_sendsThemAsNullAndLanguageAsEn() = testApplication {
-        application { module(FakeRecipeRepository(listOf(Recipe("a", "A", ""))), FakeUserRepository()) }
+        application { module(FakeRecipeRepository(listOf(Recipe("a", "A", ""))), FakeUserRepository(), FakeDeviceRepository()) }
 
         val response = client.get("/api/v1/recipes")
 

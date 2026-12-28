@@ -4,10 +4,7 @@ import io.github.rayzordragon.recipecatalog.data.DataException
 import io.github.rayzordragon.recipecatalog.data.UserRepository
 import io.github.rayzordragon.recipecatalog.platform.AppLanguage
 import io.github.rayzordragon.recipecatalog.platform.AuthService
-import kotlinx.coroutines.channels.awaitClose
-import kotlinx.coroutines.flow.callbackFlow
 import kotlinx.coroutines.flow.collectLatest
-import kotlinx.coroutines.flow.distinctUntilChanged
 import org.koin.core.module.dsl.singleOf
 import org.koin.dsl.module
 
@@ -27,7 +24,7 @@ class PreferredLanguageSync(
      * happens in the phone's settings, so that also catches every change.
      */
     suspend fun run() {
-        signedInUserIds().collectLatest { userId ->
+        authService.userIds().collectLatest { userId ->
             val language = languageTagOf(appLanguage.current())
             if (userId == null || language == null) return@collectLatest
             try {
@@ -38,14 +35,10 @@ class PreferredLanguageSync(
             }
         }
     }
-
-    private fun signedInUserIds() = callbackFlow {
-        val subscription = authService.observeUser { trySend(it?.id) }
-        awaitClose { subscription.cancel() }
-    }.distinctUntilChanged()
 }
 
 /** Koin definitions of the app root itself (ADR 4). */
 val appModule = module {
     singleOf(::PreferredLanguageSync)
+    singleOf(::PushSync)
 }
