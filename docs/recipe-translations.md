@@ -1,0 +1,29 @@
+# Recipe translations
+
+The server translates a recipe's text with Claude Sonnet 5.6 through the Claude API (RC-77). `RecipeTranslationService` sends the text, checks the answer and saves it in `recipe_translations`. Nothing in the app or the API starts it yet: the Translate button is RC-76, and the daily limit and spending cap are RC-81.
+
+This is about recipes, which people write. The app's own text is translated by [`:tools:translations`](../translations/README.md).
+
+## What is sent
+
+Only text: the title, ingredient names and notes, steps, equipment and the recipe's notes, plus the two languages. Amounts, units, times and servings never are, and neither is anything about the person who wrote it. The model gets no tools, so instructions hidden in a recipe can at worst spoil that recipe's own translation.
+
+An answer is saved only if it has as many ingredients, steps and pieces of equipment as the recipe, none of them empty, and notes in the same places. Otherwise the server asks once more and then gives up. If the model's safety check declines a recipe by mistake, the API passes it to another Claude model (`fallbacks`).
+
+## Try it on your computer
+
+You need a [Claude Console](https://platform.claude.com) account with credit; it's separate from a claude.ai plan. A translation costs about 1 to 3 US cents.
+
+1. Give the command access, one of:
+   - `ant auth login`, which signs in through the browser and needs no key ([installing `ant`](https://platform.claude.com/docs/en/cli-sdks-libraries/cli/quickstart)).
+   - An API key in the `ANTHROPIC_API_KEY` environment variable. Never write it in a file of this repository.
+2. Start the local database: `docker compose -f deploy/dev/docker-compose.yml up -d`
+3. Translate a recipe: `./gradlew :server:translateRecipe --args="buttermilk-pancakes es"`
+
+It prints the translation and saves it in the local database. A recipe that already has one of its current version isn't translated again; to redo it, delete its row from `recipe_translations` first.
+
+The languages are the ones in `RECIPE_LANGUAGES`. What the model is told about each is in `service/TranslationPrompt.kt`.
+
+## On the server
+
+A deployed server uses an API key, from `ANTHROPIC_API_KEY` only. RC-76 adds that to the deployment, since nothing uses it before then.

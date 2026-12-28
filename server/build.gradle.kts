@@ -30,16 +30,17 @@ dependencies {
     implementation(libs.postgresql)
     implementation(libs.metadataExtractor)
     implementation(libs.google.auth)
+    implementation(libs.anthropic)
     testImplementation(libs.ktor.serverTestHost)
     testImplementation(libs.ktor.clientContentNegotiation)
     testImplementation(libs.kotlin.testJunit)
     testImplementation(libs.testcontainers.postgresql)
 }
 
-// `./gradlew :server:run` talks to the local dev database from
+// Development commands talk to the local dev database from
 // deploy/dev/docker-compose.yml unless DATABASE_URL and DATABASE_USER are set.
 // That database accepts local connections without a password.
-tasks.named<JavaExec>("run") {
+fun JavaExec.useDevDatabase() {
     environment(
         "DATABASE_URL",
         providers.environmentVariable("DATABASE_URL")
@@ -49,10 +50,23 @@ tasks.named<JavaExec>("run") {
         "DATABASE_USER",
         providers.environmentVariable("DATABASE_USER").orElse("recipe_catalog").get(),
     )
+}
+
+tasks.named<JavaExec>("run") {
+    useDevDatabase()
     // Recipe photos (RC-29) go in a git-ignored folder.
     environment(
         "IMAGES_DIR",
         providers.environmentVariable("IMAGES_DIR")
             .orElse(rootProject.file("deploy/dev/images").path).get(),
     )
+}
+
+// Translates one local recipe with the real model (RC-77, docs/recipe-translations.md).
+tasks.register<JavaExec>("translateRecipe") {
+    group = "application"
+    description = "Translates a local recipe with Claude: --args=\"<recipe id> <language tag>\""
+    mainClass = "io.github.rayzordragon.recipecatalog.TranslateRecipeKt"
+    classpath = sourceSets.main.get().runtimeClasspath
+    useDevDatabase()
 }
