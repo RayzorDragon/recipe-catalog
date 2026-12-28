@@ -36,12 +36,17 @@ If it leaks, delete it in Resend. That stops it at once.
 People who sign in with Apple can hide their address. Apple then forwards
 emails to them, but only from senders it knows:
 
-1. In [Certificates, Identifiers & Profiles](https://developer.apple.com/account/resources),
+1. Add one more DNS record. Apple looks for SPF on the subdomain itself, while
+   Resend only asks for it on the return path (`send.` followed by the
+   subdomain, unless you changed it). Create a `TXT` record named after the
+   subdomain, with the same `v=spf1 …` value the return path has:
+   `dig +short TXT send.notifications.example.com` shows it.
+2. In [Certificates, Identifiers & Profiles](https://developer.apple.com/account/resources),
    open **Services → Sign in with Apple for Email Communication → Configure**.
-2. Add the subdomain from step 1, and the envelope sender's domain, which
-   Resend calls the return path (`send.` followed by the subdomain, unless you
-   changed it).
-3. Both should get a green SPF check mark.
+3. Register the subdomain and the return path as domains, and the address
+   `EMAIL_FROM` will use (step 4) as an email address.
+4. All three should get a green SPF check mark. Apple keeps a red one from
+   before the record existed: remove that entry and add it again.
 
 ## 4. The server
 
