@@ -44,19 +44,20 @@ name: Recipe form - test cook - creates then edits a recipe
     direction: DOWN
 - tapOn: "Ingredient 1"
 - inputText: "Bread"
-- scrollUntilVisible:
-    element:
-      text: "Step 1"
-    direction: DOWN
+- runFlow: subflows/scrollToFirstStep.yaml
 - tapOn: "Step 1"
 - inputText: "Toast the bread."
+- assertVisible:
+    text: "Toast the bread."
+    label: "The step is filled in"
 - takeScreenshot: newRecipeFilledIn
 - tapOn:
     text: "Save"
     label: "Save the new recipe"
+# Longer than the app's own 15 s request timeout, for slow CI runners (RC-121).
 - extendedWaitUntil:
     visible: "Serves 2"
-    timeout: 15000
+    timeout: 30000
     label: "Detail shows the saved recipe"
 - assertVisible: ${output.title}
 - takeScreenshot: newRecipeSaved

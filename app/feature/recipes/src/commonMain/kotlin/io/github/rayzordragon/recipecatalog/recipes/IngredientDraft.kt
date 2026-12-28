@@ -6,7 +6,7 @@ import kotlinx.serialization.Serializable
 
 /** Why an ingredient row can't be saved yet (RC-47). */
 enum class IngredientProblem {
-    /** It has an amount, unit or note but no name. */
+    /** It has an amount, unit, note or linked recipe but no name. */
     NameMissing,
 
     /** The amount isn't one, such as "a few" or "0". */
@@ -23,7 +23,7 @@ enum class IngredientProblem {
  * @param quantity the amount as typed: "1 1/2", "1.5", "½" or empty for none.
  * @param unit an [io.github.rayzordragon.recipecatalog.IngredientUnit.code], or null for counted
  *   ingredients and ones with no amount.
- * @param recipeId a linked recipe (RC-30), kept as it was; the form can't change it yet (RC-121).
+ * @param recipeId the recipe the ingredient is made from (RC-30), picked in the form (RC-121), or null.
  * @param allergens the ingredient's allergen codes (RC-31), kept as they were; the form can't change them yet (RC-52).
  * @param linkedAllergens the linked recipe's, to warn about labels they contradict.
  * @param loaded the stored amount, when the row was loaded from a recipe ([from], RC-46).
@@ -40,8 +40,9 @@ data class IngredientDraft(
     val linkedAllergens: List<String> = emptyList(),
     val loaded: LoadedQuantity? = null,
 ) {
-    /** Nothing typed: the row is left out when saving. */
-    val isBlank: Boolean get() = name.isBlank() && quantity.isBlank() && unit == null && note.isBlank()
+    /** Nothing typed or linked: the row is left out when saving. */
+    val isBlank: Boolean
+        get() = name.isBlank() && quantity.isBlank() && unit == null && note.isBlank() && recipeId == null
 
     val problem: IngredientProblem?
         get() = when {

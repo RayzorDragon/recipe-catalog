@@ -28,6 +28,15 @@ class IngredientDraftTest {
     }
 
     @Test
+    fun problem_linkedRecipeWithoutName_isNameMissing() {
+        val draft = IngredientDraft(key = 0, recipeId = "crust")
+
+        val problem = draft.problem
+
+        assertEquals(IngredientProblem.NameMissing, problem)
+    }
+
+    @Test
     fun problem_amountThatIsntOne_isBadQuantity() {
         val draft = IngredientDraft(key = 0, name = "flour", quantity = "lots")
 

@@ -58,8 +58,8 @@ class RecipeFormViewModelTest {
         var result: (Recipe) -> Recipe = { it.copy(id = it.id.ifEmpty { "new-id" }) },
         var stored: Recipe? = null,
         var loadError: DataError? = null,
-        val listed: List<Recipe> = emptyList(),
-        val listError: DataError? = null,
+        var listed: List<Recipe> = emptyList(),
+        var listError: DataError? = null,
     ) : RecipeRepository {
         val created = mutableListOf<Recipe>()
         val updated = mutableListOf<Recipe>()
@@ -278,7 +278,7 @@ class RecipeFormViewModelTest {
         viewModel.save()
 
         advanceUntilIdle()
-        val expected = mapOf<FormField, FieldError>(FormField.Ingredient(0, IngredientPart.Name) to loop)
+        val expected = mapOf<FormField, FieldError>(FormField.Ingredient(0, IngredientPart.Link) to loop)
         assertEquals(expected, viewModel.uiState.value.serverErrors)
     }
 
@@ -1794,5 +1794,148 @@ class RecipeFormViewModelTest {
 
         assertEquals(listOf("a"), repository.arrangements.single().removed)
         assertEquals("soup", viewModel.uiState.value.savedRecipeId)
+    }
+
+    // Ingredients made from another recipe (RC-121).
+
+    private val crust = Recipe("crust", "Pie Crust", ingredients = listOf(Ingredient("butter", allergens = listOf("milk"))))
+    private val crustUser = Recipe("tart", "Tart", ingredients = listOf(Ingredient("crust", recipeId = "crust")))
+
+    @Test
+    fun linkIngredient_rowWithoutAName_takesTheTitleAndSavesTheId() = runTest(dispatcher) {
+        val repository = FakeRepository(listed = listOf(crust))
+        val viewModel = newForm(repository)
+        viewModel.fillIn()
+        viewModel.setIngredientName(0, "")
+        viewModel.openLinkPicker(0)
+        advanceUntilIdle()
+
+        viewModel.linkIngredient("crust")
+        viewModel.save()
+        advanceUntilIdle()
+
+        assertNull(viewModel.uiState.value.linkingKey)
+        assertEquals("Pie Crust" to "crust", repository.created.single().ingredients.single().let { it.name to it.recipeId })
+    }
+
+    @Test
+    fun linkIngredient_rowWithAName_keepsIt() = runTest(dispatcher) {
+        val viewModel = newForm(FakeRepository(listed = listOf(crust)))
+        viewModel.setIngredientName(0, "chilled crust")
+        viewModel.openLinkPicker(0)
+        advanceUntilIdle()
+
+        viewModel.linkIngredient("crust")
+
+        val row = viewModel.uiState.value.ingredients.single()
+        assertEquals("chilled crust", row.name)
+        assertEquals("crust", row.recipeId)
+        assertEquals(listOf("milk"), row.linkedAllergens)
+    }
+
+    @Test
+    fun linkIngredient_wouldMakeALoop_linksNothing() = runTest(dispatcher) {
+        val viewModel = newForm(FakeRepository(stored = crust, listed = listOf(crust, crustUser)), recipeId = "crust")
+        advanceUntilIdle()
+        viewModel.openLinkPicker(0)
+        advanceUntilIdle()
+
+        viewModel.linkIngredient("tart")
+
+        assertNull(viewModel.uiState.value.ingredients.single().recipeId)
+        assertEquals(0L, viewModel.uiState.value.linkingKey)
+    }
+
+    @Test
+    fun unlinkIngredient_linkedRow_savesAPlainIngredientWithTheRest() = runTest(dispatcher) {
+        val linked = Ingredient("crust", quantity = 2.0, unit = "cup", note = "cold", recipeId = "crust", linkedAllergens = listOf("milk"))
+        val pie = Recipe("pie", "Pie", servings = 8, ingredients = listOf(linked), steps = listOf("Bake."))
+        val repository = FakeRepository(stored = pie, listed = listOf(crust, pie))
+        val viewModel = newForm(repository, recipeId = "pie")
+        advanceUntilIdle()
+
+        viewModel.unlinkIngredient(0)
+        viewModel.save()
+        advanceUntilIdle()
+
+        assertEquals(Ingredient("crust", quantity = 2.0, unit = "cup", note = "cold"), repository.updated.single().ingredients.single())
+    }
+
+    @Test
+    fun closeLinkPicker_nothingPicked_leavesTheRowAsItWas() = runTest(dispatcher) {
+        val viewModel = newForm(FakeRepository(listed = listOf(crust)))
+        viewModel.openLinkPicker(0)
+        advanceUntilIdle()
+
+        viewModel.closeLinkPicker()
+
+        assertNull(viewModel.uiState.value.linkingKey)
+        assertEquals(IngredientDraft(key = 0), viewModel.uiState.value.ingredients.single())
+    }
+
+    @Test
+    fun openLinkPicker_recipeAddedSinceTheFormOpened_offersIt() = runTest(dispatcher) {
+        val repository = FakeRepository()
+        val viewModel = newForm(repository)
+        advanceUntilIdle()
+        repository.listed = listOf(crust)
+
+        viewModel.openLinkPicker(0)
+        advanceUntilIdle()
+
+        assertEquals(listOf(crust), viewModel.uiState.value.recipes)
+    }
+
+    @Test
+    fun openLinkPicker_offlineAfterTheRecipesLoaded_keepsThem() = runTest(dispatcher) {
+        val repository = FakeRepository(listed = listOf(crust))
+        val viewModel = newForm(repository)
+        advanceUntilIdle()
+        repository.listError = DataError.Network
+
+        viewModel.openLinkPicker(0)
+        advanceUntilIdle()
+
+        assertEquals(listOf(crust), viewModel.uiState.value.recipes)
+    }
+
+    @Test
+    fun loadRecipes_afterAFailure_loadsThemAndClearsTheError() = runTest(dispatcher) {
+        val repository = FakeRepository(listed = listOf(crust), listError = DataError.Network)
+        val viewModel = newForm(repository)
+        advanceUntilIdle()
+        val failed = viewModel.uiState.value
+        repository.listError = null
+
+        viewModel.loadRecipes()
+        advanceUntilIdle()
+
+        assertEquals(DataError.Network, failed.recipesError)
+        assertNull(failed.recipes)
+        assertNull(viewModel.uiState.value.recipesError)
+        assertEquals(listOf(crust), viewModel.uiState.value.recipes)
+    }
+
+    @Test
+    fun save_serverFindsALinkLoop_showsItOnThatRowUntilTheLinkIsRemoved() = runTest(dispatcher) {
+        val loop = FieldError("ingredients[0].recipeId", FieldErrorCode.LINK_LOOP, "Loop")
+        val repository = failingWith(DataError.Invalid(listOf(loop)))
+        repository.listed = listOf(crust)
+        val viewModel = newForm(repository)
+        viewModel.fillIn()
+        viewModel.addIngredient()
+        viewModel.setIngredientName(1, "crust")
+        viewModel.removeIngredient(0)
+        viewModel.openLinkPicker(1)
+        advanceUntilIdle()
+        viewModel.linkIngredient("crust")
+        viewModel.save()
+        advanceUntilIdle()
+        val shown = viewModel.uiState.value.serverErrors
+
+        viewModel.unlinkIngredient(1)
+
+        assertEquals(mapOf<FormField, FieldError>(FormField.Ingredient(1, IngredientPart.Link) to loop), shown)
+        assertEquals(emptyMap(), viewModel.uiState.value.serverErrors)
     }
 }
