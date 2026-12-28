@@ -22,6 +22,10 @@ jobs:
     steps:
       - uses: actions/checkout@v7
 
+      # restart-jobs.yml only runs from main, so its scripts are checked here.
+      - name: Test the restart scripts
+        run: .github/scripts/test/restart-test.sh
+
       # Matches gradle/gradle-daemon-jvm.properties (Azul 21), so Gradle
       # doesn't download its own JDK.
       - uses: actions/setup-java@v6
