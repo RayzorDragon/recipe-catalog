@@ -53,6 +53,10 @@ services:
       # The key for sending notifications (RC-41), in the secrets folder mounted
       # below. Without the file the server sends none and works as before.
       FCM_CREDENTIALS: /secrets/fcm-service-account.json
+      # Emails (RC-42), from .env. Without all three the server sends none.
+      RESEND_API_KEY: ${RESEND_API_KEY:-}
+      EMAIL_FROM: ${EMAIL_FROM:-}
+      PUBLIC_URL: ${PUBLIC_URL:-}
       DATABASE_URL: jdbc:postgresql://db:5432/recipe_catalog
       DATABASE_USER: recipe_catalog
       DATABASE_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env (see README.md)}
@@ -67,7 +71,8 @@ services:
       # The other one, read-only: only the key above goes in it.
       - ./secrets:/secrets:ro
     # No published ports: only cloudflared can reach it. The image's HEALTHCHECK reports its state.
-    # egress: out to Google, for the keys that check sign-ins (RC-35) and to send notifications (RC-41).
+    # egress: out to Google, for the keys that check sign-ins (RC-35) and to send notifications (RC-41),
+    # and to Resend for emails (RC-42).
     networks: [internal, egress]
     read_only: true
     tmpfs: [/tmp]

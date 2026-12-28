@@ -1,5 +1,6 @@
 package io.github.rayzordragon.recipecatalog.testing
 
+import io.github.rayzordragon.recipecatalog.EmailSettings
 import io.github.rayzordragon.recipecatalog.data.DataError
 import io.github.rayzordragon.recipecatalog.data.DataException
 import io.github.rayzordragon.recipecatalog.data.UserRepository
@@ -16,7 +17,7 @@ class FakeUserRepository(var displayName: String? = null, var error: DataError? 
     /** How often the display name was asked for. */
     var nameLoads = 0
 
-    /** Runs before a display name call answers, such as to hold it back. */
+    /** Runs before a display name or email call answers, such as to hold it back. */
     var beforeAnswer: suspend () -> Unit = {}
 
     override suspend fun savePreferredLanguage(userId: String, languageTag: String) {
@@ -43,6 +44,29 @@ class FakeUserRepository(var displayName: String? = null, var error: DataError? 
         beforeAnswer()
         failIfAsked()
         displayName = null
+    }
+
+    /** The answer to [emailSettings]; null for a server that sends no emails. */
+    var emails: EmailSettings? = null
+
+    /** Every choice sent, including those that failed. */
+    val emailSaves = mutableListOf<Boolean>()
+
+    /** How often the email settings were asked for. */
+    var emailLoads = 0
+
+    override suspend fun emailSettings(): EmailSettings? {
+        emailLoads++
+        beforeAnswer()
+        failIfAsked()
+        return emails
+    }
+
+    override suspend fun setRecipeUpdateEmails(on: Boolean): EmailSettings {
+        emailSaves += on
+        beforeAnswer()
+        failIfAsked()
+        return (emails ?: EmailSettings()).copy(recipeUpdates = on).also { emails = it }
     }
 
     private fun failIfAsked() {

@@ -45,4 +45,17 @@
     <string name="settings_notifications_blocked">Your phone’s settings don’t allow notifications from Recipe Catalog, so you won’t see any.</string>
     <!-- Settings: button under the message that the phone doesn’t allow notifications. It opens the phone’s settings. -->
     <string name="settings_notifications_open_phone">Open phone settings</string>
+
+    <!-- Notifications by email (RC-42); hidden when the server sends none -->
+
+    <!-- Settings: name of a switch under “Notifications”, below “Recipe updates”. It sends the same news by email. -->
+    <string name="settings_email_recipe_updates">Email me recipe updates</string>
+    <!-- Settings: hint under the switch “Email me recipe updates”. %1$s is the user’s email address. The emails don’t depend on the phone, unlike the switch above. -->
+    <string name="settings_email_recipe_updates_hint">Sent to %1$s, whichever phone you use</string>
+    <!-- Settings: error under “Email me recipe updates” when the choice couldn’t be loaded or saved because the server can’t be reached. -->
+    <string name="settings_email_error_network">Couldn’t reach the server. Check your connection and try again.</string>
+    <!-- Settings: error under “Email me recipe updates” when the choice couldn’t be loaded or saved for another reason. -->
+    <string name="settings_email_error_server">Something went wrong on our side. Try again later.</string>
+    <!-- Settings: button that tries again when the email choice couldn’t be loaded. -->
+    <string name="settings_email_retry">Try again</string>
 </resources>

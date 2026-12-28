@@ -36,6 +36,10 @@ env:
   # apps were built with: the apps ask the emulator, which names this project.
   FIREBASE_PROJECT_ID: demo-recipe-catalog
   FIREBASE_AUTH_EMULATOR_HOST: 127.0.0.1:9099
+  # Makes the server offer emails (RC-42). The key isn't real, so none can be sent.
+  RESEND_API_KEY: not-a-real-key
+  EMAIL_FROM: Recipe Catalog <updates@example.com>
+  PUBLIC_URL: http://localhost:8080
 
 jobs:
   android:

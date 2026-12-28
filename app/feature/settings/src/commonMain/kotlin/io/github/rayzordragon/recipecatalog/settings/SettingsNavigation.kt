@@ -36,9 +36,11 @@ val settingsModule = module {
 @Composable
 fun SettingsRoute(onBack: () -> Unit) {
     val viewModel = koinViewModel<SettingsViewModel>()
-    // Runs again after the phone's settings, where the permission may have changed.
+    // Runs again on the way back from the phone's settings, where the permission
+    // may have changed, or from an email, where the user may have unsubscribed.
     LifecycleResumeEffect(viewModel) {
         viewModel.refreshNotificationPermission()
+        viewModel.refreshEmails()
         onPauseOrDispose {}
     }
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
@@ -50,5 +52,7 @@ fun SettingsRoute(onBack: () -> Unit) {
         onOpenLanguageSettings = viewModel::openLanguageSettings,
         onRecipeUpdatesChange = viewModel::setRecipeUpdates,
         onOpenNotificationSettings = viewModel::openNotificationSettings,
+        onRecipeUpdateEmailsChange = viewModel::setRecipeUpdateEmails,
+        onRetryEmails = viewModel::refreshEmails,
     )
 }

@@ -9,6 +9,7 @@ plugins {
 kotlin {
     sourceSets {
         commonMain.dependencies {
+            implementation(project(":core"))
             implementation(project(":app:data"))
             implementation(project(":app:designsystem"))
             implementation(project(":app:platform"))

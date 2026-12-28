@@ -2,6 +2,7 @@ package io.github.rayzordragon.recipecatalog.service
 
 import io.github.rayzordragon.recipecatalog.RecipeReference
 import io.github.rayzordragon.recipecatalog.data.FakeDeviceRepository
+import io.github.rayzordragon.recipecatalog.data.FakeEmailRepository
 import io.github.rayzordragon.recipecatalog.data.UpdateNotice
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.runBlocking
@@ -13,8 +14,8 @@ class RecipeUpdateNotifierTest {
     private val push = FakePushSender()
     private val tart = RecipeReference("tart", "Fruit Tart")
 
-    private fun CoroutineScope.edited(sender: PushSender? = push) =
-        RecipeUpdateNotifier(devices, sender, scope = this).recipeEdited("cream", "Pastry Cream")
+    private fun CoroutineScope.edited(sender: PushSender? = push, emails: EmailOutbox? = null) =
+        RecipeUpdateNotifier(devices, sender, emails, scope = this).recipeEdited("cream", "Pastry Cream")
 
     @Test
     fun recipeEdited_oneRecipeUsesIt_sendsAMessageThatOpensIt() = runBlocking {
@@ -56,5 +57,16 @@ class RecipeUpdateNotifierTest {
 
         assertNull(job)
         assertEquals(notices, devices.notices["cream"])
+    }
+
+    @Test
+    fun recipeEdited_onlyEmailsSetUp_claimsAndSendsNoPush() = runBlocking {
+        devices.notices["cream"] = listOf(UpdateNotice("grace", listOf(tart), listOf("phone")))
+        val outbox = EmailOutbox(FakeEmailRepository(), EmailConfig(FakeEmailSender(), "https://api.example.com"))
+
+        edited(sender = null, emails = outbox)?.join()
+
+        assertEquals(emptyMap(), devices.notices)
+        assertEquals(emptyList(), push.sent)
     }
 }

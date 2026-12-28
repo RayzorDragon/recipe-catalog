@@ -5,6 +5,7 @@ import androidx.datastore.core.okio.OkioStorage
 import androidx.datastore.preferences.core.PreferenceDataStoreFactory
 import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.PreferencesSerializer
+import io.github.rayzordragon.recipecatalog.EmailSettings
 import io.github.rayzordragon.recipecatalog.FieldError
 import io.github.rayzordragon.recipecatalog.platform.AuthUser
 import io.github.rayzordragon.recipecatalog.testing.FakeAuthService
@@ -189,5 +190,49 @@ class KtorUserRepositoryTest {
         repository.savePreferredLanguage("ada", "es")
 
         assertEquals(1, requests.size)
+    }
+
+    // Notifications by email (RC-42).
+
+    @Test
+    fun emailSettings_signedIn_returnsThem() = runTest {
+        status = HttpStatusCode.OK
+        answer = """{"recipeUpdates":true,"address":"ada@example.com"}"""
+
+        val settings = repository().emailSettings()
+
+        assertEquals(EmailSettings(true, "ada@example.com"), settings)
+        assertEquals("http://test-server/api/v1/me/email-settings", requests.single().url.toString())
+        assertEquals("Bearer fake-id-token", requests.single().headers[HttpHeaders.Authorization])
+    }
+
+    @Test
+    fun emailSettings_serverSendsNoEmails_returnsNull() = runTest {
+        status = HttpStatusCode.NotFound
+
+        val settings = repository().emailSettings()
+
+        assertNull(settings)
+    }
+
+    @Test
+    fun emailSettings_serverFails_failsWithServer() = runTest {
+        status = HttpStatusCode.InternalServerError
+
+        val error = assertFailsWith<DataException> { repository().emailSettings() }.error
+
+        assertEquals(DataError.Server, error)
+    }
+
+    @Test
+    fun setRecipeUpdateEmails_on_putsItAndReturnsWhatIsStored() = runTest {
+        status = HttpStatusCode.OK
+        answer = """{"recipeUpdates":true,"address":"ada@example.com"}"""
+
+        val stored = repository().setRecipeUpdateEmails(true)
+
+        assertEquals(EmailSettings(true, "ada@example.com"), stored)
+        assertEquals(HttpMethod.Put, requests.single().method)
+        assertEquals("""{"recipeUpdates":true}""", sentBodies().single())
     }
 }

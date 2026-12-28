@@ -6,6 +6,7 @@ import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.stringPreferencesKey
 import io.github.rayzordragon.recipecatalog.API_V1_PATH
 import io.github.rayzordragon.recipecatalog.DisplayName
+import io.github.rayzordragon.recipecatalog.EmailSettings
 import io.github.rayzordragon.recipecatalog.PreferredLanguage
 import io.github.rayzordragon.recipecatalog.platform.AuthService
 import io.ktor.client.HttpClient
@@ -56,6 +57,22 @@ interface UserRepository {
      * @throws DataException if the server can't be reached or answers with an error.
      */
     suspend fun clearDisplayName()
+
+    /**
+     * Which notifications the signed-in user gets by email (RC-42), or null
+     * when the server doesn't send any.
+     *
+     * @throws DataException if the server can't be reached or answers with an error.
+     */
+    suspend fun emailSettings(): EmailSettings?
+
+    /**
+     * Turns "Recipe updates" by email on or off for the signed-in user and
+     * returns their settings as stored.
+     *
+     * @throws DataException if the server can't be reached or answers with an error.
+     */
+    suspend fun setRecipeUpdateEmails(on: Boolean): EmailSettings
 }
 
 /**
@@ -71,6 +88,7 @@ class KtorUserRepository(
 
     private val apiUrl = baseUrl.trimEnd('/') + API_V1_PATH
     private val displayNameUrl = "$apiUrl/me/display-name"
+    private val emailSettingsUrl = "$apiUrl/me/email-settings"
 
     override suspend fun savePreferredLanguage(userId: String, languageTag: String) {
         // A tag never has a space, so the pair can't be read two ways.
@@ -101,6 +119,22 @@ class KtorUserRepository(
 
     override suspend fun clearDisplayName() {
         runCatchingData { client.delete(displayNameUrl) { bearerAuth(token()) } }
+    }
+
+    override suspend fun emailSettings(): EmailSettings? =
+        try {
+            runCatchingData { client.get(emailSettingsUrl) { bearerAuth(token()) }.body<EmailSettings>() }
+        } catch (e: DataException) {
+            // A server without emails, or from before RC-42, doesn't have the route.
+            if (e.error == DataError.NotFound) null else throw e
+        }
+
+    override suspend fun setRecipeUpdateEmails(on: Boolean): EmailSettings = runCatchingData {
+        client.put(emailSettingsUrl) {
+            bearerAuth(token())
+            contentType(ContentType.Application.Json)
+            setBody(EmailSettings(recipeUpdates = on))
+        }.body<EmailSettings>()
     }
 
     private suspend fun token(): String = authService.idToken() ?: throw DataException(DataError.Unauthorized)

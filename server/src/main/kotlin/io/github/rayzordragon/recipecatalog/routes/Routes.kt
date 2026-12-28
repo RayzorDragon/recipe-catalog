@@ -10,6 +10,7 @@ import io.github.rayzordragon.recipecatalog.FieldErrorCode
 import io.github.rayzordragon.recipecatalog.INVALID_LANGUAGE_MESSAGE
 import io.github.rayzordragon.recipecatalog.PreferredLanguage
 import io.github.rayzordragon.recipecatalog.data.DeviceRepository
+import io.github.rayzordragon.recipecatalog.data.EmailRepository
 import io.github.rayzordragon.recipecatalog.data.ImageStore
 import io.github.rayzordragon.recipecatalog.data.RecipeRepository
 import io.github.rayzordragon.recipecatalog.data.UpdateResult
@@ -38,6 +39,7 @@ fun Route.serverRoutes(
     images: ImageStore?,
     auth: FirebaseAuthConfig,
     notifier: RecipeUpdateNotifier,
+    emails: EmailRepository?,
 ) {
     get("/") {
         call.respondText("Hello, Ktor!")
@@ -45,10 +47,10 @@ fun Route.serverRoutes(
     get("/health") {
         call.respondText("OK")
     }
-    route(API_V1_PATH) { apiRoutes(recipes, users, devices, images, auth, notifier) }
+    route(API_V1_PATH) { apiRoutes(recipes, users, devices, images, auth, notifier, emails) }
     // The same routes without the version, for apps released before RC-111. The
     // request log shows whether any still call them; remove them once none do.
-    apiRoutes(recipes, users, devices, images, auth, notifier)
+    apiRoutes(recipes, users, devices, images, auth, notifier, emails)
 }
 
 /**
@@ -63,6 +65,7 @@ private fun Route.apiRoutes(
     images: ImageStore?,
     auth: FirebaseAuthConfig,
     notifier: RecipeUpdateNotifier,
+    emails: EmailRepository?,
 ) {
     rateLimitImages { imageRoutes(images) }
     rateLimitReads {
@@ -163,6 +166,7 @@ private fun Route.apiRoutes(
             users.saveDisplayName(call.firebaseUser.uid, null)
             call.respond(HttpStatusCode.NoContent)
         }
+        if (emails != null) emailSettingsRoutes(emails)
         put("/me/device") {
             // RC-41: this phone wants the signed-in user's notifications.
             val token = call.receive<DeviceRegistration>().token

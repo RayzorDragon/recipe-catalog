@@ -44,11 +44,14 @@ class FakeFirebaseKeys : JwkProvider {
         expiresAt: Instant = Instant.now().plusSeconds(3600),
         keyId: String = KEY_ID,
         signWith: Algorithm = Algorithm.RSA256(publicKey, privateKey),
+        email: String? = null,
+        emailVerified: Boolean = true,
     ): String = JWT.create()
         .withKeyId(keyId)
         .withIssuer(issuer)
         .withAudience(projectId)
         .apply { if (uid != null) withSubject(uid) }
+        .apply { if (email != null) withClaim("email", email).withClaim("email_verified", emailVerified) }
         .withIssuedAt(Date.from(expiresAt.minusSeconds(3600)))
         .withExpiresAt(Date.from(expiresAt))
         .sign(signWith)
