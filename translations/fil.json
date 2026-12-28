@@ -520,6 +520,66 @@
       "text": "Ibaba",
       "status": "needs review"
     },
+    "recipes/new_recipe_link_add": {
+      "english": "Made from a recipe",
+      "text": "Gawa mula sa recipe",
+      "status": "needs review"
+    },
+    "recipes/new_recipe_link_add_spoken": {
+      "english": "Made from a recipe, ingredient %1$s",
+      "text": "Gawa mula sa recipe, sangkap %1$s",
+      "status": "needs review"
+    },
+    "recipes/new_recipe_linked": {
+      "english": "Made from %1$s",
+      "text": "Gawa mula sa %1$s",
+      "status": "needs review"
+    },
+    "recipes/new_recipe_linked_spoken": {
+      "english": "Ingredient %1$s is made from the recipe %2$s",
+      "text": "Ang sangkap %1$s ay gawa mula sa recipe na %2$s",
+      "status": "needs review"
+    },
+    "recipes/new_recipe_linked_unknown": {
+      "english": "Made from another recipe",
+      "text": "Gawa mula sa ibang recipe",
+      "status": "needs review"
+    },
+    "recipes/new_recipe_linked_unknown_spoken": {
+      "english": "Ingredient %1$s is made from another recipe",
+      "text": "Ang sangkap %1$s ay gawa mula sa ibang recipe",
+      "status": "needs review"
+    },
+    "recipes/new_recipe_link_remove": {
+      "english": "Remove the recipe link from ingredient %1$s",
+      "text": "Alisin ang naka-link na recipe sa sangkap %1$s",
+      "status": "needs review"
+    },
+    "recipes/link_picker_title": {
+      "english": "Choose a recipe",
+      "text": "Pumili ng recipe",
+      "status": "needs review"
+    },
+    "recipes/link_picker_search": {
+      "english": "Search recipes",
+      "text": "Maghanap ng recipe",
+      "status": "needs review"
+    },
+    "recipes/link_picker_empty": {
+      "english": "There are no other recipes yet.",
+      "text": "Wala pang ibang recipe.",
+      "status": "needs review"
+    },
+    "recipes/link_picker_no_results": {
+      "english": "No recipes match “%1$s”.",
+      "text": "Walang recipe na tugma sa “%1$s”.",
+      "status": "needs review"
+    },
+    "recipes/link_picker_loop": {
+      "english": "Can’t be used here: it’s made from the recipe you’re editing",
+      "text": "Hindi puwede rito: gawa ito mula sa recipe na ine-edit mo",
+      "status": "needs review"
+    },
     "recipes/new_recipe_add_step": {
       "english": "Add step",
       "text": "Magdagdag ng hakbang",
@@ -1445,64 +1505,94 @@
       "text": "Kapareho ng phone",
       "status": "needs review"
     },
-    "recipes/new_recipe_link_add": {
-      "english": "Made from a recipe",
-      "text": "Gawa mula sa recipe",
+    "account/display_name_heading": {
+      "english": "Your name on recipes",
+      "text": "Pangalan mo sa mga recipe",
       "status": "needs review"
     },
-    "recipes/new_recipe_link_add_spoken": {
-      "english": "Made from a recipe, ingredient %1$s",
-      "text": "Gawa mula sa recipe, sangkap %1$s",
+    "account/display_name_explanation": {
+      "english": "Others see this name on your recipes. It can be a nickname. Your Apple or Google name is never shown to them. If you don’t set one, your recipes show no name.",
+      "text": "Makikita ng iba ang pangalang ito sa mga recipe mo. Puwede itong nickname. Hindi kailanman ipapakita sa kanila ang pangalan mo sa Apple o Google. Kung hindi ka maglalagay, walang pangalang lalabas sa mga recipe mo.",
       "status": "needs review"
     },
-    "recipes/new_recipe_linked": {
-      "english": "Made from %1$s",
-      "text": "Gawa mula sa %1$s",
+    "account/display_name_field": {
+      "english": "Display name",
+      "text": "Display name",
       "status": "needs review"
     },
-    "recipes/new_recipe_linked_spoken": {
-      "english": "Ingredient %1$s is made from the recipe %2$s",
-      "text": "Ang sangkap %1$s ay gawa mula sa recipe na %2$s",
+    "account/display_name_save": {
+      "english": "Save name",
+      "text": "I-save ang pangalan",
       "status": "needs review"
     },
-    "recipes/new_recipe_linked_unknown": {
-      "english": "Made from another recipe",
-      "text": "Gawa mula sa ibang recipe",
+    "account/display_name_remove": {
+      "english": "Remove name",
+      "text": "Alisin ang pangalan",
       "status": "needs review"
     },
-    "recipes/new_recipe_linked_unknown_spoken": {
-      "english": "Ingredient %1$s is made from another recipe",
-      "text": "Ang sangkap %1$s ay gawa mula sa ibang recipe",
+    "account/display_name_saved": {
+      "english": "Saved. Others see this name on your recipes.",
+      "text": "Na-save na. Makikita ng iba ang pangalang ito sa mga recipe mo.",
       "status": "needs review"
     },
-    "recipes/new_recipe_link_remove": {
-      "english": "Remove the recipe link from ingredient %1$s",
-      "text": "Alisin ang naka-link na recipe sa sangkap %1$s",
+    "account/display_name_removed": {
+      "english": "Removed. Your recipes show no name.",
+      "text": "Naalis na. Walang pangalang lalabas sa mga recipe mo.",
       "status": "needs review"
     },
-    "recipes/link_picker_title": {
-      "english": "Choose a recipe",
-      "text": "Pumili ng recipe",
+    "account/display_name_loading": {
+      "english": "Loading your name…",
+      "text": "Nilo-load ang pangalan mo…",
       "status": "needs review"
     },
-    "recipes/link_picker_search": {
-      "english": "Search recipes",
-      "text": "Maghanap ng recipe",
+    "account/display_name_saving": {
+      "english": "Saving…",
+      "text": "Sine-save…",
       "status": "needs review"
     },
-    "recipes/link_picker_empty": {
-      "english": "There are no other recipes yet.",
-      "text": "Wala pang ibang recipe.",
+    "account/display_name_retry": {
+      "english": "Try again",
+      "text": "Subukan ulit",
       "status": "needs review"
     },
-    "recipes/link_picker_no_results": {
-      "english": "No recipes match “%1$s”.",
-      "text": "Walang recipe na tugma sa “%1$s”.",
+    "account/display_name_error_required": {
+      "english": "Enter a name.",
+      "text": "Maglagay ng pangalan.",
       "status": "needs review"
     },
-    "recipes/link_picker_loop": {
-      "english": "Can’t be used here: it’s made from the recipe you’re editing",
-      "text": "Hindi puwede rito: gawa ito mula sa recipe na ine-edit mo",
+    "account/display_name_error_too_long": {
+      "english": "The name is too long. The limit is %1$s.",
+      "text": "Masyadong mahaba ang pangalan. Hanggang %1$s character lang.",
+      "status": "needs review"
+    },
+    "account/display_name_error_hidden_characters": {
+      "english": "Remove line breaks and hidden characters.",
+      "text": "Alisin ang mga line break at nakatagong character.",
+      "status": "needs review"
+    },
+    "account/display_name_error_network": {
+      "english": "Couldn’t reach the server. Check your connection and try again.",
+      "text": "Hindi maabot ang server. Tingnan ang internet connection mo, saka subukan ulit.",
+      "status": "needs review"
+    },
+    "account/display_name_error_server": {
+      "english": "Something went wrong on our side. Try again later.",
+      "text": "Nagkaproblema sa panig namin. Subukan ulit mamaya.",
+      "status": "needs review"
+    },
+    "account/display_name_error_too_many_requests": {
+      "english": "You’re going a bit fast. Wait a minute, then try again.",
+      "text": "Medyo mabilis ka yata. Maghintay ng isang minuto, saka subukan ulit.",
+      "status": "needs review"
+    },
+    "account/display_name_error_signed_out": {
+      "english": "Your sign-in has ended. Sign out, then sign in again.",
+      "text": "Nag-expire na ang sign-in mo. Mag-sign out, saka mag-sign in ulit.",
+      "status": "needs review"
+    },
+    "recipes/recipe_owner_name": {
+      "english": "By %1$s",
+      "text": "Ni %1$s",
       "status": "needs review"
     }
   }

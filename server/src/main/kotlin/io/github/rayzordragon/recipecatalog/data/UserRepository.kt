@@ -18,12 +18,19 @@ interface UserRepository {
 
     /** Stores [languageTag] ([isLanguageTag]) as user [id]'s language, over the one before. */
     suspend fun savePreferredLanguage(id: String, languageTag: String)
+
+    /** The name user [id] chose to show others (RC-129), or null if they haven't set one. */
+    suspend fun displayName(id: String): String?
+
+    /** Stores [name] (already checked and normalized) as user [id]'s display name, or clears it when null. */
+    suspend fun saveDisplayName(id: String, name: String?)
 }
 
-/** The `users` table, created by the V17 migration. */
-private object UsersTable : Table("users") {
+/** The `users` table, created by the V17 migration; V22 added the display name. */
+internal object UsersTable : Table("users") {
     val id = text("id")
-    val preferredLanguage = text("preferred_language")
+    val preferredLanguage = text("preferred_language").nullable()
+    val displayName = text("display_name").nullable()
     override val primaryKey = PrimaryKey(id)
 }
 
@@ -41,9 +48,20 @@ class PostgresUserRepository(dataSource: DataSource) : UserRepository {
 
     override suspend fun savePreferredLanguage(id: String, languageTag: String) {
         query {
-            UsersTable.upsert {
+            UsersTable.upsert(onUpdateExclude = listOf(UsersTable.displayName)) {
                 it[UsersTable.id] = id
                 it[preferredLanguage] = languageTag
+            }
+        }
+    }
+
+    override suspend fun displayName(id: String): String? = query { displayNameOf(id) }
+
+    override suspend fun saveDisplayName(id: String, name: String?) {
+        query {
+            UsersTable.upsert(onUpdateExclude = listOf(UsersTable.preferredLanguage)) {
+                it[UsersTable.id] = id
+                it[displayName] = name
             }
         }
     }
@@ -52,3 +70,10 @@ class PostgresUserRepository(dataSource: DataSource) : UserRepository {
     private suspend fun <T> query(block: () -> T): T =
         withContext(Dispatchers.IO) { transaction(database) { block() } }
 }
+
+/** User [id]'s display name (RC-129), or null. Call it inside a transaction. */
+internal fun displayNameOf(id: String): String? =
+    UsersTable.select(UsersTable.displayName)
+        .where { UsersTable.id eq id }
+        .singleOrNull()
+        ?.get(UsersTable.displayName)

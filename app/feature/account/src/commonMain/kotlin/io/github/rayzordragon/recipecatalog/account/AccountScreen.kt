@@ -1,9 +1,11 @@
 package io.github.rayzordragon.recipecatalog.account
 
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -17,6 +19,8 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
@@ -44,7 +48,7 @@ import recipecatalog.app.feature.account.generated.resources.account_title
 
 /**
  * The account screen: sign in with Apple or Google, or see who is signed in
- * and sign out. A debug build started with the emulator flag also offers the
+ * and sign out, and choose the name others see (RC-129). A debug build started with the emulator flag also offers the
  * Auth Emulator's test accounts (RC-122).
  */
 @OptIn(ExperimentalMaterial3Api::class)
@@ -55,7 +59,9 @@ fun AccountScreen(
     onSignIn: (AuthProvider) -> Unit = {},
     onSignInWithTestAccount: (TestAccount) -> Unit = {},
     onSignOut: () -> Unit = {},
+    displayNameCallbacks: DisplayNameCallbacks = DisplayNameCallbacks(),
 ) {
+    val focusManager = LocalFocusManager.current
     Scaffold(
         topBar = {
             TopAppBar(
@@ -68,6 +74,9 @@ fun AccountScreen(
             Modifier
                 .fillMaxSize()
                 .padding(padding)
+                // Tapping outside the field closes the keyboard.
+                .pointerInput(Unit) { detectTapGestures { focusManager.clearFocus() } }
+                .imePadding()
                 .verticalScroll(rememberScrollState())
                 .padding(MaterialTheme.spacing.medium),
             verticalArrangement = Arrangement.spacedBy(MaterialTheme.spacing.medium),
@@ -77,6 +86,7 @@ fun AccountScreen(
                 SignedOut(uiState, onSignIn, onSignInWithTestAccount)
             } else {
                 SignedIn(user, uiState.busy, onSignOut)
+                DisplayNameSection(uiState.displayName, displayNameCallbacks)
             }
         }
     }

@@ -65,6 +65,7 @@ class FakeRecipeRepository(initial: List<Recipe> = emptyList()) : RecipeReposito
         recipes[recipe.id] = recipe.copy(
             version = (recipes[recipe.id]?.version ?: 0) + 1,
             canEdit = false,
+            ownerName = null,
             images = recipes[recipe.id]?.images.orEmpty(),
         )
         saveKeys[recipe.id] = key

@@ -398,6 +398,8 @@
         <item quantity="one">Serves %1$s</item>
         <item quantity="other">Serves %1$s</item>
     </plurals>
+    <!-- Top of a recipe, the name its cook chose to show others, “By Chef Ana”. %1$s is that name. -->
+    <string name="recipe_owner_name">By %1$s</string>
     <!-- Under a recipe’s title, “Serves 8 · 1 pie”. %1$s is “Serves 8”, %2$s is what the recipe makes. Usually stays the same in every language. -->
     <string name="recipe_serves_and_yield">%1$s · %2$s</string>
 

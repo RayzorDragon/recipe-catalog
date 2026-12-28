@@ -47,6 +47,7 @@ interface RecipeRepository {
      */
     suspend fun all(tag: String? = null, dietaryLabel: String? = null): List<Recipe>
 
+    /** The recipe with [id], with its owner's display name ([Recipe.ownerName]), or null. */
     suspend fun byId(id: String): Recipe?
 
     /**
@@ -69,7 +70,7 @@ interface RecipeRepository {
      * leaves a new recipe with no owner, which nobody can change.
      *
      * A new recipe is version 1; replacing one adds 1 to its stored version,
-     * whatever [Recipe.version] says. [Recipe.canEdit] is ignored.
+     * whatever [Recipe.version] says. [Recipe.canEdit] and [Recipe.ownerName] are ignored.
      */
     suspend fun save(recipe: Recipe, ownerId: String? = null)
 
@@ -289,16 +290,18 @@ class PostgresRecipeRepository(dataSource: DataSource) : RecipeRepository {
         RecipesTable.selectAll()
             .where { RecipesTable.id eq id }
             .singleOrNull()
-            ?.toRecipe(
-                ingredientsByRecipe(id)[id].orEmpty(),
-                stepsByRecipe(id)[id].orEmpty(),
-                equipmentByRecipe(id)[id].orEmpty(),
-                tagsByRecipe(id)[id].orEmpty(),
-                relatedRecipesByRecipe(id)[id].orEmpty(),
-                usedInByRecipe(id)[id].orEmpty(),
-                translationLanguagesByRecipe(id)[id].orEmpty(),
-                imagesByRecipe(id)[id].orEmpty(),
-            )
+            ?.let { row ->
+                row.toRecipe(
+                    ingredientsByRecipe(id)[id].orEmpty(),
+                    stepsByRecipe(id)[id].orEmpty(),
+                    equipmentByRecipe(id)[id].orEmpty(),
+                    tagsByRecipe(id)[id].orEmpty(),
+                    relatedRecipesByRecipe(id)[id].orEmpty(),
+                    usedInByRecipe(id)[id].orEmpty(),
+                    translationLanguagesByRecipe(id)[id].orEmpty(),
+                    imagesByRecipe(id)[id].orEmpty(),
+                ).copy(ownerName = row[RecipesTable.ownerId]?.let(::displayNameOf))
+            }
     }
 
     override suspend fun save(recipe: Recipe, ownerId: String?) = query {

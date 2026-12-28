@@ -1,13 +1,12 @@
 package io.github.rayzordragon.recipecatalog
 
 import io.github.rayzordragon.recipecatalog.data.DataError
-import io.github.rayzordragon.recipecatalog.data.DataException
-import io.github.rayzordragon.recipecatalog.data.UserRepository
 import io.github.rayzordragon.recipecatalog.platform.AuthProvider
 import io.github.rayzordragon.recipecatalog.platform.AuthUser
 import io.github.rayzordragon.recipecatalog.platform.SignInResult
 import io.github.rayzordragon.recipecatalog.testing.FakeAppLanguage
 import io.github.rayzordragon.recipecatalog.testing.FakeAuthService
+import io.github.rayzordragon.recipecatalog.testing.FakeUserRepository
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.launch
@@ -20,15 +19,6 @@ import kotlin.test.assertEquals
 @OptIn(ExperimentalCoroutinesApi::class)
 class PreferredLanguageSyncTest {
 
-    private class FakeUserRepository(var error: DataError? = null) : UserRepository {
-        val saves = mutableListOf<Pair<String, String>>()
-
-        override suspend fun savePreferredLanguage(userId: String, languageTag: String) {
-            saves += userId to languageTag
-            error?.let { throw DataException(it) }
-        }
-    }
-
     private val ada = AuthUser("ada", "Ada", null)
     private val users = FakeUserRepository()
 
@@ -39,21 +29,21 @@ class PreferredLanguageSyncTest {
     fun run_signedInWithAChosenLanguage_savesIt() = runTest {
         start(FakeAuthService(ada), FakeAppLanguage(chosen = "es"))
 
-        assertEquals(listOf("ada" to "es"), users.saves)
+        assertEquals(listOf("ada" to "es"), users.languageSaves)
     }
 
     @Test
     fun run_languageNeverChosen_savesThePhonesLanguage() = runTest {
         start(FakeAuthService(ada), FakeAppLanguage(phoneLanguage = "fr-CA-u-fw-mon"))
 
-        assertEquals(listOf("ada" to "fr-CA"), users.saves)
+        assertEquals(listOf("ada" to "fr-CA"), users.languageSaves)
     }
 
     @Test
     fun run_signedOut_savesNothing() = runTest {
         start(FakeAuthService(), FakeAppLanguage(chosen = "es"))
 
-        assertEquals(emptyList(), users.saves)
+        assertEquals(emptyList(), users.languageSaves)
     }
 
     @Test
@@ -64,7 +54,7 @@ class PreferredLanguageSyncTest {
         authService.signIn(AuthProvider.Google)
         runCurrent()
 
-        assertEquals(listOf("ada" to "es"), users.saves)
+        assertEquals(listOf("ada" to "es"), users.languageSaves)
     }
 
     @Test
@@ -76,7 +66,7 @@ class PreferredLanguageSyncTest {
 
         start(authService, language)
 
-        assertEquals(listOf("ada" to "es", "ada" to "en"), users.saves)
+        assertEquals(listOf("ada" to "es", "ada" to "en"), users.languageSaves)
     }
 
     @Test
@@ -90,7 +80,7 @@ class PreferredLanguageSyncTest {
         authService.signIn(AuthProvider.Google)
         runCurrent()
 
-        assertEquals(listOf("ada" to "es", "ada" to "es"), users.saves)
+        assertEquals(listOf("ada" to "es", "ada" to "es"), users.languageSaves)
     }
 
     @Test

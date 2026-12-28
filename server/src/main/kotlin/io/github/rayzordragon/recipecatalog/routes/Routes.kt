@@ -3,6 +3,7 @@ package io.github.rayzordragon.recipecatalog.routes
 import io.github.rayzordragon.recipecatalog.API_V1_PATH
 import io.github.rayzordragon.recipecatalog.ApiError
 import io.github.rayzordragon.recipecatalog.ApiErrorCode
+import io.github.rayzordragon.recipecatalog.DisplayName
 import io.github.rayzordragon.recipecatalog.FieldError
 import io.github.rayzordragon.recipecatalog.FieldErrorCode
 import io.github.rayzordragon.recipecatalog.INVALID_LANGUAGE_MESSAGE
@@ -13,7 +14,10 @@ import io.github.rayzordragon.recipecatalog.data.UpdateResult
 import io.github.rayzordragon.recipecatalog.data.UserRepository
 import io.github.rayzordragon.recipecatalog.data.findLinkLoop
 import io.github.rayzordragon.recipecatalog.data.linksOf
+import io.github.rayzordragon.recipecatalog.displayNameError
+import io.github.rayzordragon.recipecatalog.displayNameMessage
 import io.github.rayzordragon.recipecatalog.isLanguageTag
+import io.github.rayzordragon.recipecatalog.normalizeDisplayName
 import io.github.rayzordragon.recipecatalog.normalizeTag
 import io.ktor.http.*
 import io.ktor.server.application.*
@@ -115,6 +119,26 @@ private fun Route.apiRoutes(recipes: RecipeRepository, users: UserRepository, im
                 return@put
             }
             users.savePreferredLanguage(call.firebaseUser.uid, language)
+            call.respond(HttpStatusCode.NoContent)
+        }
+        // RC-129: the name others see on the signed-in user's recipes. Only the token says whose it is.
+        get("/me/display-name") {
+            call.respond(DisplayName(users.displayName(call.firebaseUser.uid)))
+        }
+        put("/me/display-name") {
+            val name = call.receive<DisplayName>().displayName.orEmpty()
+            val problem = displayNameError(name)
+            if (problem != null) {
+                val error = FieldError("displayName", problem, displayNameMessage(problem))
+                call.respond(HttpStatusCode.BadRequest, ApiError(ApiErrorCode.INVALID_REQUEST, errors = listOf(error)))
+                return@put
+            }
+            val stored = normalizeDisplayName(name)
+            users.saveDisplayName(call.firebaseUser.uid, stored)
+            call.respond(DisplayName(stored))
+        }
+        delete("/me/display-name") {
+            users.saveDisplayName(call.firebaseUser.uid, null)
             call.respond(HttpStatusCode.NoContent)
         }
     }

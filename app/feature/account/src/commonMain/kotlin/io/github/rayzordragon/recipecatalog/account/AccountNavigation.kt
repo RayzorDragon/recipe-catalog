@@ -42,5 +42,11 @@ fun AccountRoute(onBack: () -> Unit) {
         onSignIn = viewModel::signIn,
         onSignInWithTestAccount = viewModel::signInWithTestAccount,
         onSignOut = viewModel::signOut,
+        displayNameCallbacks = DisplayNameCallbacks(
+            onChange = viewModel::changeDisplayName,
+            onSave = viewModel::saveDisplayName,
+            onRemove = viewModel::removeDisplayName,
+            onRetry = viewModel::loadDisplayName,
+        ),
     )
 }

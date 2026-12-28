@@ -804,9 +804,12 @@ class RecipeFormScreenTest : ScreenTest() {
         onNodeWithText("You've reached today's limit.").assertIsDisplayed()
     }
 
+    /** The codes a recipe's fields can have; the Account screen shows the display name's (RC-129). */
+    private val recipeCodes = FieldErrorCode.entries.filterNot { "DISPLAY_NAME" in it.name }
+
     @Test
     fun content_everyKnownCodeAt200Percent_cutsNoTextOff() = runComposeUiTest {
-        val errors = FieldErrorCode.entries.map { FieldError("field", it, "Server text") }
+        val errors = recipeCodes.map { FieldError("field", it, "Server text") }
 
         setContent {
             AtTextScale(LARGEST_SUPPORTED_TEXT_SCALE) {
@@ -905,7 +908,7 @@ class RecipeFormScreenTest : ScreenTest() {
 
     @Test
     fun content_everyServerErrorInLongerText_textFits() = runComposeUiTest {
-        val state = filled.copy(otherErrors = FieldErrorCode.entries.map { FieldError("field", it, "Server text") })
+        val state = filled.copy(otherErrors = recipeCodes.map { FieldError("field", it, "Server text") })
 
         val screen = setContentInLongerText { RecipeFormScreen(state, onBack = {}) }
 
