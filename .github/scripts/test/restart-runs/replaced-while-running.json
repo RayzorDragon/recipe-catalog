@@ -1,0 +1,58 @@
+{
+  "run": {
+    "conclusion": "cancelled",
+    "event": "push",
+    "head_branch": "main",
+    "head_sha": "072376ab479fd1e705dd37565400bd5ddadf67e7",
+    "id": 52342802427,
+    "name": "CI",
+    "run_attempt": 1,
+    "status": "completed"
+  },
+  "jobs": [
+    {
+      "conclusion": "cancelled",
+      "id": 161890198235,
+      "name": "Server, shared tests and Android build",
+      "runner_id": 1000000851,
+      "annotations": [
+        {
+          "annotation_level": "failure",
+          "message": "Canceling since a higher priority waiting request for ci-refs/heads/main exists"
+        },
+        {
+          "annotation_level": "notice",
+          "message": "Filipino: 319 of 319 strings are unreviewed"
+        },
+        {
+          "annotation_level": "notice",
+          "message": "Spanish: 319 of 319 strings are unreviewed"
+        },
+        {
+          "annotation_level": "failure",
+          "message": "The operation was canceled."
+        }
+      ]
+    },
+    {
+      "conclusion": "cancelled",
+      "id": 161890199015,
+      "name": "iOS tests and framework",
+      "runner_id": 1000000852,
+      "annotations": [
+        {
+          "annotation_level": "failure",
+          "message": "Canceling since a higher priority waiting request for ci-refs/heads/main exists"
+        },
+        {
+          "annotation_level": "failure",
+          "message": "The operation was canceled."
+        },
+        {
+          "annotation_level": "notice",
+          "message": "Due to capacity constraints, jobs targeting macOS arm64 runners may experience longer queue times."
+        }
+      ]
+    }
+  ]
+}

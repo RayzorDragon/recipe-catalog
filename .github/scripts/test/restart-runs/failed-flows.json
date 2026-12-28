@@ -1,0 +1,37 @@
+{
+  "run": {
+    "conclusion": "failure",
+    "event": "pull_request",
+    "head_branch": "RC-41-push-notifications",
+    "head_sha": "1d4c71d8585a3d62c50387a728f013fcad65edf7",
+    "id": 52238549030,
+    "name": "End-to-end",
+    "run_attempt": 1,
+    "status": "completed"
+  },
+  "jobs": [
+    {
+      "conclusion": "failure",
+      "id": 161542473864,
+      "name": "iOS simulator",
+      "runner_id": 1000000809,
+      "annotations": [
+        {
+          "annotation_level": "failure",
+          "message": "Process completed with exit code 1."
+        },
+        {
+          "annotation_level": "notice",
+          "message": "Due to capacity constraints, jobs targeting macOS arm64 runners may experience longer queue times."
+        }
+      ]
+    },
+    {
+      "conclusion": "success",
+      "id": 161542474469,
+      "name": "Android emulator",
+      "runner_id": 1000000806,
+      "annotations": []
+    }
+  ]
+}
