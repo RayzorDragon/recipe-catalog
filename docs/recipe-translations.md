@@ -12,7 +12,7 @@ An answer is saved only if it has as many ingredients, steps and pieces of equip
 
 ## Try it on your computer
 
-You need a [Claude Console](https://platform.claude.com) account with credit; it's separate from a claude.ai plan. A translation costs about 1 to 3 US cents.
+You need a [Claude Console](https://platform.claude.com) account with credit; it's separate from a claude.ai plan. An ordinary recipe costs less than 1 US cent (about 1,300 tokens in and 600 out) and takes 3 to 5 seconds.
 
 1. Give the command access, one of:
    - `ant auth login`, which signs in through the browser and needs no key ([installing `ant`](https://platform.claude.com/docs/en/cli-sdks-libraries/cli/quickstart)).
