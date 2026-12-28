@@ -5,6 +5,7 @@ import io.github.rayzordragon.recipecatalog.platform.AuthService
 import io.github.rayzordragon.recipecatalog.platform.IosAppLanguage
 import io.github.rayzordragon.recipecatalog.platform.IosLanguageNames
 import io.github.rayzordragon.recipecatalog.platform.IosNumberFormat
+import io.github.rayzordragon.recipecatalog.platform.PushNotifications
 import kotlinx.cinterop.ExperimentalForeignApi
 import platform.Foundation.NSApplicationSupportDirectory
 import platform.Foundation.NSBundle
@@ -17,8 +18,9 @@ import platform.Foundation.NSUserDomainMask
  * Info.plist key `ApiBaseUrl`, which Config.xcconfig sets per build configuration.
  *
  * @param authService the Swift sign-in service, created once when the app starts.
+ * @param push the Swift notifications service, likewise.
  */
-fun MainViewController(authService: AuthService) =
+fun MainViewController(authService: AuthService, push: PushNotifications) =
     ComposeUIViewController {
         App(
             apiBaseUrl = infoPlistApiBaseUrl(),
@@ -28,6 +30,7 @@ fun MainViewController(authService: AuthService) =
             languageNames = IosLanguageNames(),
             appLanguage = IosAppLanguage(),
             numberFormat = IosNumberFormat(),
+            push = push,
         )
     }
 

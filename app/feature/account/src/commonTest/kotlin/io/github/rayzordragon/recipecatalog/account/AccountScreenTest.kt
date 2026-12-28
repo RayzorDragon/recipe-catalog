@@ -32,6 +32,9 @@ import recipecatalog.app.designsystem.generated.resources.navigate_back
 import recipecatalog.app.feature.account.generated.resources.Res
 import recipecatalog.app.feature.account.generated.resources.account_error_failed
 import recipecatalog.app.feature.account.generated.resources.account_error_no_connection
+import recipecatalog.app.feature.account.generated.resources.account_notifications
+import recipecatalog.app.feature.account.generated.resources.account_notifications_dismiss
+import recipecatalog.app.feature.account.generated.resources.account_notifications_open_settings
 import recipecatalog.app.feature.account.generated.resources.account_sign_in_apple
 import recipecatalog.app.feature.account.generated.resources.account_sign_in_google
 import recipecatalog.app.feature.account.generated.resources.account_sign_in_test_account
@@ -333,5 +336,48 @@ class AccountScreenTest : ScreenTest() {
         DisplayNameNotice.entries.forEach { add(set.copy(notice = it)) }
         add(DisplayNameUiState(loading = true))
         add(set.copy(saving = true))
+    }
+
+    // Notifications (RC-41).
+
+    private val mentioned = AccountUiState(user = ada, mentionNotifications = true)
+
+    @Test
+    fun notificationButtons_tapped_openSettingsOrDismiss() = runComposeUiTest {
+        val taps = mutableListOf<String>()
+        setContent {
+            AccountScreen(
+                mentioned,
+                onBack = {},
+                onOpenNotificationSettings = { taps += "settings" },
+                onDismissNotifications = { taps += "dismiss" },
+            )
+        }
+
+        onNodeWithText(getString(Res.string.account_notifications_open_settings)).performScrollTo().performClick()
+        onNodeWithText(getString(Res.string.account_notifications_dismiss)).performScrollTo().performClick()
+
+        assertEquals(listOf("settings", "dismiss"), taps)
+    }
+
+    @Test
+    fun content_notificationsDecided_mentionsNone() = runComposeUiTest {
+        setContent { AccountScreen(mentioned.copy(mentionNotifications = false), onBack = {}) }
+
+        onNodeWithText(getString(Res.string.account_notifications)).assertDoesNotExist()
+    }
+
+    @Test
+    fun content_notificationsMentionedAt200Percent_cutsNoTextOff() = runComposeUiTest {
+        setContent { AtTextScale(LARGEST_SUPPORTED_TEXT_SCALE) { AccountScreen(mentioned, onBack = {}) } }
+
+        assertNoTextCutOff()
+    }
+
+    @Test
+    fun content_notificationsMentionedInLongerText_textFits() = runComposeUiTest {
+        val screen = setContentInLongerText { AccountScreen(mentioned, onBack = {}) }
+
+        screen.assertTextFits()
     }
 }

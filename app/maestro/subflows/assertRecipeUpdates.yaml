@@ -1,0 +1,53 @@
+# Checks that the "Recipe updates" switch in Settings is on (env ON: "true") or
+# off (ON: "false"). The whole row is the switch: Android reports the row itself
+# as checked, iOS an element with the row's text. `checked` takes no variable,
+# so each case is written out.
+appId: ${APP_ID || 'io.github.rayzordragon.recipecatalog'}
+---
+- runFlow:
+    when:
+      platform: Android
+      true: ${ON == "true"}
+    commands:
+      - extendedWaitUntil:
+          visible:
+            checked: true
+            containsDescendants:
+              - "Recipe updates"
+          timeout: 15000
+          label: "Recipe updates is on"
+- runFlow:
+    when:
+      platform: iOS
+      true: ${ON == "true"}
+    commands:
+      - extendedWaitUntil:
+          visible:
+            text: "Recipe updates.*"
+            checked: true
+          timeout: 15000
+          label: "Recipe updates is on"
+- runFlow:
+    when:
+      platform: Android
+      true: ${ON == "false"}
+    commands:
+      - extendedWaitUntil:
+          # Maestro finds no row by "checked: false" here.
+          notVisible:
+            checked: true
+            containsDescendants:
+              - "Recipe updates"
+          timeout: 15000
+          label: "Recipe updates is off"
+- runFlow:
+    when:
+      platform: iOS
+      true: ${ON == "false"}
+    commands:
+      - extendedWaitUntil:
+          visible:
+            text: "Recipe updates.*"
+            checked: false
+          timeout: 15000
+          label: "Recipe updates is off"

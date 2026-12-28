@@ -27,6 +27,7 @@ import io.github.rayzordragon.recipecatalog.platform.AuthService
 import io.github.rayzordragon.recipecatalog.platform.LanguageNames
 import io.github.rayzordragon.recipecatalog.platform.LocalNumberFormat
 import io.github.rayzordragon.recipecatalog.platform.NumberFormat
+import io.github.rayzordragon.recipecatalog.platform.PushNotifications
 import io.github.rayzordragon.recipecatalog.platform.platformModule
 import io.github.rayzordragon.recipecatalog.recipes.recipesModule
 import io.github.rayzordragon.recipecatalog.settings.settingsModule
@@ -46,10 +47,11 @@ fun appModules(
     languageNames: LanguageNames,
     appLanguage: AppLanguage,
     numberFormat: NumberFormat,
+    push: PushNotifications,
 ): List<Module> =
     listOf(
         dataModule(apiBaseUrl, settingsPath, draftPhotosPath),
-        platformModule(authService, languageNames, appLanguage, numberFormat),
+        platformModule(authService, languageNames, appLanguage, numberFormat, push),
         recipesModule,
         accountModule,
         settingsModule,
@@ -70,6 +72,7 @@ fun appModules(
  * @param languageNames the platform's names for languages (RC-108).
  * @param appLanguage the platform's setting for the app's language (RC-66), created once per process.
  * @param numberFormat how the phone writes decimals (RC-67).
+ * @param push the phone's notifications (RC-41), created once per process.
  */
 @Composable
 fun App(
@@ -80,18 +83,20 @@ fun App(
     languageNames: LanguageNames,
     appLanguage: AppLanguage,
     numberFormat: NumberFormat,
+    push: PushNotifications,
 ) {
-    KoinApplication(application = { modules(appModules(apiBaseUrl, authService, settingsPath, draftPhotosPath, languageNames, appLanguage, numberFormat)) }) {
+    KoinApplication(application = { modules(appModules(apiBaseUrl, authService, settingsPath, draftPhotosPath, languageNames, appLanguage, numberFormat, push)) }) {
         val photoLoader = koinInject<PhotoLoaderFactory>()
         setSingletonImageLoaderFactory(photoLoader::create)
         SyncPreferredLanguage()
+        SyncPush()
         // The app root may read a repository directly: it knows every package (ADR 3).
         // Null until the settings file is read, a moment after launch.
         val themeMode by koinInject<SettingsRepository>().themeMode.collectAsStateWithLifecycle(null)
         val darkTheme = isDarkTheme(themeMode ?: ThemeMode.SYSTEM, systemDark = isSystemInDarkTheme())
         themeMode?.let { SystemBarsAppearance(darkTheme = darkTheme, followSystem = it == ThemeMode.SYSTEM) }
         AppContent(darkTheme, themeKnown = themeMode != null) {
-            CompositionLocalProvider(LocalNumberFormat provides numberFormat) { AppNavigation() }
+            CompositionLocalProvider(LocalNumberFormat provides numberFormat) { AppNavigation(push.recipeToOpen) }
         }
     }
 }
@@ -103,6 +108,16 @@ private fun SyncPreferredLanguage() {
     val lifecycleOwner = LocalLifecycleOwner.current
     LaunchedEffect(sync, lifecycleOwner) {
         lifecycleOwner.repeatOnLifecycle(Lifecycle.State.STARTED) { sync.run() }
+    }
+}
+
+/** Runs [PushSync] while the app is in front, so again after a permission question or the phone's settings. */
+@Composable
+private fun SyncPush() {
+    val sync = koinInject<PushSync>()
+    val lifecycleOwner = LocalLifecycleOwner.current
+    LaunchedEffect(sync, lifecycleOwner) {
+        lifecycleOwner.repeatOnLifecycle(Lifecycle.State.RESUMED) { sync.run() }
     }
 }
 

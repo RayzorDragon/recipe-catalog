@@ -4,6 +4,7 @@ import io.github.rayzordragon.recipecatalog.ApiError
 import io.github.rayzordragon.recipecatalog.Ingredient
 import io.github.rayzordragon.recipecatalog.Recipe
 import io.github.rayzordragon.recipecatalog.SaveKey
+import io.github.rayzordragon.recipecatalog.data.FakeDeviceRepository
 import io.github.rayzordragon.recipecatalog.data.FakeRecipeRepository
 import io.github.rayzordragon.recipecatalog.data.FakeUserRepository
 import io.github.rayzordragon.recipecatalog.data.RecipeOwnership
@@ -36,7 +37,7 @@ class CreateRecipeTest {
     )
 
     private fun testApp(block: suspend ApplicationTestBuilder.(HttpClient) -> Unit) = testApplication {
-        application { module(recipes, FakeUserRepository(), auth = FirebaseAuthConfig(FakeFirebaseKeys.PROJECT_ID, keys)) }
+        application { module(recipes, FakeUserRepository(), FakeDeviceRepository(), auth = FirebaseAuthConfig(FakeFirebaseKeys.PROJECT_ID, keys)) }
         block(createClient { install(ContentNegotiation) { json() } })
     }
 

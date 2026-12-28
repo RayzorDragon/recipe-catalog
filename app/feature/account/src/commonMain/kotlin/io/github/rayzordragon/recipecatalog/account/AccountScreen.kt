@@ -16,6 +16,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
@@ -35,6 +36,9 @@ import org.jetbrains.compose.resources.stringResource
 import recipecatalog.app.feature.account.generated.resources.Res
 import recipecatalog.app.feature.account.generated.resources.account_error_failed
 import recipecatalog.app.feature.account.generated.resources.account_error_no_connection
+import recipecatalog.app.feature.account.generated.resources.account_notifications
+import recipecatalog.app.feature.account.generated.resources.account_notifications_dismiss
+import recipecatalog.app.feature.account.generated.resources.account_notifications_open_settings
 import recipecatalog.app.feature.account.generated.resources.account_sign_in_apple
 import recipecatalog.app.feature.account.generated.resources.account_sign_in_google
 import recipecatalog.app.feature.account.generated.resources.account_sign_in_test_account
@@ -48,8 +52,9 @@ import recipecatalog.app.feature.account.generated.resources.account_title
 
 /**
  * The account screen: sign in with Apple or Google, or see who is signed in
- * and sign out, and choose the name others see (RC-129). A debug build started with the emulator flag also offers the
- * Auth Emulator's test accounts (RC-122).
+ * and sign out, choose the name others see (RC-129), and hear once about
+ * notifications (RC-41). A debug build started with the emulator flag also
+ * offers the Auth Emulator's test accounts (RC-122).
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -59,6 +64,8 @@ fun AccountScreen(
     onSignIn: (AuthProvider) -> Unit = {},
     onSignInWithTestAccount: (TestAccount) -> Unit = {},
     onSignOut: () -> Unit = {},
+    onOpenNotificationSettings: () -> Unit = {},
+    onDismissNotifications: () -> Unit = {},
     displayNameCallbacks: DisplayNameCallbacks = DisplayNameCallbacks(),
 ) {
     val focusManager = LocalFocusManager.current
@@ -87,6 +94,7 @@ fun AccountScreen(
             } else {
                 SignedIn(user, uiState.busy, onSignOut)
                 DisplayNameSection(uiState.displayName, displayNameCallbacks)
+                if (uiState.mentionNotifications) NotificationsMention(onOpenNotificationSettings, onDismissNotifications)
             }
         }
     }
@@ -166,5 +174,15 @@ private fun SignedIn(user: AuthUser, busy: Boolean, onSignOut: () -> Unit) {
     }
     OutlinedButton(onClick = onSignOut, enabled = !busy, modifier = Modifier.fillMaxWidth()) {
         Text(stringResource(Res.string.account_sign_out))
+    }
+}
+
+/** Says that there are notifications, which are off until the user turns them on in Settings. */
+@Composable
+private fun NotificationsMention(onOpenSettings: () -> Unit, onDismiss: () -> Unit) {
+    Column {
+        Text(stringResource(Res.string.account_notifications), style = MaterialTheme.typography.bodyLarge)
+        TextButton(onClick = onOpenSettings) { Text(stringResource(Res.string.account_notifications_open_settings)) }
+        TextButton(onClick = onDismiss) { Text(stringResource(Res.string.account_notifications_dismiss)) }
     }
 }

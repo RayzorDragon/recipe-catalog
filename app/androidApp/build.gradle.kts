@@ -1,4 +1,5 @@
 import org.jetbrains.kotlin.gradle.dsl.JvmTarget
+import java.util.Properties
 
 plugins {
     alias(libs.plugins.androidApplication)
@@ -17,6 +18,14 @@ dependencies {
     implementation(project(":app:shared"))
 
     implementation(libs.androidx.activity.compose)
+    implementation(libs.androidx.core)
+    implementation(project.dependencies.platform(libs.firebase.bom))
+    implementation(libs.firebase.messaging)
+    constraints {
+        implementation(libs.androidx.fragment) {
+            because("Firebase Messaging asks for 1.1.0, too old for registerForActivityResult; Koin brings this one at run time")
+        }
+    }
 
     implementation(libs.compose.uiToolingPreview)
     debugImplementation(libs.compose.uiTooling)
@@ -24,6 +33,12 @@ dependencies {
 
 // Public HTTPS address of the deployed server (gradle.properties).
 val releaseApiBaseUrl = providers.gradleProperty("recipeCatalog.releaseApiBaseUrl").get()
+
+// A developer's own server for debug builds, such as this computer as a real phone reaches it
+// (docs/push-notifications-setup.md). From local.properties, which is git-ignored.
+val debugServer: String? = providers.fileContents(rootProject.layout.projectDirectory.file("local.properties")).asText.orNull
+    ?.let { text -> Properties().apply { load(text.reader()) }.getProperty("recipeCatalog.debugApiBaseUrl") }
+    ?.trim()?.ifEmpty { null }
 
 android {
     namespace = "io.github.rayzordragon.recipecatalog"
@@ -48,7 +63,10 @@ android {
     buildTypes {
         debug {
             // The emulator reaches the host machine's dev server at 10.0.2.2.
-            buildConfigField("String", "API_BASE_URL", "\"http://10.0.2.2:8080\"")
+            buildConfigField("String", "API_BASE_URL", "\"${debugServer ?: "http://10.0.2.2:8080"}\"")
+            // Plain HTTP only to the emulator's host, unless a developer named their own server.
+            manifestPlaceholders["networkSecurityConfig"] =
+                if (debugServer == null) "@xml/network_security_config" else "@xml/network_security_config_own_server"
         }
         release {
             buildConfigField("String", "API_BASE_URL", "\"$releaseApiBaseUrl\"")

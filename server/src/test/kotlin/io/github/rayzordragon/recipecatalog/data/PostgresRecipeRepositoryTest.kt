@@ -763,7 +763,7 @@ class PostgresRecipeRepositoryTest {
     fun getRecipes_postgresRepository_servesTheDatabaseRecipes() {
         openDatabase(emptyDatabase()).use { dataSource ->
             testApplication {
-                application { module(PostgresRecipeRepository(dataSource), FakeUserRepository()) }
+                application { module(PostgresRecipeRepository(dataSource), FakeUserRepository(), FakeDeviceRepository()) }
                 val client = createClient { install(ContentNegotiation) { json() } }
 
                 val recipes = client.get("/api/v1/recipes").body<List<Recipe>>()

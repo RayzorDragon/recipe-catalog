@@ -30,4 +30,19 @@
     <string name="settings_language_open_steps">Opens your phone’s settings. Look under Apps, then Recipe Catalog, then Language.</string>
     <!-- Settings: first choice in the list of app languages, which follows the phone’s language. -->
     <string name="settings_language_phone">Same as phone</string>
+
+    <!-- Notifications (RC-41); the Account screen names this section’s switch, so keep them the same -->
+
+    <!-- Settings: heading above the choice of notifications this phone shows. -->
+    <string name="settings_notifications">Notifications</string>
+    <!-- Settings: text under “Notifications” while nobody is signed in. -->
+    <string name="settings_notifications_signed_out">Sign in to choose which notifications you get.</string>
+    <!-- Settings: name of a switch under “Notifications”. The hint below it says what it does. -->
+    <string name="settings_recipe_updates">Recipe updates</string>
+    <!-- Settings: hint under the switch “Recipe updates”. One recipe can use another as an ingredient, such as a fruit tart that uses a pastry cream recipe. -->
+    <string name="settings_recipe_updates_hint">When someone else edits a recipe that one of yours uses as an ingredient</string>
+    <!-- Settings: shown under the switch “Recipe updates” when it’s on but the phone doesn’t let the app show notifications. Keep “Recipe Catalog”. -->
+    <string name="settings_notifications_blocked">Your phone’s settings don’t allow notifications from Recipe Catalog, so you won’t see any.</string>
+    <!-- Settings: button under the message that the phone doesn’t allow notifications. It opens the phone’s settings. -->
+    <string name="settings_notifications_open_phone">Open phone settings</string>
 </resources>

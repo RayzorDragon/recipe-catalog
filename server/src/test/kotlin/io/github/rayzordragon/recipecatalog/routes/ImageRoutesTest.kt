@@ -9,6 +9,7 @@ import io.github.rayzordragon.recipecatalog.MAX_UPLOAD_KEY_LENGTH
 import io.github.rayzordragon.recipecatalog.RecipeImage
 import io.github.rayzordragon.recipecatalog.RecipeImageArrangement
 import io.github.rayzordragon.recipecatalog.data.FakeImageStore
+import io.github.rayzordragon.recipecatalog.data.FakeDeviceRepository
 import io.github.rayzordragon.recipecatalog.data.FakeRecipeRepository
 import io.github.rayzordragon.recipecatalog.data.FakeUserRepository
 import io.github.rayzordragon.recipecatalog.data.ImageStore
@@ -41,7 +42,7 @@ class ImageRoutesTest {
 
     private fun testApp(store: ImageStore? = images, block: suspend ApplicationTestBuilder.(HttpClient) -> Unit) = testApplication {
         application {
-            module(recipes, FakeUserRepository(), auth = FirebaseAuthConfig(FakeFirebaseKeys.PROJECT_ID, keys), images = store)
+            module(recipes, FakeUserRepository(), FakeDeviceRepository(), auth = FirebaseAuthConfig(FakeFirebaseKeys.PROJECT_ID, keys), images = store)
         }
         block(createClient { install(ContentNegotiation) { json() } })
     }

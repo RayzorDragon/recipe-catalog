@@ -5,6 +5,7 @@ import io.github.rayzordragon.recipecatalog.platform.AuthUser
 import io.github.rayzordragon.recipecatalog.FieldError
 import io.github.rayzordragon.recipecatalog.data.DataError
 import io.github.rayzordragon.recipecatalog.testing.FakeAuthService
+import io.github.rayzordragon.recipecatalog.testing.FakeNotificationRepository
 import io.github.rayzordragon.recipecatalog.testing.FakeUserRepository
 import io.github.rayzordragon.recipecatalog.platform.SignInResult
 import io.github.rayzordragon.recipecatalog.platform.TEST_ACCOUNTS
@@ -22,6 +23,8 @@ import kotlin.test.AfterTest
 import kotlin.test.BeforeTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertTrue
+import kotlin.test.assertFalse
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class AccountViewModelTest {
@@ -29,6 +32,9 @@ class AccountViewModelTest {
     private val dispatcher = StandardTestDispatcher()
     private val users = FakeUserRepository()
     private val ada = AuthUser(id = "ada", name = "Ada Lovelace", email = "ada@example.com")
+
+    /** Everyone has decided about notifications, except in the tests about them. */
+    private val notifications = FakeNotificationRepository(ada.id to false, TEST_ACCOUNTS[1].email to false)
 
     @BeforeTest
     fun setUp() {
@@ -44,14 +50,14 @@ class AccountViewModelTest {
     fun init_alreadySignedIn_showsUser() {
         val authService = FakeAuthService(user = ada)
 
-        val viewModel = AccountViewModel(authService, users)
+        val viewModel = AccountViewModel(authService, users, notifications)
 
         assertEquals(AccountUiState(user = ada, displayName = DisplayNameUiState(loading = true)), viewModel.uiState.value)
     }
 
     @Test
     fun signIn_providerSucceeds_showsUser() = runTest(dispatcher) {
-        val viewModel = AccountViewModel(FakeAuthService(result = { SignInResult.SignedIn(ada) }), users)
+        val viewModel = AccountViewModel(FakeAuthService(result = { SignInResult.SignedIn(ada) }), users, notifications)
 
         viewModel.signIn(AuthProvider.Google)
 
@@ -63,7 +69,7 @@ class AccountViewModelTest {
     @Test
     fun signIn_apple_asksForApple() = runTest(dispatcher) {
         val authService = FakeAuthService(result = { SignInResult.SignedIn(ada) })
-        val viewModel = AccountViewModel(authService, users)
+        val viewModel = AccountViewModel(authService, users, notifications)
 
         viewModel.signIn(AuthProvider.Apple)
 
@@ -73,7 +79,7 @@ class AccountViewModelTest {
 
     @Test
     fun signIn_userCancels_returnsToSignedOutWithNoError() = runTest(dispatcher) {
-        val viewModel = AccountViewModel(FakeAuthService(result = { SignInResult.Cancelled }), users)
+        val viewModel = AccountViewModel(FakeAuthService(result = { SignInResult.Cancelled }), users, notifications)
 
         viewModel.signIn(AuthProvider.Apple)
 
@@ -83,7 +89,7 @@ class AccountViewModelTest {
 
     @Test
     fun signIn_offline_showsNoConnectionError() = runTest(dispatcher) {
-        val viewModel = AccountViewModel(FakeAuthService(result = { SignInResult.NoConnection }), users)
+        val viewModel = AccountViewModel(FakeAuthService(result = { SignInResult.NoConnection }), users, notifications)
 
         viewModel.signIn(AuthProvider.Google)
 
@@ -93,7 +99,7 @@ class AccountViewModelTest {
 
     @Test
     fun signIn_providerFails_showsFailedError() = runTest(dispatcher) {
-        val viewModel = AccountViewModel(FakeAuthService(result = { SignInResult.Failed }), users)
+        val viewModel = AccountViewModel(FakeAuthService(result = { SignInResult.Failed }), users, notifications)
 
         viewModel.signIn(AuthProvider.Google)
 
@@ -103,7 +109,7 @@ class AccountViewModelTest {
 
     @Test
     fun signIn_serviceThrows_showsFailedError() = runTest(dispatcher) {
-        val viewModel = AccountViewModel(FakeAuthService(result = { error("SDK bug") }), users)
+        val viewModel = AccountViewModel(FakeAuthService(result = { error("SDK bug") }), users, notifications)
 
         viewModel.signIn(AuthProvider.Google)
 
@@ -114,7 +120,7 @@ class AccountViewModelTest {
     @Test
     fun signIn_afterError_clearsErrorWhileTrying() = runTest(dispatcher) {
         val authService = FakeAuthService(result = { SignInResult.Failed })
-        val viewModel = AccountViewModel(authService, users)
+        val viewModel = AccountViewModel(authService, users, notifications)
         viewModel.signIn(AuthProvider.Google)
         advanceUntilIdle()
         authService.result = { SignInResult.SignedIn(ada) }
@@ -130,7 +136,7 @@ class AccountViewModelTest {
     fun signIn_whileSigningIn_isIgnored() = runTest(dispatcher) {
         val answer = CompletableDeferred<SignInResult>()
         val authService = FakeAuthService(result = { answer.await() })
-        val viewModel = AccountViewModel(authService, users)
+        val viewModel = AccountViewModel(authService, users, notifications)
         viewModel.signIn(AuthProvider.Google)
         advanceUntilIdle()
 
@@ -144,7 +150,7 @@ class AccountViewModelTest {
     @Test
     fun signOut_signedIn_clearsUserAndSignsOutOfService() = runTest(dispatcher) {
         val authService = FakeAuthService(user = ada)
-        val viewModel = AccountViewModel(authService, users)
+        val viewModel = AccountViewModel(authService, users, notifications)
 
         viewModel.signOut()
 
@@ -157,7 +163,7 @@ class AccountViewModelTest {
     fun init_signedIn_checksTheSessionOnce() = runTest(dispatcher) {
         val authService = FakeAuthService(user = ada)
 
-        AccountViewModel(authService, users)
+        AccountViewModel(authService, users, notifications)
 
         advanceUntilIdle()
         assertEquals(1, authService.refreshes)
@@ -167,7 +173,7 @@ class AccountViewModelTest {
     fun init_accountEndedSinceLastLaunch_showsSignedOutWithoutError() = runTest(dispatcher) {
         val authService = FakeAuthService(user = ada, refresh = { endSession() })
 
-        val viewModel = AccountViewModel(authService, users)
+        val viewModel = AccountViewModel(authService, users, notifications)
 
         advanceUntilIdle()
         assertEquals(AccountUiState(), viewModel.uiState.value)
@@ -177,7 +183,7 @@ class AccountViewModelTest {
     fun init_sessionCheckThrows_keepsUser() = runTest(dispatcher) {
         val authService = FakeAuthService(user = ada, refresh = { error("Firebase unreachable") })
 
-        val viewModel = AccountViewModel(authService, users)
+        val viewModel = AccountViewModel(authService, users, notifications)
 
         advanceUntilIdle()
         assertEquals(AccountUiState(user = ada), viewModel.uiState.value)
@@ -186,7 +192,7 @@ class AccountViewModelTest {
     @Test
     fun sessionEnds_whileScreenOpen_showsSignedOut() = runTest(dispatcher) {
         val authService = FakeAuthService(user = ada)
-        val viewModel = AccountViewModel(authService, users)
+        val viewModel = AccountViewModel(authService, users, notifications)
         advanceUntilIdle()
 
         authService.endSession()
@@ -198,7 +204,7 @@ class AccountViewModelTest {
     fun sessionEnds_duringSignIn_leavesStateToTheSignIn() = runTest(dispatcher) {
         val answer = CompletableDeferred<SignInResult>()
         val authService = FakeAuthService(user = ada, result = { answer.await() })
-        val viewModel = AccountViewModel(authService, users)
+        val viewModel = AccountViewModel(authService, users, notifications)
         viewModel.signIn(AuthProvider.Apple)
         advanceUntilIdle()
 
@@ -211,7 +217,7 @@ class AccountViewModelTest {
     fun clear_viewModelCleared_stopsObserving() = runTest(dispatcher) {
         val authService = FakeAuthService(user = ada)
         val store = ViewModelStore()
-        store.put("account", AccountViewModel(authService, users))
+        store.put("account", AccountViewModel(authService, users, notifications))
 
         store.clear()
 
@@ -222,7 +228,7 @@ class AccountViewModelTest {
     fun init_emulatorOffersTestAccounts_showsThem() {
         val authService = FakeAuthService().apply { testAccounts = TEST_ACCOUNTS }
 
-        val viewModel = AccountViewModel(authService, users)
+        val viewModel = AccountViewModel(authService, users, notifications)
 
         assertEquals(TEST_ACCOUNTS, viewModel.uiState.value.testAccounts)
     }
@@ -230,7 +236,7 @@ class AccountViewModelTest {
     @Test
     fun signInWithTestAccount_succeeds_showsThatAccountAndKeepsTheList() = runTest(dispatcher) {
         val authService = FakeAuthService().apply { testAccounts = TEST_ACCOUNTS }
-        val viewModel = AccountViewModel(authService, users)
+        val viewModel = AccountViewModel(authService, users, notifications)
 
         viewModel.signInWithTestAccount(TEST_ACCOUNTS[1])
         advanceUntilIdle()
@@ -245,7 +251,7 @@ class AccountViewModelTest {
     @Test
     fun signOut_withTestAccounts_offersThemAgain() = runTest(dispatcher) {
         val authService = FakeAuthService(user = ada).apply { testAccounts = TEST_ACCOUNTS }
-        val viewModel = AccountViewModel(authService, users)
+        val viewModel = AccountViewModel(authService, users, notifications)
 
         viewModel.signOut()
         advanceUntilIdle()
@@ -258,7 +264,7 @@ class AccountViewModelTest {
     /** A ViewModel for Ada, whose display name is [saved], once that has loaded. */
     private fun TestScope.signedInWith(saved: String?, authService: FakeAuthService = FakeAuthService(user = ada)): AccountViewModel {
         users.displayName = saved
-        return AccountViewModel(authService, users).also { advanceUntilIdle() }
+        return AccountViewModel(authService, users, notifications).also { advanceUntilIdle() }
     }
 
     private val AccountViewModel.name get() = uiState.value.displayName
@@ -272,7 +278,7 @@ class AccountViewModelTest {
 
     @Test
     fun init_signedOut_asksForNoName() = runTest(dispatcher) {
-        AccountViewModel(FakeAuthService(), users)
+        AccountViewModel(FakeAuthService(), users, notifications)
 
         advanceUntilIdle()
         assertEquals(0, users.nameLoads)
@@ -421,5 +427,48 @@ class AccountViewModelTest {
 
         advanceUntilIdle()
         assertEquals("Grace H.", viewModel.name.saved)
+    }
+
+    // Notifications (RC-41).
+
+    @Test
+    fun uiState_notDecidedAboutNotifications_mentionsThem() = runTest {
+        notifications.choices.value = emptyMap()
+
+        val viewModel = signedInWith(saved = null)
+
+        assertTrue(viewModel.uiState.value.mentionNotifications)
+    }
+
+    @Test
+    fun uiState_decidedOrSignedOut_mentionsNoNotifications() = runTest {
+        notifications.setRecipeUpdates(ada.id, true)
+
+        val viewModels = listOf(signedInWith(saved = null), signedInWith(saved = null, authService = FakeAuthService()))
+
+        assertEquals(listOf(false, false), viewModels.map { it.uiState.value.mentionNotifications })
+    }
+
+    @Test
+    fun dismissNotifications_mentioned_keepsThemOffAndSaysNoMore() = runTest {
+        notifications.choices.value = emptyMap()
+        val viewModel = signedInWith(saved = null)
+
+        viewModel.dismissNotifications()
+        advanceUntilIdle()
+
+        assertEquals(mapOf(ada.id to false), notifications.choices.value)
+        assertFalse(viewModel.uiState.value.mentionNotifications)
+    }
+
+    @Test
+    fun signOut_notificationsMentioned_mentionsThemNoMore() = runTest {
+        notifications.choices.value = emptyMap()
+        val viewModel = signedInWith(saved = null)
+
+        viewModel.signOut()
+        advanceUntilIdle()
+
+        assertFalse(viewModel.uiState.value.mentionNotifications)
     }
 }

@@ -4,6 +4,7 @@ import io.github.rayzordragon.recipecatalog.ApiError
 import io.github.rayzordragon.recipecatalog.ApiErrorCode
 import io.github.rayzordragon.recipecatalog.FieldError
 import io.github.rayzordragon.recipecatalog.Recipe
+import io.github.rayzordragon.recipecatalog.data.FakeDeviceRepository
 import io.github.rayzordragon.recipecatalog.data.FakeRecipeRepository
 import io.github.rayzordragon.recipecatalog.data.FakeUserRepository
 import io.github.rayzordragon.recipecatalog.module
@@ -159,7 +160,7 @@ class RecipeRequestsTest {
     /** The app plus a stand-in route that only calls [receiveValidRecipe], as `POST /recipes` does. */
     private fun testValidation(block: suspend ApplicationTestBuilder.() -> Unit) = testApplication {
         application {
-            module(FakeRecipeRepository(), FakeUserRepository())
+            module(FakeRecipeRepository(), FakeUserRepository(), FakeDeviceRepository())
             routing {
                 post("/validate") {
                     val recipe = call.receiveValidRecipe(id = "a") ?: return@post

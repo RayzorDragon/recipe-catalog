@@ -9,9 +9,11 @@ fun platformModule(
     languageNames: LanguageNames,
     appLanguage: AppLanguage,
     numberFormat: NumberFormat,
+    push: PushNotifications,
 ): Module = module {
     single { authService }
     single { languageNames }
     single { appLanguage }
     single { numberFormat }
+    single { push }
 }

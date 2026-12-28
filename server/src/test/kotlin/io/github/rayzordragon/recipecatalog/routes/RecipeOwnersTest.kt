@@ -1,5 +1,6 @@
 package io.github.rayzordragon.recipecatalog.routes
 
+import io.github.rayzordragon.recipecatalog.data.FakeDeviceRepository
 import io.github.rayzordragon.recipecatalog.data.FakeRecipeRepository
 import io.github.rayzordragon.recipecatalog.data.FakeUserRepository
 import io.github.rayzordragon.recipecatalog.data.sampleRecipes
@@ -26,7 +27,7 @@ class RecipeOwnersTest {
         val recipes = FakeRecipeRepository(sampleRecipes)
         recipes.save(adaRecipe, ownerId = "ada")
         application {
-            module(recipes, FakeUserRepository(), auth = FirebaseAuthConfig(FakeFirebaseKeys.PROJECT_ID, keys))
+            module(recipes, FakeUserRepository(), FakeDeviceRepository(), auth = FirebaseAuthConfig(FakeFirebaseKeys.PROJECT_ID, keys))
             routing {
                 requireSignIn {
                     post("/owner-only/{id}") {

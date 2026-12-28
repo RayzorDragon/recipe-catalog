@@ -2,6 +2,7 @@ package io.github.rayzordragon.recipecatalog.routes
 
 import io.github.rayzordragon.recipecatalog.ApiError
 import io.github.rayzordragon.recipecatalog.DisplayName
+import io.github.rayzordragon.recipecatalog.data.FakeDeviceRepository
 import io.github.rayzordragon.recipecatalog.data.FakeRecipeRepository
 import io.github.rayzordragon.recipecatalog.data.FakeUserRepository
 import io.github.rayzordragon.recipecatalog.module
@@ -23,7 +24,7 @@ class DisplayNameRouteTest {
     private val users = FakeUserRepository()
 
     private fun testApp(block: suspend (HttpClient) -> Unit) = testApplication {
-        application { module(FakeRecipeRepository(), users, auth = FirebaseAuthConfig(FakeFirebaseKeys.PROJECT_ID, keys)) }
+        application { module(FakeRecipeRepository(), users, FakeDeviceRepository(), auth = FirebaseAuthConfig(FakeFirebaseKeys.PROJECT_ID, keys)) }
         block(createClient { install(ContentNegotiation) { json() } })
     }
 

@@ -2,6 +2,7 @@ package io.github.rayzordragon.recipecatalog.routes
 
 import io.github.rayzordragon.recipecatalog.ApiError
 import io.github.rayzordragon.recipecatalog.ApiErrorCode
+import io.github.rayzordragon.recipecatalog.data.FakeDeviceRepository
 import io.github.rayzordragon.recipecatalog.data.FakeRecipeRepository
 import io.github.rayzordragon.recipecatalog.data.FakeUserRepository
 import io.github.rayzordragon.recipecatalog.data.sampleRecipes
@@ -23,7 +24,7 @@ class RateLimitsTest {
     private fun testApp(config: RateLimitConfig = behindCloudflare, block: suspend ApplicationTestBuilder.() -> Unit) =
         testApplication {
             application {
-                module(FakeRecipeRepository(sampleRecipes), FakeUserRepository(), config)
+                module(FakeRecipeRepository(sampleRecipes), FakeUserRepository(), FakeDeviceRepository(), config)
                 routing {
                     rateLimitWrites {
                         post("/write") { call.respondText("saved") }

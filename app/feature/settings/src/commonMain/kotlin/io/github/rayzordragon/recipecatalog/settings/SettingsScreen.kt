@@ -11,18 +11,23 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import io.github.rayzordragon.recipecatalog.data.ThemeMode
 import io.github.rayzordragon.recipecatalog.designsystem.BackButton
@@ -36,6 +41,12 @@ import recipecatalog.app.feature.settings.generated.resources.settings_language_
 import recipecatalog.app.feature.settings.generated.resources.settings_language_open_hint
 import recipecatalog.app.feature.settings.generated.resources.settings_language_open_steps
 import recipecatalog.app.feature.settings.generated.resources.settings_language_phone
+import recipecatalog.app.feature.settings.generated.resources.settings_notifications
+import recipecatalog.app.feature.settings.generated.resources.settings_notifications_blocked
+import recipecatalog.app.feature.settings.generated.resources.settings_notifications_open_phone
+import recipecatalog.app.feature.settings.generated.resources.settings_notifications_signed_out
+import recipecatalog.app.feature.settings.generated.resources.settings_recipe_updates
+import recipecatalog.app.feature.settings.generated.resources.settings_recipe_updates_hint
 import recipecatalog.app.feature.settings.generated.resources.settings_theme_dark
 import recipecatalog.app.feature.settings.generated.resources.settings_theme_light
 import recipecatalog.app.feature.settings.generated.resources.settings_theme_system
@@ -44,7 +55,8 @@ import recipecatalog.app.feature.settings.generated.resources.settings_title
 /**
  * App settings. Appearance: follow the phone, or always light or dark
  * (RC-57). Language, once the app has more than one: opens the phone's
- * setting, or offers the languages on older Android (RC-66).
+ * setting, or offers the languages on older Android (RC-66). Notifications:
+ * which ones the signed-in user gets on this phone (RC-41).
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -54,6 +66,8 @@ fun SettingsScreen(
     onThemeModeSelect: (ThemeMode) -> Unit = {},
     onLanguageSelect: (tag: String?) -> Unit = {},
     onOpenLanguageSettings: () -> Unit = {},
+    onRecipeUpdatesChange: (Boolean) -> Unit = {},
+    onOpenNotificationSettings: () -> Unit = {},
 ) {
     Scaffold(
         topBar = {
@@ -86,6 +100,19 @@ fun SettingsScreen(
                 when (language) {
                     is LanguageSetting.InPhoneSettings -> PhoneLanguageSetting(language.opensLanguagePage, onOpenLanguageSettings)
                     is LanguageSetting.Picker -> LanguageOptions(language, onLanguageSelect)
+                }
+            }
+            uiState.notifications?.let { notifications ->
+                Spacer(Modifier.height(MaterialTheme.spacing.medium))
+                SectionHeading(Res.string.settings_notifications)
+                when (notifications) {
+                    NotificationSetting.SignedOut -> Text(
+                        stringResource(Res.string.settings_notifications_signed_out),
+                        modifier = Modifier.padding(horizontal = MaterialTheme.spacing.medium, vertical = MaterialTheme.spacing.small),
+                        style = MaterialTheme.typography.bodyLarge,
+                    )
+                    is NotificationSetting.Choices ->
+                        NotificationChoices(notifications, onRecipeUpdatesChange, onOpenNotificationSettings)
                 }
             }
         }
@@ -135,6 +162,42 @@ private fun LanguageOptions(picker: LanguageSetting.Picker, onSelect: (tag: Stri
         )
         picker.languages.forEach { language ->
             RadioOption(language.name, selected = picker.chosen == language.tag, onClick = { onSelect(language.tag) })
+        }
+    }
+}
+
+/** The "Recipe updates" switch, and a way to the phone's settings when those keep it from working. */
+@Composable
+private fun NotificationChoices(choices: NotificationSetting.Choices, onChange: (Boolean) -> Unit, onOpenPhoneSettings: () -> Unit) {
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .toggleable(value = choices.recipeUpdates, onValueChange = onChange, role = Role.Switch)
+            .padding(horizontal = MaterialTheme.spacing.medium, vertical = MaterialTheme.spacing.small),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Column(Modifier.weight(1f).padding(end = MaterialTheme.spacing.medium)) {
+            Text(stringResource(Res.string.settings_recipe_updates), style = MaterialTheme.typography.bodyLarge)
+            Text(
+                stringResource(Res.string.settings_recipe_updates_hint),
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+        Switch(checked = choices.recipeUpdates, onCheckedChange = null)
+    }
+    if (choices.blocked) {
+        Column(Modifier.padding(horizontal = MaterialTheme.spacing.medium)) {
+            Text(
+                stringResource(Res.string.settings_notifications_blocked),
+                // Read out by TalkBack and VoiceOver as soon as it appears.
+                Modifier.semantics { liveRegion = LiveRegionMode.Polite },
+                color = MaterialTheme.colorScheme.error,
+                style = MaterialTheme.typography.bodyMedium,
+            )
+            OutlinedButton(onClick = onOpenPhoneSettings) {
+                Text(stringResource(Res.string.settings_notifications_open_phone))
+            }
         }
     }
 }

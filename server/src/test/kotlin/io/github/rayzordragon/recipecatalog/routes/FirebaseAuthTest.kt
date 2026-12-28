@@ -1,6 +1,7 @@
 package io.github.rayzordragon.recipecatalog.routes
 
 import com.auth0.jwt.algorithms.Algorithm
+import io.github.rayzordragon.recipecatalog.data.FakeDeviceRepository
 import io.github.rayzordragon.recipecatalog.data.FakeRecipeRepository
 import io.github.rayzordragon.recipecatalog.data.FakeUserRepository
 import io.github.rayzordragon.recipecatalog.data.sampleRecipes
@@ -30,7 +31,7 @@ class FirebaseAuthTest {
         block: suspend ApplicationTestBuilder.() -> Unit,
     ) = testApplication {
         application {
-            module(FakeRecipeRepository(sampleRecipes), FakeUserRepository(), rateLimits, auth)
+            module(FakeRecipeRepository(sampleRecipes), FakeUserRepository(), FakeDeviceRepository(), rateLimits, auth)
             routing {
                 requireSignIn {
                     post("/guarded") { call.respondText("saved by ${call.firebaseUser.uid}") }

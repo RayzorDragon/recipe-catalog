@@ -36,6 +36,13 @@ deploy/nas/images/
 app/androidApp/google-services.json
 app/iosApp/iosApp/GoogleService-Info.plist
 
+# A developer's own server address for iOS Debug builds (Android's is in local.properties)
+app/iosApp/Configuration/Local.xcconfig
+
+# The server's key for sending notifications (RC-41)
+deploy/nas/secrets/
+deploy/dev/secrets/
+
 # Firebase CLI logs (deploy/dev/firebase, RC-122)
 firebase-debug.log
 firebase-debug.*.log

@@ -5,6 +5,7 @@ import androidx.lifecycle.viewModelScope
 import io.github.rayzordragon.recipecatalog.FieldError
 import io.github.rayzordragon.recipecatalog.data.DataError
 import io.github.rayzordragon.recipecatalog.data.DataException
+import io.github.rayzordragon.recipecatalog.data.NotificationRepository
 import io.github.rayzordragon.recipecatalog.data.UserRepository
 import io.github.rayzordragon.recipecatalog.displayNameError
 import io.github.rayzordragon.recipecatalog.displayNameMessage
@@ -30,6 +31,7 @@ import kotlin.coroutines.cancellation.CancellationException
  * @property testAccounts the Auth Emulator accounts to offer when signed out;
  *   only in a debug build started with the emulator flag (RC-122).
  * @property displayName the signed-in user's display name (RC-129); empty when signed out.
+ * @property mentionNotifications the signed-in user hasn't decided about notifications on this phone yet (RC-41).
  */
 data class AccountUiState(
     val user: AuthUser? = null,
@@ -37,6 +39,7 @@ data class AccountUiState(
     val error: SignInError? = null,
     val testAccounts: List<TestAccount> = emptyList(),
     val displayName: DisplayNameUiState = DisplayNameUiState(),
+    val mentionNotifications: Boolean = false,
 )
 
 /**
@@ -71,6 +74,7 @@ enum class SignInError { NoConnection, Failed }
 class AccountViewModel(
     private val authService: AuthService,
     private val users: UserRepository,
+    private val notifications: NotificationRepository,
 ) : ViewModel() {
 
     private val testAccounts = authService.testAccounts
@@ -81,12 +85,15 @@ class AccountViewModel(
     private var nameOwnerId: String? = null
     private var nameRequest: Job? = null
 
+    /** Follows whether that user has decided about notifications. */
+    private var notificationChoice: Job? = null
+
     // Follows the session, so the screen shows signed out when Firebase ends it.
     // A sign-in or sign-out under way sets the state itself when it finishes.
     private val userSubscription = authService.observeUser { user ->
         if (!_uiState.value.busy) {
             _uiState.update { it.copy(user = user) }
-            followNameOf(user)
+            followUser(user)
         }
     }
 
@@ -133,7 +140,7 @@ class AccountViewModel(
                     SignInResult.Failed -> it.copy(busy = false, error = SignInError.Failed)
                 }
             }
-            followNameOf(_uiState.value.user)
+            followUser(_uiState.value.user)
         }
     }
 
@@ -150,17 +157,44 @@ class AccountViewModel(
                 // Firebase has already dropped the session; nothing to show.
             }
             _uiState.value = AccountUiState(testAccounts = testAccounts)
-            followNameOf(null)
+            followUser(null)
         }
     }
 
-    /** Drops one user's display name and loads the next one's when someone else signs in, or no one is. */
-    private fun followNameOf(user: AuthUser?) {
+    /** Drops what belongs to one user and loads the next one's when someone else signs in, or no one is. */
+    private fun followUser(user: AuthUser?) {
         if (user?.id == nameOwnerId) return
         nameOwnerId = user?.id
         nameRequest?.cancel()
         updateName { DisplayNameUiState() }
+        followNotificationChoiceOf(user)
         if (user != null) loadDisplayName()
+    }
+
+    private fun followNotificationChoiceOf(user: AuthUser?) {
+        notificationChoice?.cancel()
+        _uiState.update { it.copy(mentionNotifications = false) }
+        if (user == null) return
+        notificationChoice = viewModelScope.launch {
+            notifications.recipeUpdates(user.id).collect { choice ->
+                _uiState.update { it.copy(mentionNotifications = choice == null) }
+            }
+        }
+    }
+
+    /** The user has seen that there are notifications: they stay off, and the screen won't mention them again. */
+    fun dismissNotifications() {
+        val userId = _uiState.value.user?.id ?: return
+        if (!_uiState.value.mentionNotifications) return
+        viewModelScope.launch {
+            try {
+                notifications.setRecipeUpdates(userId, false)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                // The file couldn't be written: the screen mentions them again.
+            }
+        }
     }
 
     /** Fetches the display name, at first and after a failed try. */

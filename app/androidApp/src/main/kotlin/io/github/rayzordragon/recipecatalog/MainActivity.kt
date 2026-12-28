@@ -1,6 +1,7 @@
 package io.github.rayzordragon.recipecatalog
 
 import android.content.Context
+import android.content.Intent
 import android.content.pm.PackageManager
 import android.os.Build
 import android.os.Bundle
@@ -39,6 +40,9 @@ class MainActivity : ComponentActivity() {
             recreate()
         }
 
+        // From a tapped notification (RC-41); an activity created again has opened it already.
+        if (savedInstanceState == null) push.handleIntent(intent)
+
         // Ask once, before the first request goes out. On recreation (rotation
         // while the dialog is open) the pending result still calls showApp().
         if (savedInstanceState == null && needsLocalNetworkPermission()) {
@@ -47,6 +51,14 @@ class MainActivity : ComponentActivity() {
             showApp()
         }
     }
+
+    /** A notification tapped while the app is open. */
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        push.handleIntent(intent)
+    }
+
+    private val push get() = (application as RecipeCatalogApplication).push
 
     private fun showApp() {
         val authService = (application as RecipeCatalogApplication).authService
@@ -65,6 +77,7 @@ class MainActivity : ComponentActivity() {
                 languageNames = AndroidLanguageNames(),
                 appLanguage = (application as RecipeCatalogApplication).appLanguage,
                 numberFormat = AndroidNumberFormat(applicationContext),
+                push = push,
             )
         }
     }

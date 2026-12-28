@@ -1,3 +1,5 @@
 <resources>
     <string name="app_name">Recipe Catalog</string>
+    <!-- Name of the kind of notification in the phone’s settings for this app. The Settings screen has a switch with the same name; translate both the same way. -->
+    <string name="notification_channel_recipe_updates">Recipe updates</string>
 </resources>
