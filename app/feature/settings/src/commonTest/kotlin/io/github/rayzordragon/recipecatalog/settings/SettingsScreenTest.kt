@@ -5,6 +5,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertIsNotSelected
 import androidx.compose.ui.test.assertIsOff
 import androidx.compose.ui.test.assertIsOn
@@ -18,6 +19,7 @@ import io.github.rayzordragon.recipecatalog.testing.AtTextScale
 import io.github.rayzordragon.recipecatalog.testing.LARGEST_SUPPORTED_TEXT_SCALE
 import io.github.rayzordragon.recipecatalog.testing.ScreenTest
 import io.github.rayzordragon.recipecatalog.testing.assertNoTextCutOff
+import io.github.rayzordragon.recipecatalog.data.DataError
 import io.github.rayzordragon.recipecatalog.data.ThemeMode
 import io.github.rayzordragon.recipecatalog.platform.LanguageLabel
 import io.github.rayzordragon.recipecatalog.testing.setContentInLongerText
@@ -28,6 +30,11 @@ import recipecatalog.app.designsystem.generated.resources.Res as SharedRes
 import recipecatalog.app.designsystem.generated.resources.navigate_back
 import recipecatalog.app.feature.settings.generated.resources.Res
 import recipecatalog.app.feature.settings.generated.resources.settings_appearance
+import recipecatalog.app.feature.settings.generated.resources.settings_email_error_network
+import recipecatalog.app.feature.settings.generated.resources.settings_email_error_server
+import recipecatalog.app.feature.settings.generated.resources.settings_email_recipe_updates
+import recipecatalog.app.feature.settings.generated.resources.settings_email_recipe_updates_hint
+import recipecatalog.app.feature.settings.generated.resources.settings_email_retry
 import recipecatalog.app.feature.settings.generated.resources.settings_language
 import recipecatalog.app.feature.settings.generated.resources.settings_language_open
 import recipecatalog.app.feature.settings.generated.resources.settings_language_open_hint
@@ -220,6 +227,12 @@ class SettingsScreenTest : ScreenTest() {
         NotificationSetting.Choices(recipeUpdates = false),
         NotificationSetting.Choices(recipeUpdates = true),
         NotificationSetting.Choices(recipeUpdates = true, blocked = true),
+        NotificationSetting.Choices(recipeUpdates = false, email = EmailSetting.Choice(on = true, address = "ada@example.com")),
+        NotificationSetting.Choices(
+            recipeUpdates = false,
+            email = EmailSetting.Choice(on = false, address = "ada@example.com", error = DataError.Network),
+        ),
+        NotificationSetting.Choices(recipeUpdates = false, email = EmailSetting.LoadFailed(DataError.Server)),
     )
 
     @Test
@@ -291,5 +304,67 @@ class SettingsScreenTest : ScreenTest() {
             setting = it
             screen.assertTextFits()
         }
+    }
+
+    // By email (RC-42).
+
+    private fun withEmail(email: EmailSetting?) = SettingsUiState(notifications = NotificationSetting.Choices(recipeUpdates = true, email = email))
+
+    @Test
+    fun emailSwitch_tapped_reportsTheNewChoice() = runComposeUiTest {
+        val changes = mutableListOf<Boolean>()
+        setContent {
+            SettingsScreen(
+                withEmail(EmailSetting.Choice(on = false, address = "ada@example.com")),
+                onBack = {},
+                onRecipeUpdateEmailsChange = { changes += it },
+            )
+        }
+
+        onNodeWithText(getString(Res.string.settings_email_recipe_updates)).performScrollTo().assertIsOff().performClick()
+
+        assertEquals(listOf(true), changes)
+        onNodeWithText(getString(Res.string.settings_email_recipe_updates_hint, "ada@example.com")).assertExists()
+    }
+
+    @Test
+    fun emailSwitch_saving_cannotBeTapped() = runComposeUiTest {
+        setContent {
+            SettingsScreen(withEmail(EmailSetting.Choice(on = true, address = "ada@example.com", saving = true)), onBack = {})
+        }
+
+        onNodeWithText(getString(Res.string.settings_email_recipe_updates)).assertIsOn().assertIsNotEnabled()
+    }
+
+    @Test
+    fun emailSwitch_saveFailed_saysWhy() = runComposeUiTest {
+        setContent {
+            SettingsScreen(
+                withEmail(EmailSetting.Choice(on = false, address = "ada@example.com", error = DataError.Network)),
+                onBack = {},
+            )
+        }
+
+        onNodeWithText(getString(Res.string.settings_email_error_network)).performScrollTo().assertIsDisplayed()
+    }
+
+    @Test
+    fun emailSetting_loadFailed_offersToTryAgain() = runComposeUiTest {
+        var retries = 0
+        setContent {
+            SettingsScreen(withEmail(EmailSetting.LoadFailed(DataError.Server)), onBack = {}, onRetryEmails = { retries++ })
+        }
+
+        onNodeWithText(getString(Res.string.settings_email_retry)).performScrollTo().performClick()
+
+        assertEquals(1, retries)
+        onNodeWithText(getString(Res.string.settings_email_error_server)).assertExists()
+    }
+
+    @Test
+    fun emailSetting_notOffered_showsNoSwitch() = runComposeUiTest {
+        setContent { SettingsScreen(withEmail(null), onBack = {}) }
+
+        onNodeWithText(getString(Res.string.settings_email_recipe_updates)).assertDoesNotExist()
     }
 }

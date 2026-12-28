@@ -16,5 +16,5 @@ class FakeDeviceRepository : DeviceRepository {
         owners -= token
     }
 
-    override suspend fun claimUpdateNotices(recipeId: String) = notices.remove(recipeId).orEmpty()
+    override suspend fun claimUpdateNotices(recipeId: String, byEmail: Boolean) = notices.remove(recipeId).orEmpty()
 }

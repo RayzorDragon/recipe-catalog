@@ -13,7 +13,7 @@ A recipe catalog app for **Android and iOS**, built with **Kotlin Multiplatform*
 | Shared UI | Compose Multiplatform, Material 3 |
 | Platforms | Android, iOS (shared UI), JVM server |
 | Backend | Ktor (Netty) |
-| Notifications | Firebase Cloud Messaging, which delivers to iPhones through APNs |
+| Notifications | Firebase Cloud Messaging, which delivers to iPhones through APNs; emails through Resend |
 | Sign-in | Firebase Authentication with Sign in with Apple and Google (native SDKs per platform) |
 | Build | Gradle with Kotlin DSL and a version catalog |
 | CI | GitHub Actions: tests and Android build on Linux, iOS tests on macOS |
@@ -103,6 +103,7 @@ It reads its config from the environment and keeps no state of its own:
 | `LOG_LEVEL` | Log level (default `INFO`) |
 | `FIREBASE_PROJECT_ID` | Firebase project whose sign-in tokens are accepted on routes that change data (default: none, so those routes answer 401; reads always work) |
 | `FCM_CREDENTIALS` | Key file of the account that sends notifications, or `default` for the account the server runs as (default: none, so no notifications; see [docs/push-notifications-setup.md](docs/push-notifications-setup.md)) |
+| `RESEND_API_KEY`, `EMAIL_FROM`, `PUBLIC_URL` | Resend key, sender and the server's public address, for notifications by email (default: none, so no emails; all three are needed, see [docs/email-setup.md](docs/email-setup.md)) |
 | `CLIENT_IP_HEADER` | Header the proxy in front puts the client's address in, e.g. `CF-Connecting-IP`; rate limits count per address (default: none, use the connection's address). Set it only when that proxy is the only way in |
 
 To build it locally:

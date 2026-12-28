@@ -52,16 +52,18 @@ name: Settings - test cook - turns recipe updates on then off
     optional: true
     label: "Allow notifications if the phone asks"
 - runFlow:
-    file: subflows/assertRecipeUpdates.yaml
+    file: subflows/assertSwitch.yaml
     env:
+      SWITCH: "Recipe updates"
       ON: "true"
 - assertNotVisible: "Open phone settings"
 - takeScreenshot: recipeUpdatesOn
 
 - tapOn: "Recipe updates.*"
 - runFlow:
-    file: subflows/assertRecipeUpdates.yaml
+    file: subflows/assertSwitch.yaml
     env:
+      SWITCH: "Recipe updates"
       ON: "false"
 
 - tapOn: "Back"

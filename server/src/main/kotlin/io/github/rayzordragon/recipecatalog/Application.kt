@@ -2,9 +2,11 @@ package io.github.rayzordragon.recipecatalog
 
 import io.github.rayzordragon.recipecatalog.data.DatabaseConfig
 import io.github.rayzordragon.recipecatalog.data.DeviceRepository
+import io.github.rayzordragon.recipecatalog.data.EmailRepository
 import io.github.rayzordragon.recipecatalog.data.FolderImageStore
 import io.github.rayzordragon.recipecatalog.data.ImageStore
 import io.github.rayzordragon.recipecatalog.data.PostgresDeviceRepository
+import io.github.rayzordragon.recipecatalog.data.PostgresEmailRepository
 import io.github.rayzordragon.recipecatalog.data.PostgresRecipeRepository
 import io.github.rayzordragon.recipecatalog.data.PostgresUserRepository
 import io.github.rayzordragon.recipecatalog.data.RecipeRepository
@@ -17,6 +19,9 @@ import io.github.rayzordragon.recipecatalog.routes.installFirebaseAuth
 import io.github.rayzordragon.recipecatalog.routes.installRateLimits
 import io.github.rayzordragon.recipecatalog.routes.installRequestLogging
 import io.github.rayzordragon.recipecatalog.routes.serverRoutes
+import io.github.rayzordragon.recipecatalog.routes.unsubscribeRoutes
+import io.github.rayzordragon.recipecatalog.service.EmailConfig
+import io.github.rayzordragon.recipecatalog.service.EmailOutbox
 import io.github.rayzordragon.recipecatalog.service.FcmPushSender
 import io.github.rayzordragon.recipecatalog.service.PushSender
 import io.github.rayzordragon.recipecatalog.service.RecipeUpdateNotifier
@@ -43,6 +48,8 @@ fun main() {
             FirebaseAuthConfig.fromEnvironment(),
             FolderImageStore.fromEnvironment(),
             FcmPushSender.fromEnvironment(),
+            PostgresEmailRepository(dataSource),
+            EmailConfig.fromEnvironment(),
         )
     }.start(wait = true)
 }
@@ -66,6 +73,8 @@ fun Application.module(
     auth: FirebaseAuthConfig = FirebaseAuthConfig(projectId = null),
     images: ImageStore? = null,
     push: PushSender? = null,
+    emails: EmailRepository? = null,
+    emailConfig: EmailConfig? = null,
 ) {
     install(ContentNegotiation) {
         json()
@@ -75,6 +84,11 @@ fun Application.module(
     installRateLimits(rateLimits)
     installFirebaseAuth(auth)
     // The application's scope: sending outlives the request, and stops with the server.
-    val notifier = RecipeUpdateNotifier(devices, push, scope = this)
-    routing { serverRoutes(recipes, users, devices, images, auth, notifier) }
+    val outbox = if (emails != null && emailConfig != null) EmailOutbox(emails, emailConfig).also { it.start(this) } else null
+    val notifier = RecipeUpdateNotifier(devices, push, outbox, scope = this)
+    routing {
+        serverRoutes(recipes, users, devices, images, auth, notifier, emails.takeIf { outbox != null })
+        // Also while emails are off: links in the ones already sent keep working.
+        if (emails != null) unsubscribeRoutes(emails)
+    }
 }

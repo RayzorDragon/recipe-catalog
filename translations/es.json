@@ -190,6 +190,21 @@
       "text": "Tu sesión terminó. Cierra sesión y vuelve a iniciarla.",
       "status": "needs review"
     },
+    "account/account_notifications": {
+      "english": "Want to know when someone edits a recipe that one of yours uses? Turn on “Recipe updates” in Settings.",
+      "text": "¿Quieres saber cuándo alguien edita una receta que usa una de las tuyas? Activa “Actualizaciones de recetas” en Configuración.",
+      "status": "needs review"
+    },
+    "account/account_notifications_open_settings": {
+      "english": "Open Settings",
+      "text": "Abrir Configuración",
+      "status": "needs review"
+    },
+    "account/account_notifications_dismiss": {
+      "english": "Not now",
+      "text": "Ahora no",
+      "status": "needs review"
+    },
     "recipes/recipe_list_title": {
       "english": "Recipes",
       "text": "Recetas",
@@ -1595,21 +1610,6 @@
       "text": "Igual que el teléfono",
       "status": "needs review"
     },
-    "account/account_notifications": {
-      "english": "Want to know when someone edits a recipe that one of yours uses? Turn on “Recipe updates” in Settings.",
-      "text": "¿Quieres saber cuándo alguien edita una receta que usa una de las tuyas? Activa “Actualizaciones de recetas” en Configuración.",
-      "status": "needs review"
-    },
-    "account/account_notifications_open_settings": {
-      "english": "Open Settings",
-      "text": "Abrir Configuración",
-      "status": "needs review"
-    },
-    "account/account_notifications_dismiss": {
-      "english": "Not now",
-      "text": "Ahora no",
-      "status": "needs review"
-    },
     "settings/settings_notifications": {
       "english": "Notifications",
       "text": "Notificaciones",
@@ -1638,6 +1638,31 @@
     "settings/settings_notifications_open_phone": {
       "english": "Open phone settings",
       "text": "Abrir configuración del teléfono",
+      "status": "needs review"
+    },
+    "settings/settings_email_recipe_updates": {
+      "english": "Email me recipe updates",
+      "text": "Recibir actualizaciones de recetas por email",
+      "status": "needs review"
+    },
+    "settings/settings_email_recipe_updates_hint": {
+      "english": "Sent to %1$s, whichever phone you use",
+      "text": "Se envían a %1$s, sin importar qué teléfono uses",
+      "status": "needs review"
+    },
+    "settings/settings_email_error_network": {
+      "english": "Couldn’t reach the server. Check your connection and try again.",
+      "text": "No se pudo conectar con el servidor. Revisa tu conexión y vuelve a intentarlo.",
+      "status": "needs review"
+    },
+    "settings/settings_email_error_server": {
+      "english": "Something went wrong on our side. Try again later.",
+      "text": "Algo salió mal de nuestra parte. Vuelve a intentarlo más tarde.",
+      "status": "needs review"
+    },
+    "settings/settings_email_retry": {
+      "english": "Try again",
+      "text": "Reintentar",
       "status": "needs review"
     }
   }

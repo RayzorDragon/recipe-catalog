@@ -1,4 +1,4 @@
-# Checks that the "Recipe updates" switch in Settings is on (env ON: "true") or
+# Checks that the switch called SWITCH in Settings is on (env ON: "true") or
 # off (ON: "false"). The whole row is the switch: Android reports the row itself
 # as checked, iOS an element with the row's text. `checked` takes no variable,
 # so each case is written out.
@@ -13,9 +13,9 @@ appId: ${APP_ID || 'io.github.rayzordragon.recipecatalog'}
           visible:
             checked: true
             containsDescendants:
-              - "Recipe updates"
+              - "${SWITCH}"
           timeout: 15000
-          label: "Recipe updates is on"
+          label: "${SWITCH} is on"
 - runFlow:
     when:
       platform: iOS
@@ -23,10 +23,10 @@ appId: ${APP_ID || 'io.github.rayzordragon.recipecatalog'}
     commands:
       - extendedWaitUntil:
           visible:
-            text: "Recipe updates.*"
+            text: "${SWITCH}.*"
             checked: true
           timeout: 15000
-          label: "Recipe updates is on"
+          label: "${SWITCH} is on"
 - runFlow:
     when:
       platform: Android
@@ -37,9 +37,9 @@ appId: ${APP_ID || 'io.github.rayzordragon.recipecatalog'}
           notVisible:
             checked: true
             containsDescendants:
-              - "Recipe updates"
+              - "${SWITCH}"
           timeout: 15000
-          label: "Recipe updates is off"
+          label: "${SWITCH} is off"
 - runFlow:
     when:
       platform: iOS
@@ -47,7 +47,7 @@ appId: ${APP_ID || 'io.github.rayzordragon.recipecatalog'}
     commands:
       - extendedWaitUntil:
           visible:
-            text: "Recipe updates.*"
+            text: "${SWITCH}.*"
             checked: false
           timeout: 15000
-          label: "Recipe updates is off"
+          label: "${SWITCH} is off"

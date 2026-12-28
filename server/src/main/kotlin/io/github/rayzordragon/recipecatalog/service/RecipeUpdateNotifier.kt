@@ -9,25 +9,30 @@ import kotlinx.coroutines.launch
 import org.slf4j.LoggerFactory
 
 /**
- * Tells people that a recipe theirs use as an ingredient was edited (RC-41).
+ * Tells people that a recipe theirs use as an ingredient was edited, on their
+ * phones (RC-41) and by email (RC-42), whichever they turned on.
  *
- * @param push null when notifications aren't set up: then nothing happens.
+ * @param push null when notifications to phones aren't set up: then none are sent.
+ * @param emails null when emails aren't set up, likewise.
  * @param scope where sending runs, so a save doesn't wait for it. On Cloud Run
  *   that needs CPU outside requests ("instance-based billing").
  */
 class RecipeUpdateNotifier(
     private val devices: DeviceRepository,
     private val push: PushSender?,
+    private val emails: EmailOutbox?,
     private val scope: CoroutineScope,
 ) {
     private val log = LoggerFactory.getLogger("io.github.rayzordragon.recipecatalog.Push")
 
     /** Call after the owner edited recipe [id], now called [title]. Returns at once. */
     fun recipeEdited(id: String, title: String): Job? {
-        if (push == null) return null
+        if (push == null && emails == null) return null
         return scope.launch {
             try {
-                devices.claimUpdateNotices(id).forEach { send(push, it, id, title) }
+                val notices = devices.claimUpdateNotices(id, byEmail = emails != null)
+                emails?.wake()
+                if (push != null) notices.forEach { send(push, it, id, title) }
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {

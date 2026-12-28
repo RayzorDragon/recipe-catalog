@@ -1,5 +1,7 @@
 package io.github.rayzordragon.recipecatalog.settings
 
+import io.github.rayzordragon.recipecatalog.EmailSettings
+import io.github.rayzordragon.recipecatalog.data.DataError
 import io.github.rayzordragon.recipecatalog.data.ThemeMode
 import io.github.rayzordragon.recipecatalog.platform.AppLanguage
 import io.github.rayzordragon.recipecatalog.platform.AuthUser
@@ -10,6 +12,7 @@ import io.github.rayzordragon.recipecatalog.platform.LanguageLabel
 import io.github.rayzordragon.recipecatalog.testing.FakeNotificationRepository
 import io.github.rayzordragon.recipecatalog.testing.FakePushNotifications
 import io.github.rayzordragon.recipecatalog.testing.FakeSettingsRepository
+import io.github.rayzordragon.recipecatalog.testing.FakeUserRepository
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -126,7 +129,8 @@ class SettingsViewModelTest {
         authService: FakeAuthService = FakeAuthService(),
         notifications: FakeNotificationRepository = FakeNotificationRepository(),
         push: FakePushNotifications = FakePushNotifications(),
-    ) = SettingsViewModel(settings, appLanguage, FakeLanguageNames(), authService, notifications, push)
+        users: FakeUserRepository = FakeUserRepository(),
+    ) = SettingsViewModel(settings, appLanguage, FakeLanguageNames(), authService, notifications, push, users)
 
     private suspend fun SettingsViewModel.notifications() = uiState.first { it.themeMode != null }.notifications
 
@@ -243,5 +247,105 @@ class SettingsViewModelTest {
         viewModel.openNotificationSettings()
 
         assertEquals(1, push.phoneSettingsOpened)
+    }
+
+    // By email (RC-42).
+
+    private val adasAddress = "ada@example.com"
+    private val users = FakeUserRepository().apply { emails = EmailSettings(recipeUpdates = false, address = adasAddress) }
+
+    private suspend fun SettingsViewModel.email() = (notifications() as NotificationSetting.Choices).email
+
+    @Test
+    fun uiState_serverSendsEmails_showsTheChoiceAndAddress() = runTest {
+        val viewModel = settingsViewModel(authService = FakeAuthService(ada), users = users)
+
+        val email = viewModel.email()
+
+        assertEquals(EmailSetting.Choice(on = false, address = adasAddress), email)
+    }
+
+    @Test
+    fun uiState_noEmailsOrNoAddress_offersNone() = runTest {
+        val offers = listOf(null, EmailSettings()).map { FakeUserRepository().apply { emails = it } }
+
+        val shown = offers.map { settingsViewModel(authService = FakeAuthService(ada), users = it).email() }
+
+        assertEquals(listOf(null, null), shown)
+    }
+
+    @Test
+    fun uiState_signedOut_asksForNoEmailSettings() = runTest {
+        settingsViewModel(users = users).refreshEmails()
+
+        assertEquals(0, users.emailLoads)
+    }
+
+    @Test
+    fun setRecipeUpdateEmails_on_savesAndShowsIt() = runTest {
+        val viewModel = settingsViewModel(authService = FakeAuthService(ada), users = users)
+
+        viewModel.setRecipeUpdateEmails(true)
+
+        assertEquals(listOf(true), users.emailSaves)
+        assertEquals(EmailSetting.Choice(on = true, address = adasAddress), viewModel.email())
+    }
+
+    @Test
+    fun setRecipeUpdateEmails_tappedAgainWhileSaving_savesOnce() = runTest {
+        val viewModel = settingsViewModel(authService = FakeAuthService(ada), users = users)
+        val answered = CompletableDeferred<Unit>()
+        users.beforeAnswer = { answered.await() }
+
+        viewModel.setRecipeUpdateEmails(true)
+        viewModel.setRecipeUpdateEmails(false)
+
+        assertEquals(listOf(true), users.emailSaves)
+        assertEquals(EmailSetting.Choice(on = true, address = adasAddress, saving = true), viewModel.email())
+        answered.complete(Unit)
+    }
+
+    @Test
+    fun setRecipeUpdateEmails_saveFails_goesBackAndSaysWhy() = runTest {
+        val viewModel = settingsViewModel(authService = FakeAuthService(ada), users = users)
+        users.error = DataError.Network
+
+        viewModel.setRecipeUpdateEmails(true)
+
+        assertEquals(EmailSetting.Choice(on = false, address = adasAddress, error = DataError.Network), viewModel.email())
+    }
+
+    @Test
+    fun refreshEmails_unsubscribedByLink_showsItOff() = runTest {
+        users.emails = EmailSettings(recipeUpdates = true, address = adasAddress)
+        val viewModel = settingsViewModel(authService = FakeAuthService(ada), users = users)
+        users.emails = EmailSettings(recipeUpdates = false, address = adasAddress)
+
+        viewModel.refreshEmails()
+
+        assertEquals(EmailSetting.Choice(on = false, address = adasAddress), viewModel.email())
+    }
+
+    @Test
+    fun refreshEmails_afterFailedLoad_loadsIt() = runTest {
+        users.error = DataError.Server
+        val viewModel = settingsViewModel(authService = FakeAuthService(ada), users = users)
+        val before = viewModel.email()
+        users.error = null
+
+        viewModel.refreshEmails()
+
+        assertEquals(EmailSetting.LoadFailed(DataError.Server), before)
+        assertEquals(EmailSetting.Choice(on = false, address = adasAddress), viewModel.email())
+    }
+
+    @Test
+    fun refreshEmails_failsLater_keepsWhatWasLoaded() = runTest {
+        val viewModel = settingsViewModel(authService = FakeAuthService(ada), users = users)
+        users.error = DataError.Network
+
+        viewModel.refreshEmails()
+
+        assertEquals(EmailSetting.Choice(on = false, address = adasAddress), viewModel.email())
     }
 }

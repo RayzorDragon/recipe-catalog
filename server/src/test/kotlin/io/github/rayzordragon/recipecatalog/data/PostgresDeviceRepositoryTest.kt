@@ -9,6 +9,7 @@ import kotlinx.coroutines.runBlocking
 import org.junit.AfterClass
 import org.testcontainers.postgresql.PostgreSQLContainer
 import kotlin.test.*
+import kotlin.time.Duration.Companion.minutes
 
 /** Runs against a real Postgres in Docker, emptied before each test. */
 class PostgresDeviceRepositoryTest {
@@ -27,9 +28,10 @@ class PostgresDeviceRepositoryTest {
 
     private val devices = PostgresDeviceRepository(dataSource)
     private val recipes = PostgresRecipeRepository(dataSource)
+    private val emails = PostgresEmailRepository(dataSource)
 
     @BeforeTest
-    fun emptyTables() = execute("TRUNCATE user_devices, recipe_update_notices, recipe_ingredients, recipes CASCADE")
+    fun emptyTables() = execute("TRUNCATE email_settings, user_devices, recipe_update_notices, recipe_ingredients, recipes CASCADE")
 
     private fun execute(sql: String) {
         dataSource.connection.use { connection -> connection.createStatement().use { it.execute(sql) } }
@@ -149,5 +151,55 @@ class PostgresDeviceRepositoryTest {
         devices.unregister("phone")
 
         assertEquals(listOf("tablet"), devices.claimUpdateNotices("cream").single().tokens)
+    }
+
+    // By email (RC-42).
+
+    @Test
+    fun claimUpdateNotices_byEmailWithoutPhone_queuesAnEmailAboutTheirRecipes() = runBlocking {
+        creamUsedBy("grace", alsoPies = listOf("grace"))
+        emails.turnOnRecipeUpdates("grace", "grace@example.com")
+
+        val notices = devices.claimUpdateNotices("cream", byEmail = true)
+
+        val email = assertNotNull(emails.claimDue(1.minutes))
+        assertEquals(listOf("grace" to emptyList<String>()), notices.map { it.userId to it.tokens })
+        assertEquals("grace@example.com", email.address)
+        val theirs = listOf(RecipeReference("pie-grace", "Pie"), RecipeReference("tart-grace", "Tart"))
+        assertEquals(RecipeUpdateContent("Pastry Cream", theirs), email.content)
+        assertNull(emails.claimDue(1.minutes))
+    }
+
+    @Test
+    fun claimUpdateNotices_byEmailButOnlyAPhone_queuesNoEmail() = runBlocking {
+        creamUsedBy("grace")
+        devices.register("grace", "phone")
+
+        val notices = devices.claimUpdateNotices("cream", byEmail = true)
+
+        assertEquals(listOf("phone"), notices.single().tokens)
+        assertNull(emails.claimDue(1.minutes))
+    }
+
+    @Test
+    fun claimUpdateNotices_emailsNotSetUp_leavesOutPeopleWhoOnlyGetEmails() = runBlocking {
+        creamUsedBy("grace")
+        emails.turnOnRecipeUpdates("grace", "grace@example.com")
+
+        val notices = devices.claimUpdateNotices("cream", byEmail = false)
+
+        assertEquals(emptyList(), notices)
+        assertNull(emails.claimDue(1.minutes))
+    }
+
+    @Test
+    fun claimUpdateNotices_byEmailTwiceWithinAnHour_queuesOneEmail() = runBlocking {
+        creamUsedBy("grace")
+        emails.turnOnRecipeUpdates("grace", "grace@example.com")
+
+        repeat(2) { devices.claimUpdateNotices("cream", byEmail = true) }
+
+        val queued = List(2) { emails.claimDue(1.minutes) != null }
+        assertEquals(listOf(true, false), queued)
     }
 }

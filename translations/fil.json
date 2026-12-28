@@ -190,6 +190,21 @@
       "text": "Nag-expire na ang sign-in mo. Mag-sign out, saka mag-sign in ulit.",
       "status": "needs review"
     },
+    "account/account_notifications": {
+      "english": "Want to know when someone edits a recipe that one of yours uses? Turn on “Recipe updates” in Settings.",
+      "text": "Gusto mo bang malaman kapag may nag-edit ng recipe na ginagamit ng isa sa mga recipe mo? I-on ang “Mga update sa recipe” sa Settings.",
+      "status": "needs review"
+    },
+    "account/account_notifications_open_settings": {
+      "english": "Open Settings",
+      "text": "Buksan ang Settings",
+      "status": "needs review"
+    },
+    "account/account_notifications_dismiss": {
+      "english": "Not now",
+      "text": "Mamaya na",
+      "status": "needs review"
+    },
     "recipes/recipe_list_title": {
       "english": "Recipes",
       "text": "Mga Recipe",
@@ -1595,21 +1610,6 @@
       "text": "Kapareho ng phone",
       "status": "needs review"
     },
-    "account/account_notifications": {
-      "english": "Want to know when someone edits a recipe that one of yours uses? Turn on “Recipe updates” in Settings.",
-      "text": "Gusto mo bang malaman kapag may nag-edit ng recipe na ginagamit ng isa sa mga recipe mo? I-on ang “Mga update sa recipe” sa Settings.",
-      "status": "needs review"
-    },
-    "account/account_notifications_open_settings": {
-      "english": "Open Settings",
-      "text": "Buksan ang Settings",
-      "status": "needs review"
-    },
-    "account/account_notifications_dismiss": {
-      "english": "Not now",
-      "text": "Mamaya na",
-      "status": "needs review"
-    },
     "settings/settings_notifications": {
       "english": "Notifications",
       "text": "Mga Notification",
@@ -1638,6 +1638,31 @@
     "settings/settings_notifications_open_phone": {
       "english": "Open phone settings",
       "text": "Buksan ang settings ng phone",
+      "status": "needs review"
+    },
+    "settings/settings_email_recipe_updates": {
+      "english": "Email me recipe updates",
+      "text": "I-email sa akin ang mga update sa recipe",
+      "status": "needs review"
+    },
+    "settings/settings_email_recipe_updates_hint": {
+      "english": "Sent to %1$s, whichever phone you use",
+      "text": "Ipapadala sa %1$s, anumang phone ang gamit mo",
+      "status": "needs review"
+    },
+    "settings/settings_email_error_network": {
+      "english": "Couldn’t reach the server. Check your connection and try again.",
+      "text": "Hindi maabot ang server. Tingnan ang internet connection mo, saka subukan ulit.",
+      "status": "needs review"
+    },
+    "settings/settings_email_error_server": {
+      "english": "Something went wrong on our side. Try again later.",
+      "text": "Nagkaproblema sa panig namin. Subukan ulit mamaya.",
+      "status": "needs review"
+    },
+    "settings/settings_email_retry": {
+      "english": "Try again",
+      "text": "Subukan ulit",
       "status": "needs review"
     }
   }

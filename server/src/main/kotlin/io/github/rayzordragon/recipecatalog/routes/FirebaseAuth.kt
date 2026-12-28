@@ -5,6 +5,7 @@ import com.auth0.jwk.JwkProviderBuilder
 import com.auth0.jwt.JWT
 import com.auth0.jwt.JWTVerifier
 import com.auth0.jwt.algorithms.Algorithm
+import com.auth0.jwt.interfaces.Payload
 import io.ktor.http.auth.HttpAuthHeader
 import io.ktor.http.HttpStatusCode
 import io.ktor.server.application.Application
@@ -29,8 +30,20 @@ private const val FIREBASE = "firebase"
 private const val FIREBASE_KEYS_URL =
     "https://www.googleapis.com/service_accounts/v1/jwk/securetoken@system.gserviceaccount.com"
 
-/** Who sent a request, taken from a verified Firebase ID token. */
-data class FirebaseUser(val uid: String)
+/**
+ * Who sent a request, taken from a verified Firebase ID token.
+ *
+ * @property email their sign-in's address, only when Firebase says it's
+ *   verified. Personal: never log it or show it to others.
+ */
+data class FirebaseUser(val uid: String, val email: String? = null)
+
+/** The user these claims name, or null if they don't. */
+private fun Payload.toFirebaseUser(): FirebaseUser? {
+    val uid = subject?.takeIf { it.isNotBlank() } ?: return null
+    val verified = getClaim("email_verified").asBoolean() == true
+    return FirebaseUser(uid, getClaim("email").asString()?.takeIf { verified && it.isNotBlank() })
+}
 
 /** The signed-in user. Only inside [requireSignIn], where a request without one never arrives. */
 val ApplicationCall.firebaseUser: FirebaseUser
@@ -128,7 +141,7 @@ fun Application.installFirebaseAuth(config: FirebaseAuthConfig) {
         jwt(FIREBASE) {
             verifier { header -> (header as? HttpAuthHeader.Single)?.blob?.let(config::verifierFor) }
             validate { credential ->
-                credential.subject?.takeIf { it.isNotBlank() }?.let(::FirebaseUser)
+                credential.payload.toFirebaseUser()
             }
             challenge { _, _ -> call.respond(HttpStatusCode.Unauthorized) }
         }
@@ -145,7 +158,7 @@ fun ApplicationCall.optionalFirebaseUser(config: FirebaseAuthConfig): FirebaseUs
     val header = runCatching { request.parseAuthorizationHeader() }.getOrNull() as? HttpAuthHeader.Single
     if (header == null || !header.authScheme.equals("Bearer", ignoreCase = true)) return null
     val verified = runCatching { config.verifierFor(header.blob)?.verify(header.blob) }.getOrNull()
-    return verified?.subject?.takeIf { it.isNotBlank() }?.let(::FirebaseUser)
+    return verified?.toFirebaseUser()
 }
 
 /**

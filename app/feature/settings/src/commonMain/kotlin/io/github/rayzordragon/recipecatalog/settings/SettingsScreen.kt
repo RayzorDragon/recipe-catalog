@@ -29,6 +29,7 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
+import io.github.rayzordragon.recipecatalog.data.DataError
 import io.github.rayzordragon.recipecatalog.data.ThemeMode
 import io.github.rayzordragon.recipecatalog.designsystem.BackButton
 import io.github.rayzordragon.recipecatalog.designsystem.spacing
@@ -36,6 +37,11 @@ import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.stringResource
 import recipecatalog.app.feature.settings.generated.resources.Res
 import recipecatalog.app.feature.settings.generated.resources.settings_appearance
+import recipecatalog.app.feature.settings.generated.resources.settings_email_error_network
+import recipecatalog.app.feature.settings.generated.resources.settings_email_error_server
+import recipecatalog.app.feature.settings.generated.resources.settings_email_recipe_updates
+import recipecatalog.app.feature.settings.generated.resources.settings_email_recipe_updates_hint
+import recipecatalog.app.feature.settings.generated.resources.settings_email_retry
 import recipecatalog.app.feature.settings.generated.resources.settings_language
 import recipecatalog.app.feature.settings.generated.resources.settings_language_open
 import recipecatalog.app.feature.settings.generated.resources.settings_language_open_hint
@@ -56,7 +62,7 @@ import recipecatalog.app.feature.settings.generated.resources.settings_title
  * App settings. Appearance: follow the phone, or always light or dark
  * (RC-57). Language, once the app has more than one: opens the phone's
  * setting, or offers the languages on older Android (RC-66). Notifications:
- * which ones the signed-in user gets on this phone (RC-41).
+ * which ones the signed-in user gets on this phone (RC-41) and by email (RC-42).
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -68,6 +74,8 @@ fun SettingsScreen(
     onOpenLanguageSettings: () -> Unit = {},
     onRecipeUpdatesChange: (Boolean) -> Unit = {},
     onOpenNotificationSettings: () -> Unit = {},
+    onRecipeUpdateEmailsChange: (Boolean) -> Unit = {},
+    onRetryEmails: () -> Unit = {},
 ) {
     Scaffold(
         topBar = {
@@ -111,8 +119,10 @@ fun SettingsScreen(
                         modifier = Modifier.padding(horizontal = MaterialTheme.spacing.medium, vertical = MaterialTheme.spacing.small),
                         style = MaterialTheme.typography.bodyLarge,
                     )
-                    is NotificationSetting.Choices ->
+                    is NotificationSetting.Choices -> {
                         NotificationChoices(notifications, onRecipeUpdatesChange, onOpenNotificationSettings)
+                        notifications.email?.let { EmailChoice(it, onRecipeUpdateEmailsChange, onRetryEmails) }
+                    }
                 }
             }
         }
@@ -169,23 +179,12 @@ private fun LanguageOptions(picker: LanguageSetting.Picker, onSelect: (tag: Stri
 /** The "Recipe updates" switch, and a way to the phone's settings when those keep it from working. */
 @Composable
 private fun NotificationChoices(choices: NotificationSetting.Choices, onChange: (Boolean) -> Unit, onOpenPhoneSettings: () -> Unit) {
-    Row(
-        Modifier
-            .fillMaxWidth()
-            .toggleable(value = choices.recipeUpdates, onValueChange = onChange, role = Role.Switch)
-            .padding(horizontal = MaterialTheme.spacing.medium, vertical = MaterialTheme.spacing.small),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Column(Modifier.weight(1f).padding(end = MaterialTheme.spacing.medium)) {
-            Text(stringResource(Res.string.settings_recipe_updates), style = MaterialTheme.typography.bodyLarge)
-            Text(
-                stringResource(Res.string.settings_recipe_updates_hint),
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-        }
-        Switch(checked = choices.recipeUpdates, onCheckedChange = null)
-    }
+    SwitchRow(
+        stringResource(Res.string.settings_recipe_updates),
+        stringResource(Res.string.settings_recipe_updates_hint),
+        checked = choices.recipeUpdates,
+        onChange = onChange,
+    )
     if (choices.blocked) {
         Column(Modifier.padding(horizontal = MaterialTheme.spacing.medium)) {
             Text(
@@ -199,6 +198,62 @@ private fun NotificationChoices(choices: NotificationSetting.Choices, onChange: 
                 Text(stringResource(Res.string.settings_notifications_open_phone))
             }
         }
+    }
+}
+
+/** The switch for the same notice by email, or why it couldn't be loaded. */
+@Composable
+private fun EmailChoice(email: EmailSetting, onChange: (Boolean) -> Unit, onRetry: () -> Unit) {
+    val title = stringResource(Res.string.settings_email_recipe_updates)
+    when (email) {
+        is EmailSetting.Choice -> {
+            SwitchRow(
+                title,
+                stringResource(Res.string.settings_email_recipe_updates_hint, email.address),
+                checked = email.on,
+                onChange = onChange,
+                enabled = !email.saving,
+            )
+            email.error?.let { EmailError(it, Modifier.padding(horizontal = MaterialTheme.spacing.medium)) }
+        }
+        is EmailSetting.LoadFailed -> Column(
+            Modifier.padding(horizontal = MaterialTheme.spacing.medium, vertical = MaterialTheme.spacing.small),
+        ) {
+            Text(title, style = MaterialTheme.typography.bodyLarge)
+            EmailError(email.error)
+            OutlinedButton(onClick = onRetry) { Text(stringResource(Res.string.settings_email_retry)) }
+        }
+    }
+}
+
+@Composable
+private fun EmailError(error: DataError, modifier: Modifier = Modifier) {
+    Text(
+        stringResource(
+            if (error == DataError.Network) Res.string.settings_email_error_network else Res.string.settings_email_error_server,
+        ),
+        // Read out by TalkBack and VoiceOver as soon as it appears.
+        modifier.semantics { liveRegion = LiveRegionMode.Polite },
+        color = MaterialTheme.colorScheme.error,
+        style = MaterialTheme.typography.bodyMedium,
+    )
+}
+
+/** One switch with a [hint] under its name; the whole row is the touch target and reads as a switch. */
+@Composable
+private fun SwitchRow(title: String, hint: String, checked: Boolean, onChange: (Boolean) -> Unit, enabled: Boolean = true) {
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .toggleable(value = checked, enabled = enabled, onValueChange = onChange, role = Role.Switch)
+            .padding(horizontal = MaterialTheme.spacing.medium, vertical = MaterialTheme.spacing.small),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Column(Modifier.weight(1f).padding(end = MaterialTheme.spacing.medium)) {
+            Text(title, style = MaterialTheme.typography.bodyLarge)
+            Text(hint, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+        Switch(checked = checked, onCheckedChange = null, enabled = enabled)
     }
 }
 

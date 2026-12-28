@@ -159,6 +159,19 @@ one to check sign-ins, so do steps 2 to 4 even without notifications.
    the server's user read the key, and restarts the server.
 5. The server's log should say "Notifications are on".
 
+### Adding emails to an existing project
+
+Projects from before RC-42 send no emails. Until this is done the app doesn't
+offer them:
+
+1. Set up Resend as in [docs/email-setup.md](../../docs/email-setup.md), steps 1
+   to 3.
+2. In `.env` on the NAS, add `RESEND_API_KEY`, `EMAIL_FROM` and `PUBLIC_URL`, as
+   in `.env.example`.
+3. Upload the new `docker-compose.yml` over the old one.
+4. Run the `recipe-catalog update` task (section 3) once by hand.
+5. The server's log should say "Emails are on". If not, it names what's missing.
+
 ## 3. Keep it updated (DSM Task Scheduler)
 
 In **Control Panel → Task Scheduler → Create → Scheduled Task → User-defined
