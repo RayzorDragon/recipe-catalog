@@ -14,6 +14,7 @@ A recipe catalog app for **Android and iOS**, built with **Kotlin Multiplatform*
 | Platforms | Android, iOS (shared UI), JVM server |
 | Backend | Ktor (Netty) |
 | Notifications | Firebase Cloud Messaging, which delivers to iPhones through APNs; emails through Resend |
+| Recipe translation | Claude API, through its Java SDK (in progress) |
 | Sign-in | Firebase Authentication with Sign in with Apple and Google (native SDKs per platform) |
 | Build | Gradle with Kotlin DSL and a version catalog |
 | CI | GitHub Actions: tests and Android build on Linux, iOS tests on macOS |
