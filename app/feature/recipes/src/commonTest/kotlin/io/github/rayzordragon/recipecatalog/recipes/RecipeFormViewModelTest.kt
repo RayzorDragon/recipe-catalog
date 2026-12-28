@@ -12,6 +12,7 @@ import io.github.rayzordragon.recipecatalog.RecipeImage
 import io.github.rayzordragon.recipecatalog.RecipeReference
 import io.github.rayzordragon.recipecatalog.SaveKey
 import io.github.rayzordragon.recipecatalog.RecipeSource
+import io.github.rayzordragon.recipecatalog.TranslatedRecipe
 import io.github.rayzordragon.recipecatalog.data.DataError
 import io.github.rayzordragon.recipecatalog.data.DataException
 import io.github.rayzordragon.recipecatalog.testing.FakeDraftPhotoStore
@@ -76,6 +77,8 @@ class RecipeFormViewModelTest {
             loadError?.let { throw DataException(it) }
             return checkNotNull(stored) { "No recipe $id" }
         }
+
+        override suspend fun getTranslation(recipeId: String, language: String): TranslatedRecipe = error("The form doesn't translate recipes")
 
         override suspend fun createRecipe(recipe: Recipe, key: SaveKey): Recipe {
             created += recipe

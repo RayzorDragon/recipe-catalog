@@ -24,8 +24,10 @@ fun main(args: Array<String>) {
     }
     val (id, language) = args
     val (result, time) = openDatabase(DatabaseConfig.fromEnvironment()).use { database ->
-        val service = RecipeTranslationService(PostgresRecipeRepository(database), ClaudeRecipeTranslator.forDeveloper())
-        measureTimedValue { runBlocking { service.translate(id, language) } }
+        val recipes = PostgresRecipeRepository(database)
+        measureTimedValue {
+            runBlocking { RecipeTranslationService(recipes, ClaudeRecipeTranslator.forDeveloper(), scope = this).translate(id, language) }
+        }
     }
     if (result !is TranslateResult.Done) {
         System.err.println("Not translated: $result")

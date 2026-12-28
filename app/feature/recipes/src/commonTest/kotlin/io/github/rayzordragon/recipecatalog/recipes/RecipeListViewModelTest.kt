@@ -4,6 +4,7 @@ import io.github.rayzordragon.recipecatalog.Recipe
 import io.github.rayzordragon.recipecatalog.RecipeImageArrangement
 import io.github.rayzordragon.recipecatalog.RecipeImage
 import io.github.rayzordragon.recipecatalog.SaveKey
+import io.github.rayzordragon.recipecatalog.TranslatedRecipe
 import io.github.rayzordragon.recipecatalog.data.DataError
 import io.github.rayzordragon.recipecatalog.data.DataException
 import io.github.rayzordragon.recipecatalog.testing.FakeDraftRepository
@@ -58,6 +59,8 @@ class RecipeListViewModelTest {
         }
 
         override suspend fun getRecipe(id: String): Recipe = error("The list doesn't load single recipes")
+
+        override suspend fun getTranslation(recipeId: String, language: String): TranslatedRecipe = error("The list doesn't translate recipes")
 
         override suspend fun createRecipe(recipe: Recipe, key: SaveKey): Recipe = error("The list doesn't create recipes")
 

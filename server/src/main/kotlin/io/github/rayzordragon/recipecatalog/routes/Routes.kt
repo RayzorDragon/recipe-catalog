@@ -23,6 +23,7 @@ import io.github.rayzordragon.recipecatalog.isDeviceToken
 import io.github.rayzordragon.recipecatalog.isLanguageTag
 import io.github.rayzordragon.recipecatalog.normalizeDisplayName
 import io.github.rayzordragon.recipecatalog.normalizeTag
+import io.github.rayzordragon.recipecatalog.service.RecipeTranslationService
 import io.github.rayzordragon.recipecatalog.service.RecipeUpdateNotifier
 import io.ktor.http.*
 import io.ktor.server.application.*
@@ -40,6 +41,7 @@ fun Route.serverRoutes(
     auth: FirebaseAuthConfig,
     notifier: RecipeUpdateNotifier,
     emails: EmailRepository?,
+    translations: RecipeTranslationService,
 ) {
     get("/") {
         call.respondText("Hello, Ktor!")
@@ -47,10 +49,10 @@ fun Route.serverRoutes(
     get("/health") {
         call.respondText("OK")
     }
-    route(API_V1_PATH) { apiRoutes(recipes, users, devices, images, auth, notifier, emails) }
+    route(API_V1_PATH) { apiRoutes(recipes, users, devices, images, auth, notifier, emails, translations) }
     // The same routes without the version, for apps released before RC-111. The
     // request log shows whether any still call them; remove them once none do.
-    apiRoutes(recipes, users, devices, images, auth, notifier, emails)
+    apiRoutes(recipes, users, devices, images, auth, notifier, emails, translations)
 }
 
 /**
@@ -66,6 +68,7 @@ private fun Route.apiRoutes(
     auth: FirebaseAuthConfig,
     notifier: RecipeUpdateNotifier,
     emails: EmailRepository?,
+    translations: RecipeTranslationService,
 ) {
     rateLimitImages { imageRoutes(images) }
     rateLimitReads {
@@ -88,11 +91,12 @@ private fun Route.apiRoutes(
             // Reads are public; a valid token only adds canEdit for the owner (RC-46).
             val user = call.optionalFirebaseUser(auth)
             val canEdit = user != null && recipes.ownership(id)?.isOwnedBy(user) == true
-            call.respond(recipe.copy(canEdit = canEdit))
+            call.respond(recipe.copy(canEdit = canEdit, canTranslate = translations.canTranslate(recipe)))
         }
+        storedTranslationRoute(translations)
     }
     // Reads above need no sign-in. Writes (RC-45, RC-46, RC-54) go inside requireSignIn { }.
-    // Their answers carry canEdit = true: only the owner gets this far.
+    // Answers to recipe saves carry canEdit = true: only the owner gets this far.
     requireSignIn {
         post("/recipes") {
             // The server picks the id (RC-45): a new random UUID, whatever the app sent. A retry of a
@@ -133,6 +137,7 @@ private fun Route.apiRoutes(
                 UpdateResult.Missing -> call.respond(HttpStatusCode.NotFound)
             }
         }
+        translateRoute(translations)
         imageUploadRoute(recipes, images)
         imageArrangementRoute(recipes, images)
         put("/me/preferred-language") {

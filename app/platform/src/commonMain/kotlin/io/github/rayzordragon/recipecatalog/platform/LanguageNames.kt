@@ -46,17 +46,22 @@ fun LanguageNames.recipeLanguages(): List<LanguageLabel> =
     RECIPE_LANGUAGES.mapNotNull(::label).sortedBy { it.name.lowercase() }
 
 /**
+ * The language of [RECIPE_LANGUAGES] that someone who reads [languageTag]
+ * wants, or null when it isn't offered: with the same region when there is
+ * one (`pt-BR`), otherwise the language alone (`es-MX` reads `es`).
+ */
+fun recipeLanguageFor(languageTag: String): String? {
+    val language = languageTag.substringBefore('-')
+    return RECIPE_LANGUAGES.firstOrNull { it.equals(languageTag, ignoreCase = true) }
+        ?: RECIPE_LANGUAGES.firstOrNull { it == language }
+}
+
+/**
  * The language a new recipe starts in: the app's language if it's offered,
  * matching the region when one is offered (`pt-BR`) and otherwise the
  * language alone (`es-MX` starts as `es`). [Recipe.DEFAULT_LANGUAGE] if not.
  */
-fun LanguageNames.newRecipeLanguage(): String {
-    val app = appLanguage
-    val language = app.substringBefore('-')
-    return RECIPE_LANGUAGES.firstOrNull { it.equals(app, ignoreCase = true) }
-        ?: RECIPE_LANGUAGES.firstOrNull { it == language }
-        ?: Recipe.DEFAULT_LANGUAGE
-}
+fun LanguageNames.newRecipeLanguage(): String = recipeLanguageFor(appLanguage) ?: Recipe.DEFAULT_LANGUAGE
 
 /** Locale data writes some names in lower case ("español"); a name on its own starts with a capital. */
 private fun String.capitalized(): String = replaceFirstChar { it.uppercase() }

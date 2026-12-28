@@ -34,6 +34,7 @@ import io.github.rayzordragon.recipecatalog.testing.LARGEST_SUPPORTED_TEXT_SCALE
 import io.github.rayzordragon.recipecatalog.Recipe
 import io.github.rayzordragon.recipecatalog.RecipeReference
 import io.github.rayzordragon.recipecatalog.RecipeSource
+import io.github.rayzordragon.recipecatalog.TranslatedRecipe
 import io.github.rayzordragon.recipecatalog.testing.ScreenTest
 import io.github.rayzordragon.recipecatalog.testing.assertNoTextCutOff
 import io.github.rayzordragon.recipecatalog.data.DataError
@@ -73,6 +74,16 @@ import recipecatalog.app.feature.recipes.generated.resources.recipe_scale_triple
 import recipecatalog.app.feature.recipes.generated.resources.recipe_source_heading
 import recipecatalog.app.feature.recipes.generated.resources.recipe_steps_heading
 import recipecatalog.app.feature.recipes.generated.resources.recipe_used_in_heading
+import recipecatalog.app.feature.recipes.generated.resources.recipe_list_sign_in
+import recipecatalog.app.feature.recipes.generated.resources.recipe_translate
+import recipecatalog.app.feature.recipes.generated.resources.recipe_translate_error_network
+import recipecatalog.app.feature.recipes.generated.resources.recipe_translate_error_server
+import recipecatalog.app.feature.recipes.generated.resources.recipe_translate_sign_in
+import recipecatalog.app.feature.recipes.generated.resources.recipe_translated
+import recipecatalog.app.feature.recipes.generated.resources.recipe_translated_by_machine
+import recipecatalog.app.feature.recipes.generated.resources.recipe_translated_show_original
+import recipecatalog.app.feature.recipes.generated.resources.recipe_translated_show_translation
+import recipecatalog.app.feature.recipes.generated.resources.recipe_translating
 import recipecatalog.app.feature.recipes.generated.resources.retry
 
 @OptIn(ExperimentalTestApi::class)
@@ -791,6 +802,126 @@ class RecipeDetailScreenTest : ScreenTest() {
         }
 
         assertNoTextCutOff()
+    }
+
+    // Translating (RC-76, RC-79).
+
+    private val panqueques = TranslatedRecipe(
+        "es", recipeVersion = 1, machineTranslated = true, title = "Panqueques", steps = listOf("Mezcla harina, leche y huevos."),
+    )
+
+    @Test
+    fun content_translationOffered_asksForItWhenTapped() = runComposeUiTest {
+        var asked = 0
+        val state = RecipeDetailUiState.Success(recipe, translation = TranslationState.Offered(spanish))
+        setContent { RecipeDetailScreen(state, onBack = {}, translation = TranslationCallbacks(onTranslate = { asked++ })) }
+
+        onNodeWithText(getString(Res.string.recipe_translate, "Español")).performClick()
+
+        assertEquals(1, asked)
+    }
+
+    @Test
+    fun content_noTranslationToOffer_showsNoButton() = runComposeUiTest {
+        setContent { RecipeDetailScreen(RecipeDetailUiState.Success(recipe), onBack = {}) }
+
+        onNodeWithText("Translate", substring = true).assertDoesNotExist()
+    }
+
+    @Test
+    fun content_translating_saysSoAndKeepsTheOriginal() = runComposeUiTest {
+        val state = RecipeDetailUiState.Success(recipe, translation = TranslationState.InProgress(spanish))
+
+        setContent { RecipeDetailScreen(state, onBack = {}) }
+
+        onNodeWithText(getString(Res.string.recipe_translating, "Español")).assertExists()
+        onNodeWithText("Mix flour, milk and eggs.").assertExists()
+    }
+
+    @Test
+    fun content_translationFailed_explainsRetriesAndKeepsTheOriginal() = runComposeUiTest {
+        var asked = 0
+        var error: DataError by mutableStateOf(DataError.Server)
+        setContent {
+            val state = RecipeDetailUiState.Success(recipe, translation = TranslationState.Failed(spanish, error))
+            RecipeDetailScreen(state, onBack = {}, translation = TranslationCallbacks(onTranslate = { asked++ }))
+        }
+
+        onNodeWithText(getString(Res.string.retry)).performClick()
+
+        assertEquals(1, asked)
+        onNodeWithText("Mix flour, milk and eggs.").assertIsDisplayed()
+        onNodeWithText(getString(Res.string.recipe_translate_error_server)).assertIsDisplayed()
+        error = DataError.Network
+        onNodeWithText(getString(Res.string.recipe_translate_error_network)).assertIsDisplayed()
+    }
+
+    @Test
+    fun content_translationNeedsSignIn_offersToSignIn() = runComposeUiTest {
+        var signIns = 0
+        val state = RecipeDetailUiState.Success(recipe, translation = TranslationState.NeedsSignIn(spanish))
+        setContent { RecipeDetailScreen(state, onBack = {}, translation = TranslationCallbacks(onSignIn = { signIns++ })) }
+
+        onNodeWithText(getString(Res.string.recipe_list_sign_in)).performClick()
+
+        onNodeWithText(getString(Res.string.recipe_translate_sign_in)).assertIsDisplayed()
+        assertEquals(1, signIns)
+    }
+
+    @Test
+    fun content_machineTranslated_showsItLabeledWithAWayBack() = runComposeUiTest {
+        var original: Boolean? = null
+        val state = RecipeDetailUiState.Success(recipe, language = english, translation = TranslationState.Ready(spanish, panqueques))
+        setContent { RecipeDetailScreen(state, onBack = {}, translation = TranslationCallbacks(onShowOriginal = { original = it })) }
+
+        onNodeWithText(getString(Res.string.recipe_translated_show_original)).performClick()
+
+        listOf("Panqueques", "Mezcla harina, leche y huevos.", getString(Res.string.recipe_translated_by_machine), "Language: Español / Spanish")
+            .forEach { onNodeWithText(it).assertIsDisplayed() }
+        assertEquals(true, original)
+    }
+
+    @Test
+    fun content_personTranslated_isNotLabeledAsMachine() = runComposeUiTest {
+        val state = RecipeDetailUiState.Success(recipe, translation = TranslationState.Ready(spanish, panqueques.copy(machineTranslated = false)))
+
+        setContent { RecipeDetailScreen(state, onBack = {}) }
+
+        onNodeWithText(getString(Res.string.recipe_translated)).assertIsDisplayed()
+        onNodeWithText(getString(Res.string.recipe_translated_by_machine)).assertDoesNotExist()
+    }
+
+    @Test
+    fun content_showingOriginal_offersTheTranslationAgain() = runComposeUiTest {
+        var original: Boolean? = null
+        val state = RecipeDetailUiState.Success(recipe, translation = TranslationState.Ready(spanish, panqueques, showingOriginal = true))
+        setContent { RecipeDetailScreen(state, onBack = {}, translation = TranslationCallbacks(onShowOriginal = { original = it })) }
+
+        onNodeWithText(getString(Res.string.recipe_translated_show_translation, "Español")).performClick()
+
+        onNodeWithText("Mix flour, milk and eggs.").assertIsDisplayed()
+        assertEquals(false, original)
+    }
+
+    @Test
+    fun content_everyTranslationStateInLongerText_textFits() = runComposeUiTest {
+        val states = listOf(
+            TranslationState.Offered(brazilian),
+            TranslationState.NeedsSignIn(brazilian),
+            TranslationState.Failed(brazilian, DataError.Network),
+            TranslationState.Failed(brazilian, DataError.Server),
+            TranslationState.Ready(brazilian, panqueques),
+            TranslationState.Ready(brazilian, panqueques.copy(machineTranslated = false)),
+            TranslationState.Ready(brazilian, panqueques, showingOriginal = true),
+        )
+        var translation: TranslationState by mutableStateOf(states.first())
+
+        val screen = setContentInLongerText { RecipeDetailScreen(RecipeDetailUiState.Success(recipe, translation = translation), onBack = {}) }
+
+        states.forEach {
+            translation = it
+            screen.assertTextFits()
+        }
     }
 
     // Longer text, as in a translation (RC-70).
