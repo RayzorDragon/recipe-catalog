@@ -107,6 +107,7 @@ class IngredientEditorCallbacks(
  * remove the link and a switch to stay on its version (RC-120).
  *
  * @param linkedTitles the titles of recipes by id, to name the linked ones.
+ * @param thousandsMark the phone's mark between thousands, to read typed amounts with (RC-123).
  * @param showRequired says the first row needs filling in: the form has no ingredient yet.
  */
 @Composable
@@ -116,6 +117,7 @@ fun IngredientEditor(
     showRequired: Boolean,
     callbacks: IngredientEditorCallbacks,
     linkedTitles: Map<String, String> = emptyMap(),
+    thousandsMark: Char? = null,
 ) {
     ReorderableColumn(
         list = ingredients,
@@ -137,6 +139,7 @@ fun IngredientEditor(
                         }
                         IngredientFields(
                             draft = draft,
+                            problem = draft.problem(thousandsMark),
                             index = index,
                             count = ingredients.size,
                             serverErrors = serverErrors,
@@ -156,6 +159,7 @@ fun IngredientEditor(
 @Composable
 private fun IngredientFields(
     draft: IngredientDraft,
+    problem: IngredientProblem?,
     index: Int,
     count: Int,
     serverErrors: Map<FormField, FieldError>,
@@ -173,7 +177,7 @@ private fun IngredientFields(
         val nameError = error(IngredientPart.Name)
         val nameHint = when {
             showRequired -> stringResource(Res.string.new_recipe_ingredient_required)
-            draft.problem == IngredientProblem.NameMissing -> stringResource(Res.string.new_recipe_ingredient_name_required)
+            problem == IngredientProblem.NameMissing -> stringResource(Res.string.new_recipe_ingredient_name_required)
             else -> null
         }
         // Only the name's line has the remove button, so the amount and unit get the full width.
@@ -199,7 +203,7 @@ private fun IngredientFields(
         }
         FieldPair(
             PairedField(listOf(stringResource(Res.string.new_recipe_ingredient_amount))) { fieldModifier ->
-                AmountField(draft, number, error(IngredientPart.Quantity), callbacks, fieldModifier)
+                AmountField(draft, problem, number, error(IngredientPart.Quantity), callbacks, fieldModifier)
             },
             // Every unit, not just the picked one, so the fields don't move when another is picked.
             PairedField(
@@ -290,13 +294,14 @@ private fun KeepVersionSwitch(draft: IngredientDraft, number: String, onChange: 
 @Composable
 private fun AmountField(
     draft: IngredientDraft,
+    problem: IngredientProblem?,
     number: String,
     serverError: String?,
     callbacks: IngredientEditorCallbacks,
     modifier: Modifier,
 ) {
     val spoken = stringResource(Res.string.new_recipe_ingredient_amount_spoken, number)
-    val hint = when (draft.problem) {
+    val hint = when (problem) {
         IngredientProblem.BadQuantity -> stringResource(Res.string.new_recipe_amount_invalid, LocalNumberFormat.current.format(1.5))
         IngredientProblem.UnitWithoutQuantity -> stringResource(Res.string.new_recipe_unit_needs_amount)
         else -> null

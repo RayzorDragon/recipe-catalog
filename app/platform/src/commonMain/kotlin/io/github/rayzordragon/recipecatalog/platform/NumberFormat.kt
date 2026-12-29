@@ -11,15 +11,25 @@ import androidx.compose.runtime.staticCompositionLocalOf
  * ViewModels get it through their constructor; composables read
  * [LocalNumberFormat].
  */
-fun interface NumberFormat {
+interface NumberFormat {
     /**
      * [number] with up to two decimals, no trailing zeros and no thousands
      * mark ("1500"), in the digits 0 to 9 so it can be typed back in.
      */
     fun format(number: Double): String
+
+    /**
+     * The mark the phone puts between thousands (RC-123): the comma of "1,000"
+     * in the United States, the point of "1.000" in Spain, or null for none.
+     * [format] never writes it, but people type it.
+     */
+    val thousandsMark: Char?
 }
 
 /** The phone's [NumberFormat], provided by `App`. Screens on their own (tests, previews) write "1.5". */
-val LocalNumberFormat = staticCompositionLocalOf {
-    NumberFormat { number -> number.toString().removeSuffix(".0") }
+val LocalNumberFormat = staticCompositionLocalOf<NumberFormat> {
+    object : NumberFormat {
+        override fun format(number: Double): String = number.toString().removeSuffix(".0")
+        override val thousandsMark: Char = ','
+    }
 }

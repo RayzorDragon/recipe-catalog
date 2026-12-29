@@ -104,6 +104,8 @@ enum class MissingField { Title, Servings, ServingsNotANumber, Ingredient, Step 
  * @param photosLeft true after a save that stored the recipe but not all of
  *   its photos: the screen says so, and each failed row offers to try again
  *   ([RecipeFormViewModel.retryPhoto]).
+ * @param thousandsMark the phone's mark between thousands, to read typed
+ *   amounts with ([parseQuantity], RC-123).
  */
 data class RecipeFormUiState(
     val title: String = "",
@@ -140,6 +142,7 @@ data class RecipeFormUiState(
     val preparingPhotos: Int = 0,
     val photoProblem: PhotoProblem? = null,
     val photosLeft: Boolean = false,
+    val thousandsMark: Char? = null,
 ) {
     /** The form as typed, to keep on the device until it's saved. */
     val draft: RecipeFormDraft
@@ -179,7 +182,7 @@ data class RecipeFormUiState(
         get() = suggestTags(details.tagInput, knownTags, details.tags)
 
     val canSave: Boolean
-        get() = missing.isEmpty() && ingredients.all { it.problem == null } && details.problems.isEmpty() &&
+        get() = missing.isEmpty() && ingredients.all { it.problem(thousandsMark) == null } && details.problems.isEmpty() &&
             !saving && !loading && loadError == null && preparingPhotos == 0
 }
 
@@ -314,6 +317,7 @@ class RecipeFormViewModel(
             languages = languageNames.recipeLanguages(),
             editing = recipeId != null,
             recipeId = recipeId,
+            thousandsMark = numbers.thousandsMark,
         )
     }
 
@@ -769,7 +773,7 @@ class RecipeFormViewModel(
     private fun RecipeFormUiState.toRecipe(): Recipe =
         details.applyTo(stored ?: Recipe(id = "", title = "")).copy(
             title = title.trim(),
-            ingredients = sentIngredients.map(IngredientDraft::toIngredient),
+            ingredients = sentIngredients.map { it.toIngredient(thousandsMark) },
             steps = sentSteps.map { it.text.trim() },
             servings = servings.trim().toInt(),
             language = languageTag,

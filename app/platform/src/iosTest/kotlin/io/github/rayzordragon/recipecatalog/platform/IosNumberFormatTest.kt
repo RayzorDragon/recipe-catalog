@@ -40,4 +40,20 @@ class IosNumberFormatTest {
 
         assertEquals("1.5", text)
     }
+
+    @Test
+    fun thousandsMark_regions_isTheOneTheyUse() {
+        val phones = listOf("en_US", "es_PR", "es_MX", "en_PH", "es_ES", "es_AR", "de_DE")
+
+        val marks = phones.map { IosNumberFormat { NSLocale(it) }.thousandsMark }
+
+        assertEquals(listOf<Char?>(',', ',', ',', ',', '.', '.', '.'), marks)
+    }
+
+    @Test
+    fun thousandsMark_regionWithOtherDigits_isTheOneForDigitsTypedBack() {
+        val mark = IosNumberFormat { NSLocale("ar_EG") }.thousandsMark
+
+        assertEquals(',', mark)
+    }
 }

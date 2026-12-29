@@ -15,21 +15,31 @@ import platform.Foundation.localeIdentifier
 class IosNumberFormat(private val phoneLocale: () -> NSLocale = { NSLocale.currentLocale }) : NumberFormat {
 
     override fun format(number: Double): String {
-        val locale = phoneLocale()
-        val text = format(number, locale)
-        if (text.none { it.isDigit() && it !in '0'..'9' }) return text
-        // Only regions with other digits: a locale made from an identifier loses the Number Format setting.
-        return format(number, NSLocale(localeIdentifier = locale.localeIdentifier.substringBefore('@') + "@numbers=latn"))
-    }
-
-    private fun format(number: Double, inLocale: NSLocale): String {
-        val formatter = NSNumberFormatter().apply {
-            locale = inLocale
-            numberStyle = NSNumberFormatterDecimalStyle
+        val formatter = latinDigitsFormatter().apply {
             maximumFractionDigits = 2u
             usesGroupingSeparator = false
             roundingMode = NSNumberFormatterRoundHalfUp
         }
-        return checkNotNull(formatter.stringFromNumber(NSNumber(double = number)))
+        return formatter.write(number)
     }
+
+    override val thousandsMark: Char?
+        get() = latinDigitsFormatter().groupingSeparator.singleOrNull()
+
+    /** A formatter for the phone's locale that writes the digits 0 to 9. */
+    private fun latinDigitsFormatter(): NSNumberFormatter {
+        val locale = phoneLocale()
+        val formatter = decimalFormatter(locale)
+        if (formatter.write(0.0).none { it.isDigit() && it !in '0'..'9' }) return formatter
+        // Only regions with other digits: a locale made from an identifier loses the Number Format setting.
+        return decimalFormatter(NSLocale(localeIdentifier = locale.localeIdentifier.substringBefore('@') + "@numbers=latn"))
+    }
+
+    private fun decimalFormatter(inLocale: NSLocale) = NSNumberFormatter().apply {
+        locale = inLocale
+        numberStyle = NSNumberFormatterDecimalStyle
+    }
+
+    private fun NSNumberFormatter.write(number: Double): String =
+        checkNotNull(stringFromNumber(NSNumber(double = number)))
 }
