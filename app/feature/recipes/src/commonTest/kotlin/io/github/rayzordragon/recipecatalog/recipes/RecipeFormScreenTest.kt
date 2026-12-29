@@ -10,11 +10,15 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.ExperimentalTestApi
+import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assert
+import androidx.compose.ui.test.assertAll
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
+import androidx.compose.ui.test.assertIsNotDisplayed
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasAnyDescendant
@@ -979,5 +983,130 @@ class RecipeFormScreenTest : ScreenTest() {
         val screen = setContentInLongerText { RecipeFormScreen(contradicted, onBack = {}) }
 
         screen.assertTextFits()
+    }
+
+    // A failed save on a form that's scrolled down (RC-127).
+
+    /** Long enough to scroll on any screen the tests run on. */
+    private val long = filled.copy(steps = List(30) { StepDraft(key = it.toLong(), text = "Stir ${it + 1} times.") })
+
+    private val networkError = DataError.Network
+
+    @Test
+    fun content_saveFailsAfterTypingTheLastStep_showsWhyAndKeepsTheStepInView() = runComposeUiTest {
+        var state by mutableStateOf(long.copy(saving = true))
+        setContent { RecipeFormScreen(state, onBack = {}) }
+        onNodeWithText("Stir 30 times.").performScrollTo().performClick()
+
+        state = long.copy(error = networkError)
+
+        onNodeWithText(getString(Res.string.new_recipe_error_network)).assertIsDisplayed()
+        onNodeWithText("Stir 30 times.").assertIsDisplayed()
+        onNodeWithText("Tomato Soup").assertIsNotDisplayed()
+    }
+
+    @Test
+    fun content_formScrolledAfterAFailedSave_keepsTheMessageInView() = runComposeUiTest {
+        setContent { RecipeFormScreen(long.copy(error = networkError), onBack = {}) }
+
+        onNodeWithText("Stir 30 times.").performScrollTo()
+
+        onNodeWithText(getString(Res.string.new_recipe_error_network)).assertIsDisplayed()
+    }
+
+    @Test
+    fun content_saveFailsTwiceForTheSameReason_showsItAgain() = runComposeUiTest {
+        var state by mutableStateOf(long.copy(error = networkError))
+        setContent { RecipeFormScreen(state, onBack = {}) }
+        onNodeWithText("Stir 30 times.").performScrollTo()
+        state = long.copy(saving = true)
+        onNodeWithText(getString(Res.string.new_recipe_error_network)).assertDoesNotExist()
+
+        state = long.copy(error = networkError)
+
+        onNodeWithText(getString(Res.string.new_recipe_error_network)).assertIsDisplayed()
+    }
+
+    @Test
+    fun content_saveFails_announcesTheReasonOnce() = runComposeUiTest {
+        setContent { RecipeFormScreen(long.copy(error = networkError), onBack = {}) }
+
+        onAllNodes(SemanticsMatcher.keyIsDefined(SemanticsProperties.LiveRegion), useUnmergedTree = true)
+            .assertCountEquals(1)
+            .assertAll(hasText(getString(Res.string.new_recipe_error_network)))
+    }
+
+    @Test
+    fun content_saveFailsAt200Percent_showsAllOfItAndSave() = runComposeUiTest {
+        setContent {
+            AtTextScale(LARGEST_SUPPORTED_TEXT_SCALE) { RecipeFormScreen(long.copy(error = networkError), onBack = {}) }
+        }
+
+        onNodeWithText(getString(Res.string.new_recipe_error_network)).assertIsDisplayed()
+        onNodeWithText(getString(Res.string.new_recipe_save)).assertIsDisplayed().assertIsEnabled()
+        assertNoTextCutOff()
+    }
+
+    @Test
+    fun content_fieldsRejectedWhileScrolledDown_scrollsToTheFirstOnTheForm() = runComposeUiTest {
+        var state by mutableStateOf(long.copy(saving = true))
+        var scrolled = 0
+        setContent {
+            RecipeFormScreen(state, onBack = {}, onScrolledToRejected = { scrolled++; state = state.copy(scrollToRejected = false) })
+        }
+        onNodeWithText("Stir 30 times.").performScrollTo()
+
+        state = long.copy(
+            // Not in the form's order: the first on the form counts, not the first in the answer.
+            serverErrors = mapOf(
+                FormField.Step(28) to FieldError("field", "Step is too long."),
+                FormField.Servings to FieldError("field", "Too many servings."),
+            ),
+            scrollToRejected = true,
+        )
+
+        onNodeWithText("Too many servings.").assertIsDisplayed()
+        onNodeWithText("4").assertIsDisplayed()
+        onNodeWithText("Step is too long.").assertIsNotDisplayed()
+        assertEquals(1, scrolled)
+    }
+
+    @Test
+    fun content_detailRejectedInAClosedSection_scrollsDownToIt() = runComposeUiTest {
+        var state by mutableStateOf(long.copy(saving = true))
+        setContent { RecipeFormScreen(state, onBack = {}, onScrolledToRejected = { state = state.copy(scrollToRejected = false) }) }
+
+        state = long.copy(
+            serverErrors = mapOf(FormField.Tags to FieldError("field", "Too many tags.")),
+            detailsExpanded = true,
+            scrollToRejected = true,
+        )
+
+        onNodeWithText("Too many tags.").assertIsDisplayed()
+    }
+
+    @Test
+    fun content_rejectedStepTallerThanTheScreen_showsItsError() = runComposeUiTest {
+        val tall = long.copy(steps = listOf(StepDraft(key = 0, text = List(200) { "Stir." }.joinToString("\n"))))
+        var state by mutableStateOf(tall.copy(saving = true))
+        setContent { RecipeFormScreen(state, onBack = {}, onScrolledToRejected = { state = state.copy(scrollToRejected = false) }) }
+
+        state = tall.copy(
+            serverErrors = mapOf(FormField.Step(0) to FieldError("field", "Step is too long.")),
+            scrollToRejected = true,
+        )
+
+        onNodeWithText("Step is too long.", useUnmergedTree = true).assertIsDisplayed()
+    }
+
+    @Test
+    fun content_rejectedFieldAlreadyScrolledTo_leavesTheFormWhereItIs() = runComposeUiTest {
+        val rejected = long.copy(serverErrors = mapOf(FormField.Title to FieldError("field", "Title is too long.")))
+        setContent { RecipeFormScreen(rejected, onBack = {}) }
+
+        onNodeWithText("Stir 30 times.").performScrollTo()
+
+        onNodeWithText("Stir 30 times.").assertIsDisplayed()
+        onNodeWithText("Title is too long.").assertIsNotDisplayed()
     }
 }

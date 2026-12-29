@@ -123,7 +123,7 @@ internal fun RecipeDetailsSection(
             isError = notesError != null,
             minLines = 3,
             keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
-            modifier = Modifier.fillMaxWidth(),
+            modifier = Modifier.fillMaxWidth().formField(FormField.Notes),
         )
         FormTextField(
             value = details.yieldLabel,
@@ -131,6 +131,7 @@ internal fun RecipeDetailsSection(
             label = Res.string.new_recipe_field_yield,
             serverError = serverErrors[FormField.Yield]?.text(),
             hint = Res.string.new_recipe_yield_example,
+            modifier = Modifier.formField(FormField.Yield),
         )
 
         SubHeading(Res.string.new_recipe_time_heading)
@@ -145,7 +146,7 @@ internal fun RecipeDetailsSection(
         AddRowButton(Res.string.new_recipe_add_equipment, callbacks.onAddEquipment)
 
         SubHeading(Res.string.recipe_source_heading)
-        serverErrors[FormField.Source]?.let { ErrorText(it.text()) }
+        serverErrors[FormField.Source]?.let { ErrorText(it.text(), Modifier.formField(FormField.Source)) }
         FormTextField(
             value = details.sourceName,
             onValueChange = callbacks.onSourceNameChange,
@@ -171,6 +172,7 @@ internal fun RecipeDetailsSection(
             keyboardType = KeyboardType.Uri,
             capitalization = KeyboardCapitalization.None,
             hintIsError = true,
+            modifier = Modifier.formField(FormField.SourceUrl),
         )
 
         SubHeading(Res.string.new_recipe_tags_heading)
@@ -244,7 +246,7 @@ private fun TimeField(
         kind == TimeKind.Total && DetailsProblem.TotalTooShort in problems -> stringResource(Res.string.new_recipe_time_total_too_short)
         else -> null
     }
-    Column {
+    Column(Modifier.formField(FormField.Time(kind))) {
         Text(name, style = MaterialTheme.typography.bodyLarge)
         val hours = stringResource(Res.string.new_recipe_time_hours)
         val minutes = stringResource(Res.string.new_recipe_time_minutes)
@@ -307,7 +309,7 @@ private fun NumberField(
 @Composable
 private fun EquipmentRow(number: Int, row: EquipmentDraft, serverError: String?, callbacks: RecipeDetailsCallbacks) {
     val label = stringResource(Res.string.new_recipe_equipment_label, number.toString())
-    Row(verticalAlignment = Alignment.CenterVertically) {
+    Row(Modifier.formField(FormField.Equipment(row.key)), verticalAlignment = Alignment.CenterVertically) {
         OutlinedTextField(
             value = row.text,
             onValueChange = { callbacks.onEquipmentChange(row.key, it) },
@@ -363,7 +365,7 @@ private fun TagEditor(
         singleLine = true,
         keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.None, imeAction = ImeAction.Done),
         keyboardActions = KeyboardActions(onDone = { callbacks.onAddTag(null) }),
-        modifier = Modifier.fillMaxWidth(),
+        modifier = Modifier.fillMaxWidth().formField(FormField.Tags),
     )
     if (suggestions.isNotEmpty()) {
         Text(

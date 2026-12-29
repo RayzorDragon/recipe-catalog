@@ -128,7 +128,7 @@ private fun StepField(
             supportingText = (serverError ?: hint)?.let { { Text(it) } },
             isError = serverError != null,
             keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
-            modifier = Modifier.weight(1f).semantics {
+            modifier = Modifier.weight(1f).formField(FormField.Step(step.key)).semantics {
                 customActions = buildList {
                     if (index > 0) add(CustomAccessibilityAction(moveUp) { callbacks.onMove(index, index - 1); true })
                     if (index < count - 1) add(CustomAccessibilityAction(moveDown) { callbacks.onMove(index, index + 1); true })

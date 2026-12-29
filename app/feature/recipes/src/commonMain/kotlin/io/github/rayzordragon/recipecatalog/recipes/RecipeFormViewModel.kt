@@ -61,6 +61,8 @@ enum class MissingField { Title, Servings, ServingsNotANumber, Ingredient, Step 
  * @param serverErrors what the server says is wrong with each field it rejected; the screen puts it into words.
  * @param otherErrors the same, for fields the form doesn't show.
  * @param error why saving failed, when it wasn't the fields (offline, signed out).
+ * @param scrollToRejected set when the server rejected fields the form shows (RC-127): the
+ *   screen scrolls to the first of them, then calls [RecipeFormViewModel.scrolledToRejected].
  * @param editing true when changing a stored recipe, false for a new one.
  * @param loading true while an edit loads the recipe to fill the form with.
  * @param loadError why that failed; the screen offers a retry.
@@ -125,6 +127,7 @@ data class RecipeFormUiState(
     val linkingKey: Long? = null,
     val serverErrors: Map<FormField, FieldError> = emptyMap(),
     val otherErrors: List<FieldError> = emptyList(),
+    val scrollToRejected: Boolean = false,
     val saving: Boolean = false,
     val error: DataError? = null,
     val editing: Boolean = false,
@@ -468,6 +471,7 @@ class RecipeFormViewModel(
                 detailsExpanded = !details.isEmpty,
                 serverErrors = emptyMap(),
                 otherErrors = emptyList(),
+                scrollToRejected = false,
                 error = null,
                 loading = false,
                 loadError = null,
@@ -658,8 +662,8 @@ class RecipeFormViewModel(
     fun cameraBlocked() = _uiState.update { it.copy(photoProblem = PhotoProblem.CameraBlocked) }
 
     /** Changes what a photo shows, for screen readers; cut off at [MAX_ALT_TEXT_LENGTH]. */
-    fun setPhotoText(key: Long, text: String) = _uiState.update { state ->
-        state.copy(photos = state.photos.map { if (it.key == key) it.copy(altText = text.take(MAX_ALT_TEXT_LENGTH)) else it })
+    fun setPhotoText(key: Long, text: String) = edit {
+        copy(photos = photos.map { if (it.key == key) it.copy(altText = text.take(MAX_ALT_TEXT_LENGTH)) else it })
     }
 
     /** Removes the photo from the form; saving removes it from the recipe. */
@@ -782,7 +786,7 @@ class RecipeFormViewModel(
     private fun send() {
         val state = _uiState.value
         if (!state.canSave) return
-        _uiState.update { it.copy(saving = true, error = null, serverErrors = emptyMap(), otherErrors = emptyList()) }
+        _uiState.update { it.copy(saving = true, error = null, serverErrors = emptyMap(), otherErrors = emptyList(), scrollToRejected = false) }
         viewModelScope.launch {
             try {
                 if (stored == null || !state.onlyPhotosChanged) storeRecipe(state)
@@ -807,6 +811,7 @@ class RecipeFormViewModel(
                             saving = false,
                             serverErrors = serverErrors,
                             otherErrors = other,
+                            scrollToRejected = serverErrors.isNotEmpty(),
                             detailsExpanded = it.detailsExpanded || serverErrors.keys.any { field -> field.isDetail() },
                         )
                     } else {
@@ -952,6 +957,9 @@ class RecipeFormViewModel(
     /** After a conflict: closes the question and goes on editing. Saving again asks again. */
     fun dismissConflict() = _uiState.update { it.copy(conflict = null) }
 
+    /** The screen scrolled to the first field the server rejected; forget it so it doesn't scroll there again. */
+    fun scrolledToRejected() = _uiState.update { it.copy(scrollToRejected = false) }
+
     /** The screen opened the saved recipe; forget it so it isn't opened twice. */
     fun savedRecipeOpened() = _uiState.update { it.copy(savedRecipeId = null) }
 
@@ -1016,9 +1024,12 @@ class RecipeFormViewModel(
     private fun editDetails(vararg fields: FormField, change: RecipeDetailsDraft.() -> RecipeDetailsDraft) =
         edit(*fields) { copy(details = details.change()) }
 
-    /** Applies [change] and clears the server's errors for [fields], which the user is changing. */
+    /**
+     * Applies [change] and clears the server's errors for [fields], which the
+     * user is changing, and the message above the form about the last save.
+     */
     private fun edit(vararg fields: FormField, change: RecipeFormUiState.() -> RecipeFormUiState) =
-        _uiState.update { it.change().copy(serverErrors = it.serverErrors - fields.toSet(), error = null) }
+        _uiState.update { it.change().copy(serverErrors = it.serverErrors - fields.toSet(), otherErrors = emptyList(), error = null) }
 }
 
 /** A key for a form that hasn't been saved yet. */
