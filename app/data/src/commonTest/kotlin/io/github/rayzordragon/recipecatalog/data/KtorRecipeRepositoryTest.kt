@@ -186,6 +186,17 @@ class KtorRecipeRepositoryTest {
     }
 
     @Test
+    fun getRecipe_version_asksForThatVersion() = runTest {
+        val urls = mutableListOf<String>()
+        val repository = repositoryRespondingWith("""{"id":"a","title":"Pancakes","version":2,"newerVersion":3}""", onRequestUrl = { urls += it })
+
+        val recipe = repository.getRecipe("a", version = 2)
+
+        assertEquals(Recipe("a", "Pancakes", version = 2, newerVersion = 3), recipe)
+        assertEquals(listOf("http://test-server/api/v1/recipes/a?version=2"), urls)
+    }
+
+    @Test
     fun getRecipe_idWithSlashAndSpace_requestsItAsOneEncodedSegment() = runTest {
         val urls = mutableListOf<String>()
         val repository = repositoryRespondingWith(

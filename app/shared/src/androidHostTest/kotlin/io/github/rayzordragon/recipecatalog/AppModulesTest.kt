@@ -37,9 +37,9 @@ class AppModulesTest {
                 HttpClientEngine::class, HttpClientConfig::class,
                 Path::class, FileSystem::class, CoroutineDispatcher::class, Clock::class,
             ),
-            // The recipe id comes from the destination, through parametersOf.
+            // The recipe id and version come from the destination, through parametersOf.
             injections = injectedParameters(
-                definition<RecipeDetailViewModel>(String::class),
+                definition<RecipeDetailViewModel>(String::class, Int::class),
                 definition<RecipeFormViewModel>(String::class),
             ),
         )

@@ -98,6 +98,9 @@ enum class FieldErrorCode {
 
     /** The ingredient's linked recipe leads back to the recipe being saved. */
     LINK_LOOP,
+
+    /** The ingredient stays on a version its linked recipe doesn't have, or has no linked recipe (RC-120). */
+    INVALID_LINKED_VERSION,
     INVALID_ALLERGEN,
     INVALID_DIETARY_LABEL,
     RELATED_TO_ITSELF,

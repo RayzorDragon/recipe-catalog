@@ -73,9 +73,12 @@ class RecipeFormViewModelTest {
             return listed
         }
 
-        override suspend fun getRecipe(id: String): Recipe {
+        /** What loading other recipes than [stored] answers with, by id. */
+        var others: Map<String, Recipe> = emptyMap()
+
+        override suspend fun getRecipe(id: String, version: Int?): Recipe {
             loadError?.let { throw DataException(it) }
-            return checkNotNull(stored) { "No recipe $id" }
+            return others[id] ?: checkNotNull(stored) { "No recipe $id" }
         }
 
         override suspend fun getTranslation(recipeId: String, language: String): TranslatedRecipe = error("The form doesn't translate recipes")
@@ -1940,5 +1943,118 @@ class RecipeFormViewModelTest {
 
         assertEquals(mapOf<FormField, FieldError>(FormField.Ingredient(1, IngredientPart.Link) to loop), shown)
         assertEquals(emptyMap(), viewModel.uiState.value.serverErrors)
+    }
+
+    // Links that stay on a version (RC-120).
+
+    private fun pieWith(crustLink: Ingredient) = Recipe("pie", "Pie", servings = 8, ingredients = listOf(crustLink), steps = listOf("Bake."))
+
+    @Test
+    fun linkIngredient_nothingElseChosen_followsTheLatestVersion() = runTest(dispatcher) {
+        val repository = FakeRepository(listed = listOf(crust.copy(version = 4)))
+        val viewModel = newForm(repository)
+        viewModel.fillIn()
+        viewModel.openLinkPicker(0)
+        advanceUntilIdle()
+
+        viewModel.linkIngredient("crust")
+        viewModel.save()
+        advanceUntilIdle()
+
+        assertNull(repository.created.single().ingredients.single().recipeVersion)
+    }
+
+    @Test
+    fun keepIngredientVersion_recipeEditedBeforeSaving_staysOnTheLatestVersionWhenSaved() = runTest(dispatcher) {
+        val repository = FakeRepository(stored = pieWith(Ingredient("crust", recipeId = "crust")), listed = listOf(crust))
+        val viewModel = newForm(repository, recipeId = "pie")
+        advanceUntilIdle()
+        viewModel.keepIngredientVersion(0, true)
+        repository.others = mapOf("crust" to crust.copy(version = 5))
+
+        viewModel.save()
+        advanceUntilIdle()
+
+        assertEquals(5, repository.updated.single().ingredients.single().recipeVersion)
+    }
+
+    @Test
+    fun keepIngredientVersion_turnedOff_followsTheLatestWithItsAllergens() = runTest(dispatcher) {
+        val kept = Ingredient("crust", recipeId = "crust", recipeVersion = 1, newerRecipeVersion = 2, linkedAllergens = listOf("wheat"))
+        val repository = FakeRepository(stored = pieWith(kept), listed = listOf(crust.copy(version = 2)))
+        val viewModel = newForm(repository, recipeId = "pie")
+        advanceUntilIdle()
+
+        viewModel.keepIngredientVersion(0, false)
+        viewModel.save()
+        advanceUntilIdle()
+
+        assertEquals(Ingredient("crust", recipeId = "crust", linkedAllergens = listOf("milk")), repository.updated.single().ingredients.single())
+    }
+
+    @Test
+    fun save_linkAlreadyOnAVersion_keepsThatVersion() = runTest(dispatcher) {
+        val kept = Ingredient("crust", recipeId = "crust", recipeVersion = 1, newerRecipeVersion = 2)
+        val repository = FakeRepository(stored = pieWith(kept), listed = listOf(crust.copy(version = 2)))
+        val viewModel = newForm(repository, recipeId = "pie")
+        advanceUntilIdle()
+
+        viewModel.setTitle("Better Pie")
+        viewModel.save()
+        advanceUntilIdle()
+
+        assertEquals(1, repository.updated.single().ingredients.single().recipeVersion)
+    }
+
+    @Test
+    fun save_versionToKeepCantBeLookedUp_saysWhyAndKeepsTheForm() = runTest(dispatcher) {
+        val repository = FakeRepository(stored = pieWith(Ingredient("crust", recipeId = "crust")), listed = listOf(crust))
+        val viewModel = newForm(repository, recipeId = "pie")
+        advanceUntilIdle()
+        viewModel.keepIngredientVersion(0, true)
+        repository.loadError = DataError.Network
+
+        viewModel.save()
+        advanceUntilIdle()
+
+        val state = viewModel.uiState.value
+        assertEquals(DataError.Network, state.error)
+        assertTrue(state.ingredients.single().keepVersion)
+        assertFalse(state.saving)
+        assertEquals(emptyList(), repository.updated)
+    }
+
+    @Test
+    fun linkIngredient_rowKeptAVersionOfAnotherRecipe_followsTheNewOnesLatest() = runTest(dispatcher) {
+        val kept = Ingredient("crust", recipeId = "crust", recipeVersion = 1, newerRecipeVersion = 2)
+        val dough = Recipe("dough", "Dough")
+        val viewModel = newForm(FakeRepository(stored = pieWith(kept), listed = listOf(crust, dough)), recipeId = "pie")
+        advanceUntilIdle()
+        viewModel.openLinkPicker(0)
+        advanceUntilIdle()
+
+        viewModel.linkIngredient("dough")
+
+        assertEquals("dough", viewModel.uiState.value.ingredients.single().recipeId)
+        assertFalse(viewModel.uiState.value.ingredients.single().keepVersion)
+        assertNull(viewModel.uiState.value.ingredients.single().recipeVersion)
+    }
+
+    @Test
+    fun save_photoLeftAfterKeepingAVersion_showsTheVersionAndHasNoOtherChanges() = runTest(dispatcher) {
+        val repository = FakeRepository(stored = pieWith(Ingredient("crust", recipeId = "crust")), listed = listOf(crust))
+        repository.others = mapOf("crust" to crust.copy(version = 3))
+        repository.arrangeError = DataError.Network
+        repository.stored = repository.stored?.copy(images = listOf(RecipeImage("a"), RecipeImage("b")))
+        val viewModel = newForm(repository, recipeId = "pie")
+        advanceUntilIdle()
+        viewModel.movePhoto(0, 1)
+        viewModel.keepIngredientVersion(0, true)
+
+        viewModel.save()
+        advanceUntilIdle()
+
+        assertEquals(3, viewModel.uiState.value.ingredients.single().recipeVersion)
+        assertTrue(viewModel.uiState.value.onlyPhotosChanged)
     }
 }

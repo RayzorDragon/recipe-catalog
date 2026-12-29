@@ -70,6 +70,7 @@ fun AppNavigation(recipeToOpen: RecipeToOpen) {
         entryProvider = entryProvider {
             recipesEntries(
                 onOpenRecipe = { backStack.openOrReturnTo(RecipeDetail(it)) },
+                onOpenVersion = { id, version -> backStack.openOrReturnTo(RecipeDetail(id, version)) },
                 onOpenAccount = { backStack.add(Account) },
                 onOpenSettings = { backStack.add(Settings) },
                 onNewRecipe = { backStack.add(NewRecipe) },

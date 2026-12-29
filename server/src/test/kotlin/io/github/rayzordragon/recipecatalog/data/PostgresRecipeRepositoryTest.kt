@@ -1049,4 +1049,189 @@ class PostgresRecipeRepositoryTest {
 
         assertNull(result)
     }
+
+    // Versions (RC-120).
+
+    private val crust = Recipe(
+        id = "crust",
+        title = "Pie Crust",
+        ingredients = listOf(
+            Ingredient("flour", quantity = 2.5, unit = "cup", allergens = listOf("wheat")),
+            Ingredient("lard", quantity = 0.333, unit = "cup", note = "cold"),
+        ),
+        steps = listOf("Rub in the lard.", "Chill."),
+        notes = "Keeps for a week.",
+        language = "pt-BR",
+        source = RecipeSource("Pies", "Ana", "https://example.com"),
+        servings = 8,
+        yieldLabel = "1 crust",
+        equipment = listOf("pie dish"),
+        prepMinutes = 20,
+        cookMinutes = 5,
+        totalMinutes = 90,
+        tags = listOf("baking"),
+        dietaryLabels = listOf("dairy-free"),
+    )
+    private val butterCrust = Recipe(
+        id = "crust",
+        title = "Butter Crust",
+        ingredients = listOf(Ingredient("butter", allergens = listOf("milk"))),
+        steps = listOf("Mix."),
+        servings = 4,
+    )
+
+    private fun pie(crustVersion: Int?) = Recipe(
+        id = "pie",
+        title = "Pie",
+        ingredients = listOf(Ingredient("pie crust", recipeId = "crust", recipeVersion = crustVersion)),
+        steps = listOf("Bake."),
+        servings = 8,
+    )
+
+    @Test
+    fun byId_versionReplacedByLaterSaves_readsEveryFieldUnchanged() = withRepository { recipes ->
+        recipes.save(crust)
+        recipes.update(butterCrust)
+        recipes.update(butterCrust.copy(title = "Third Crust", version = 2))
+
+        val versions = listOf(1, 2, 3).map { recipes.byId("crust", it) }
+
+        val expected = listOf(crust.copy(newerVersion = 3), butterCrust.copy(version = 2, newerVersion = 3), butterCrust.copy(title = "Third Crust", version = 3))
+        assertEquals<List<Recipe?>>(expected, versions)
+        assertEquals(listOf(2, 1), recipes.olderVersions("crust"))
+    }
+
+    @Test
+    fun byId_versionItNeverHad_returnsNull() = withRepository { recipes ->
+        recipes.save(crust)
+
+        val versions = listOf(0, 2, -1).map { recipes.byId("crust", it) }
+
+        assertEquals(listOf(null, null, null), versions)
+        assertNull(recipes.byId("no-such-recipe", 1))
+    }
+
+    @Test
+    fun byId_seededRecipe_hasOnlyItsOneVersion() = withRepository { recipes ->
+        val recipe = sampleRecipes.first()
+
+        val version = recipes.byId(recipe.id, 1)
+
+        assertEquals(recipe, version)
+        assertEquals(emptyList(), recipes.olderVersions(recipe.id))
+    }
+
+    @Test
+    fun update_staleEdit_keepsNoVersion() = withRepository { recipes ->
+        recipes.save(crust)
+        recipes.update(butterCrust)
+
+        recipes.update(crust)
+
+        assertEquals(listOf(1), recipes.olderVersions("crust"))
+    }
+
+    @Test
+    fun byId_olderVersion_showsTodaysPhotosAndTitlesButNoTranslations() = withRepository { recipes ->
+        val related = sampleRecipes.first()
+        recipes.save(crust.copy(relatedRecipes = listOf(RecipeReference(related.id, related.title))))
+        recipes.saveTranslation("crust", "es", RecipeTranslation(RecipeText("Masa"), machineTranslated = true, reviewed = false, recipeVersion = 1))
+        recipes.update(butterCrust)
+        recipes.addImage("crust", RecipeImage("photo"))
+        recipes.save(related.copy(title = "New Title"))
+
+        val old = recipes.byId("crust", 1)
+
+        assertEquals(listOf(RecipeImage("photo")), old?.images)
+        assertEquals(listOf(RecipeReference(related.id, "New Title")), old?.relatedRecipes)
+        assertEquals(emptyList(), old?.translationLanguages)
+    }
+
+    @Test
+    fun update_linkStaysOnAVersion_keepsItAndSaysThereIsANewerOne() = withRepository { recipes ->
+        recipes.save(crust)
+        recipes.save(pie(crustVersion = 1))
+        val before = recipes.byId("pie")
+
+        recipes.update(butterCrust)
+
+        val link = recipes.byId("pie")!!.ingredients.single()
+        assertEquals(1 to null, before!!.ingredients.single().let { it.recipeVersion to it.newerRecipeVersion })
+        assertEquals(1 to 2, link.recipeVersion to link.newerRecipeVersion)
+        assertEquals(link, recipes.all().single { it.id == "pie" }.ingredients.single())
+        assertEquals(listOf("pie"), recipes.byId("crust")?.usedIn?.map { it.id })
+    }
+
+    @Test
+    fun update_linkFollowsTheLatest_hasNoVersionToCompare() = withRepository { recipes ->
+        recipes.save(crust)
+        recipes.save(pie(crustVersion = null))
+
+        recipes.update(butterCrust)
+
+        val link = recipes.byId("pie")!!.ingredients.single()
+        assertEquals(null to null, link.recipeVersion to link.newerRecipeVersion)
+        assertEquals(listOf("milk"), link.linkedAllergens)
+    }
+
+    @Test
+    fun byId_linksToOldAndLatestVersions_haveThatVersionsAllergensAtEveryLevel() = withRepository { recipes ->
+        recipes.save(crust)
+        recipes.save(pie(crustVersion = 1))
+        val both = Recipe(
+            id = "menu",
+            title = "Menu",
+            ingredients = listOf(
+                Ingredient("pie", recipeId = "pie"),
+                Ingredient("old crust", recipeId = "crust", recipeVersion = 1),
+                Ingredient("latest crust, by number", recipeId = "crust", recipeVersion = 2),
+                Ingredient("new crust", recipeId = "crust"),
+            ),
+            steps = listOf("Serve."),
+            servings = 8,
+        )
+        recipes.update(butterCrust)
+        recipes.save(both)
+
+        val menu = recipes.byId("menu")
+
+        assertEquals(listOf(listOf("wheat"), listOf("wheat"), listOf("milk"), listOf("milk")), menu?.ingredients?.map { it.linkedAllergens })
+        assertEquals(menu, recipes.all().single { it.id == "menu" })
+    }
+
+    @Test
+    fun byId_olderVersionWithLinks_fillsInTheirAllergensAndNewerVersions() = withRepository { recipes ->
+        recipes.save(crust)
+        recipes.save(pie(crustVersion = 1))
+        recipes.update(butterCrust)
+        recipes.update(pie(crustVersion = null))
+
+        val old = recipes.byId("pie", 1)!!.ingredients.single()
+
+        assertEquals(pie(1).ingredients.single().copy(newerRecipeVersion = 2, linkedAllergens = listOf("wheat")), old)
+    }
+
+    @Test
+    fun openDatabase_recipesFromBeforeVersions_haveOneVersionAndLinksThatFollow() {
+        val config = emptyDatabase()
+        migrateTo(config, "25")
+        DriverManager.getConnection(config.url, config.user, config.password).use { connection ->
+            connection.createStatement().execute(
+                """
+                INSERT INTO recipes (id, title, servings, version) VALUES ('crust', 'Crust', 8, 3), ('pie', 'Pie', 8, 1);
+                INSERT INTO recipe_ingredients (recipe_id, position, name, linked_recipe_id) VALUES ('pie', 0, 'crust', 'crust');
+                """.trimIndent(),
+            )
+        }
+
+        openDatabase(config).use { dataSource ->
+            runBlocking {
+                val recipes = PostgresRecipeRepository(dataSource)
+                assertEquals("Crust" to null, recipes.byId("crust", 3)?.let { it.title to it.newerVersion })
+                assertEquals(emptyList(), recipes.olderVersions("crust"))
+                assertNull(recipes.byId("crust", 2))
+                assertEquals(Ingredient("crust", recipeId = "crust"), recipes.byId("pie")?.ingredients?.single())
+            }
+        }
+    }
 }

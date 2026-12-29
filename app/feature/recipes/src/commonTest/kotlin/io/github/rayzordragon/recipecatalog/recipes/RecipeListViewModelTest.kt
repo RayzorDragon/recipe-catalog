@@ -58,7 +58,7 @@ class RecipeListViewModelTest {
             return recipes.filter { dietaryLabel == null || dietaryLabel in it.dietaryLabels }
         }
 
-        override suspend fun getRecipe(id: String): Recipe = error("The list doesn't load single recipes")
+        override suspend fun getRecipe(id: String, version: Int?): Recipe = error("The list doesn't load single recipes")
 
         override suspend fun getTranslation(recipeId: String, language: String): TranslatedRecipe = error("The list doesn't translate recipes")
 

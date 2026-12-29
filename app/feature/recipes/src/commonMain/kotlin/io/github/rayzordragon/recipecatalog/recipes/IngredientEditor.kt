@@ -7,6 +7,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
@@ -19,6 +20,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.minimumInteractiveComponentSize
@@ -32,6 +34,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.semantics.CustomAccessibilityAction
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.customActions
@@ -65,6 +68,9 @@ import recipecatalog.app.feature.recipes.generated.resources.new_recipe_ingredie
 import recipecatalog.app.feature.recipes.generated.resources.new_recipe_ingredient_required
 import recipecatalog.app.feature.recipes.generated.resources.new_recipe_ingredient_unit
 import recipecatalog.app.feature.recipes.generated.resources.new_recipe_ingredient_unit_spoken
+import recipecatalog.app.feature.recipes.generated.resources.new_recipe_keep_version
+import recipecatalog.app.feature.recipes.generated.resources.new_recipe_keep_version_hint
+import recipecatalog.app.feature.recipes.generated.resources.new_recipe_keep_version_spoken
 import recipecatalog.app.feature.recipes.generated.resources.new_recipe_link_add
 import recipecatalog.app.feature.recipes.generated.resources.new_recipe_link_add_spoken
 import recipecatalog.app.feature.recipes.generated.resources.new_recipe_link_remove
@@ -86,6 +92,7 @@ class IngredientEditorCallbacks(
     val onNoteChange: (key: Long, note: String) -> Unit = { _, _ -> },
     val onLink: (key: Long) -> Unit = {},
     val onUnlink: (key: Long) -> Unit = {},
+    val onKeepVersion: (key: Long, keep: Boolean) -> Unit = { _, _ -> },
     val onRemove: (key: Long) -> Unit = {},
     val onMove: (from: Int, to: Int) -> Unit = { _, _ -> },
 )
@@ -97,7 +104,7 @@ class IngredientEditorCallbacks(
  * "Move down" actions on the name field instead, and every field says which
  * ingredient it belongs to. An ingredient can be made from another recipe
  * (RC-121): a button picks it, and a linked row names it, with a button to
- * remove the link.
+ * remove the link and a switch to stay on its version (RC-120).
  *
  * @param linkedTitles the titles of recipes by id, to name the linked ones.
  * @param showRequired says the first row needs filling in: the form has no ingredient yet.
@@ -221,7 +228,8 @@ private fun IngredientFields(
 
 /**
  * The recipe the ingredient is made from (RC-121), named by [title] when it's
- * known, with a button to remove the link; or a button to pick one.
+ * known, with a button to remove the link and a switch to stay on its version
+ * (RC-120); or a button to pick one.
  */
 @Composable
 private fun IngredientLink(
@@ -249,8 +257,34 @@ private fun IngredientLink(
                 Icon(painterResource(Res.drawable.ic_close), contentDescription = stringResource(Res.string.new_recipe_link_remove, number))
             }
         }
+        KeepVersionSwitch(draft, number, onChange = { callbacks.onKeepVersion(draft.key, it) })
     }
     serverError?.let { ErrorText(it) }
+}
+
+/**
+ * Whether the ingredient stays on a version of its recipe (RC-120), with which
+ * one, or what that means, under it. The whole row is the switch.
+ */
+@Composable
+private fun KeepVersionSwitch(draft: IngredientDraft, number: String, onChange: (Boolean) -> Unit) {
+    val hint = draft.recipeVersion?.let { versionNote(it, newerExists = draft.newerRecipeVersion != null) }
+        ?: stringResource(Res.string.new_recipe_keep_version_hint)
+    val spoken = stringResource(Res.string.new_recipe_keep_version_spoken, number, hint)
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .toggleable(value = draft.keepVersion, role = Role.Switch, onValueChange = onChange)
+            .semantics { contentDescription = spoken }
+            .padding(vertical = MaterialTheme.spacing.small),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Column(Modifier.weight(1f).padding(end = MaterialTheme.spacing.medium)) {
+            Text(stringResource(Res.string.new_recipe_keep_version), style = MaterialTheme.typography.bodyLarge)
+            Text(hint, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+        Switch(checked = draft.keepVersion, onCheckedChange = null)
+    }
 }
 
 @Composable

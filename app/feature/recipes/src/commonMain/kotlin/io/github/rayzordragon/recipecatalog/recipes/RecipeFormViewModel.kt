@@ -530,7 +530,7 @@ class RecipeFormViewModel(
                         it
                     } else {
                         // Its allergens too, so that saving warns about labels they contradict.
-                        it.copy(name = it.name.ifBlank { recipe.title }, recipeId = recipe.id, linkedAllergens = recipe.containedAllergens())
+                        it.linkedTo(recipe.id, recipe.containedAllergens()).copy(name = it.name.ifBlank { recipe.title })
                     }
                 },
             )
@@ -538,7 +538,21 @@ class RecipeFormViewModel(
     }
 
     /** Makes the row a plain ingredient again; its name, amount and note stay. */
-    fun unlinkIngredient(key: Long) = editIngredient(key, IngredientPart.Link) { copy(recipeId = null, linkedAllergens = emptyList()) }
+    fun unlinkIngredient(key: Long) = editIngredient(key, IngredientPart.Link) { linkedTo(null, emptyList()) }
+
+    /**
+     * Makes the row's link stay on a version of its recipe, or follow the
+     * latest again (RC-120). The version is the latest one when the recipe is
+     * saved, which [storeRecipe] looks up.
+     */
+    fun keepIngredientVersion(key: Long, keep: Boolean) {
+        val recipes = _uiState.value.recipes.orEmpty()
+        editIngredient(key, IngredientPart.Link) {
+            // Either way it's the latest version from here on, so its allergens are too.
+            val latest = recipes.firstOrNull { it.id == recipeId }
+            linkedTo(recipeId, latest?.containedAllergens() ?: linkedAllergens).copy(keepVersion = keep)
+        }
+    }
 
     fun addIngredient() = _uiState.update { it.copy(ingredients = it.ingredients + IngredientDraft(nextKey++)) }
 
@@ -800,15 +814,35 @@ class RecipeFormViewModel(
     }
 
     /** Saves the recipe without its photos. From here on the form edits the stored one. */
-    private suspend fun storeRecipe(state: RecipeFormUiState) {
+    private suspend fun storeRecipe(typed: RecipeFormUiState) {
         val base = stored
+        val versions = latestVersionsToKeep(typed.ingredients)
+        val state = typed.copy(ingredients = typed.ingredients.map { it.keeping(versions) })
         val recipe = state.toRecipe()
         val key = saveKey.updateAndGet { it.copy(attempt = it.attempt + 1) }
         val saved = if (base == null) repository.createRecipe(recipe, key) else repository.updateRecipe(recipe, key)
         stored = saved.copy(images = base?.images.orEmpty())
-        _uiState.update { it.copy(editing = true, recipeId = saved.id, baseline = state.draft.content.copy(photos = storedPhotos())) }
+        _uiState.update { now ->
+            now.copy(
+                editing = true,
+                recipeId = saved.id,
+                ingredients = now.ingredients.map { it.keeping(versions) },
+                baseline = state.draft.content.copy(photos = storedPhotos()),
+            )
+        }
         if (draftRecipeId.value != saved.id && _uiState.value.hasChanges) moveDraftTo(saved.id)
     }
+
+    /** The latest version of each recipe that one of [ingredients] is to stay on from this save (RC-120). */
+    private suspend fun latestVersionsToKeep(ingredients: List<IngredientDraft>): Map<String, Int> =
+        ingredients.filter { it.keepVersion && it.recipeVersion == null }
+            .mapNotNull { it.recipeId }
+            .distinct()
+            .associateWith { repository.getRecipe(it).version }
+
+    /** This row with its version filled in from [versions], if it's waiting for one. */
+    private fun IngredientDraft.keeping(versions: Map<String, Int>): IngredientDraft =
+        if (keepVersion && recipeVersion == null) copy(recipeVersion = versions[recipeId]) else this
 
     /**
      * Keeps the draft for the recipe that was just added, no longer for a new
@@ -1021,7 +1055,7 @@ private fun fieldOf(error: FieldError, keys: RowKeys): FormField? {
             "quantity" -> IngredientPart.Quantity
             "unit" -> IngredientPart.Unit
             "note" -> IngredientPart.Note
-            "recipeId" -> IngredientPart.Link
+            "recipeId", "recipeVersion" -> IngredientPart.Link
             else -> IngredientPart.Name
         }
         return FormField.Ingredient(key, part)

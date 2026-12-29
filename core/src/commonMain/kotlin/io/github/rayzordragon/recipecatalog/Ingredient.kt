@@ -31,6 +31,18 @@ data class Ingredient(
      */
     val recipeId: String? = null,
     /**
+     * The [Recipe.version] of the linked recipe this ingredient stays on, so
+     * later edits of that recipe don't change it (RC-120). Null to follow the
+     * latest version. Needs a [recipeId].
+     */
+    val recipeVersion: Int? = null,
+    /**
+     * The linked recipe's latest version when [recipeVersion] is an older one,
+     * otherwise null. The server fills this in when reading and ignores it
+     * when saving.
+     */
+    val newerRecipeVersion: Int? = null,
+    /**
      * The [Allergen.code]s this ingredient is flagged with (RC-31). Kept as
      * text on the wire, like [unit]; [validate] rejects codes that aren't on
      * the list. Saved recipes have each once, in the list's order.
@@ -38,7 +50,7 @@ data class Ingredient(
     val allergens: List<String> = emptyList(),
     /**
      * The [Allergen.code]s in the recipe this ingredient is made from
-     * ([recipeId]), and in the recipes that one links to. The server fills
+     * ([recipeId], at [recipeVersion] if it has one), and in the recipes that one links to. The server fills
      * this in when reading and ignores it when saving: it follows from those
      * recipes' own ingredients.
      */

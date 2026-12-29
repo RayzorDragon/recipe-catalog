@@ -5,6 +5,8 @@ import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.assertIsOff
+import androidx.compose.ui.test.assertIsOn
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
@@ -37,6 +39,11 @@ import recipecatalog.app.feature.recipes.generated.resources.new_recipe_linked_s
 import recipecatalog.app.feature.recipes.generated.resources.new_recipe_linked_unknown_spoken
 import recipecatalog.app.feature.recipes.generated.resources.recipe_list_error_network
 import recipecatalog.app.feature.recipes.generated.resources.recipe_list_loading
+import recipecatalog.app.feature.recipes.generated.resources.new_recipe_error_linked_version
+import recipecatalog.app.feature.recipes.generated.resources.new_recipe_keep_version
+import recipecatalog.app.feature.recipes.generated.resources.new_recipe_keep_version_hint
+import recipecatalog.app.feature.recipes.generated.resources.new_recipe_keep_version_spoken
+import recipecatalog.app.feature.recipes.generated.resources.recipe_version_used_newer
 import recipecatalog.app.feature.recipes.generated.resources.retry
 
 /** Linking an ingredient to another recipe from the form (RC-121): the picker and the ingredient row. */
@@ -257,5 +264,69 @@ class LinkPickerTest : ScreenTest() {
         val screen = setContentInLongerText { RecipeFormScreen(state, onBack = {}) }
 
         screen.assertTextFits()
+    }
+
+    // Links that stay on a version (RC-120).
+
+    private fun keptForm(version: Int?, newer: Int? = null) = form.copy(
+        ingredients = listOf(IngredientDraft(key = 5, name = "crust", recipeId = "crust", keepVersion = true, recipeVersion = version, newerRecipeVersion = newer)),
+    )
+
+    @Test
+    fun form_linkedRow_offersToKeepTheVersionOffAtFirst() = runComposeUiTest {
+        val changes = mutableListOf<Pair<Long, Boolean>>()
+        setContent { RecipeFormScreen(form, onBack = {}, ingredientCallbacks = IngredientEditorCallbacks(onKeepVersion = { key, keep -> changes += key to keep })) }
+
+        val switch = onNodeWithContentDescription(getString(Res.string.new_recipe_keep_version_spoken, "2", getString(Res.string.new_recipe_keep_version_hint)))
+        switch.performScrollTo().assertIsOff().performClick()
+
+        onNodeWithText(getString(Res.string.new_recipe_keep_version)).assertIsDisplayed()
+        assertEquals(listOf(5L to true), changes)
+    }
+
+    @Test
+    fun form_rowKeepingAnOlderVersion_saysWhichAndTurnsOff() = runComposeUiTest {
+        val changes = mutableListOf<Pair<Long, Boolean>>()
+        setContent {
+            RecipeFormScreen(keptForm(version = 2, newer = 3), onBack = {}, ingredientCallbacks = IngredientEditorCallbacks(onKeepVersion = { key, keep -> changes += key to keep }))
+        }
+
+        val note = getString(Res.string.recipe_version_used_newer, "2")
+        onNodeWithContentDescription(getString(Res.string.new_recipe_keep_version_spoken, "1", note)).performScrollTo().assertIsOn().performClick()
+
+        onNodeWithText(note).assertIsDisplayed()
+        assertEquals(listOf(5L to false), changes)
+    }
+
+    @Test
+    fun form_plainRow_hasNoVersionSwitch() = runComposeUiTest {
+        setContent { RecipeFormScreen(form.copy(ingredients = form.ingredients.take(1)), onBack = {}) }
+
+        onNodeWithText(getString(Res.string.new_recipe_keep_version)).assertDoesNotExist()
+    }
+
+    @Test
+    fun form_serverHasNoSuchVersion_saysSoOnTheRow() = runComposeUiTest {
+        val error = FieldError("ingredients[0].recipeVersion", FieldErrorCode.INVALID_LINKED_VERSION, "Server text")
+        setContent { RecipeFormScreen(keptForm(version = 9).copy(serverErrors = mapOf(FormField.Ingredient(5, IngredientPart.Link) to error)), onBack = {}) }
+
+        onNodeWithText(getString(Res.string.new_recipe_error_linked_version)).performScrollTo().assertIsDisplayed()
+    }
+
+    @Test
+    fun form_keptVersionInLongerText_textFits() = runComposeUiTest {
+        val error = FieldError("ingredients[0].recipeVersion", FieldErrorCode.INVALID_LINKED_VERSION, "Server text")
+        val state = keptForm(version = 2, newer = 3).copy(serverErrors = mapOf(FormField.Ingredient(5, IngredientPart.Link) to error))
+
+        val screen = setContentInLongerText { RecipeFormScreen(state, onBack = {}) }
+
+        screen.assertTextFits()
+    }
+
+    @Test
+    fun form_keptVersionAt200Percent_cutsNoTextOff() = runComposeUiTest {
+        setContent { AtTextScale(LARGEST_SUPPORTED_TEXT_SCALE) { RecipeFormScreen(keptForm(version = 2, newer = 3), onBack = {}) } }
+
+        assertNoTextCutOff()
     }
 }

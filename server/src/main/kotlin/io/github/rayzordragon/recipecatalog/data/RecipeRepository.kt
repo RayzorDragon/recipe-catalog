@@ -14,6 +14,8 @@ import io.github.rayzordragon.recipecatalog.normalizeTag
 import io.github.rayzordragon.recipecatalog.normalized
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import kotlinx.serialization.json.Json
+import org.jetbrains.exposed.v1.core.IntegerColumnType
 import org.jetbrains.exposed.v1.core.JoinType
 import org.jetbrains.exposed.v1.core.ResultRow
 import org.jetbrains.exposed.v1.core.SortOrder
@@ -22,6 +24,7 @@ import org.jetbrains.exposed.v1.core.TextColumnType
 import org.jetbrains.exposed.v1.core.and
 import org.jetbrains.exposed.v1.core.anyFrom
 import org.jetbrains.exposed.v1.core.eq
+import org.jetbrains.exposed.v1.core.inList
 import org.jetbrains.exposed.v1.core.inSubQuery
 import org.jetbrains.exposed.v1.core.isNotNull
 import org.jetbrains.exposed.v1.core.statements.StatementType
@@ -36,6 +39,7 @@ import org.jetbrains.exposed.v1.jdbc.selectAll
 import org.jetbrains.exposed.v1.jdbc.transactions.TransactionManager
 import org.jetbrains.exposed.v1.jdbc.transactions.transaction
 import org.jetbrains.exposed.v1.jdbc.upsert
+import org.jetbrains.exposed.v1.json.jsonb
 import javax.sql.DataSource
 
 /** Where the server keeps its recipes. */
@@ -47,8 +51,19 @@ interface RecipeRepository {
      */
     suspend fun all(tag: String? = null, dietaryLabel: String? = null): List<Recipe>
 
-    /** The recipe with [id], with its owner's display name ([Recipe.ownerName]), or null. */
-    suspend fun byId(id: String): Recipe?
+    /**
+     * The recipe with [id], with its owner's display name ([Recipe.ownerName]), or null.
+     *
+     * With a [version], the recipe as that save left it (RC-120), or null if
+     * it has no such version. An older one has [Recipe.newerVersion] set and
+     * no translations, which are only made of the latest. Its photos, titles
+     * of related recipes and "used in" aren't part of a version, so they're
+     * today's.
+     */
+    suspend fun byId(id: String, version: Int? = null): Recipe?
+
+    /** The versions of recipe [id] before its latest that [byId] can read, the newest first (RC-120). */
+    suspend fun olderVersions(id: String): List<Int>
 
     /**
      * Adds [recipe], or replaces the one with the same id, ingredients, steps,
@@ -61,7 +76,8 @@ interface RecipeRepository {
      *
      * An ingredient's [Ingredient.recipeId] must name a recipe that exists, or
      * the save fails and nothing is written. Self-links and loops aren't
-     * checked yet (RC-45). The same goes for [Recipe.relatedRecipes], which
+     * checked here, nor whether the recipe has its [Ingredient.recipeVersion]:
+     * the routes do that ([findLinkLoop], [findMissingVersions]). The same goes for [Recipe.relatedRecipes], which
      * also can't have the recipe itself or a recipe twice (RC-117); only their
      * ids are stored.
      *
@@ -70,7 +86,8 @@ interface RecipeRepository {
      * leaves a new recipe with no owner, which nobody can change.
      *
      * A new recipe is version 1; replacing one adds 1 to its stored version,
-     * whatever [Recipe.version] says. [Recipe.canEdit] and [Recipe.ownerName] are ignored.
+     * whatever [Recipe.version] says, and keeps the version it replaces for
+     * [byId] (RC-120). [Recipe.canEdit] and [Recipe.ownerName] are ignored.
      */
     suspend fun save(recipe: Recipe, ownerId: String? = null)
 
@@ -181,7 +198,7 @@ private object RecipesTable : Table("recipes") {
     override val primaryKey = PrimaryKey(id)
 }
 
-/** The `recipe_ingredients` table, created by the V3 migration; V11 added the link to a component recipe, V16 the allergens. */
+/** The `recipe_ingredients` table, created by the V3 migration; V11 added the link to a component recipe, V16 the allergens, V26 the version it stays on. */
 private object IngredientsTable : Table("recipe_ingredients") {
     val recipeId = text("recipe_id")
     val position = integer("position")
@@ -190,8 +207,31 @@ private object IngredientsTable : Table("recipe_ingredients") {
     val unit = text("unit").nullable()
     val note = text("note").nullable()
     val linkedRecipeId = text("linked_recipe_id").nullable()
+    val linkedVersion = integer("linked_version").nullable()
     val allergens = array<String>("allergens", TextColumnType())
     override val primaryKey = PrimaryKey(recipeId, position)
+}
+
+/**
+ * The `recipe_versions` table, created by the V26 migration: every version of a
+ * recipe but the latest, as [Recipe] JSON. Rows are only ever added.
+ */
+private object VersionsTable : Table("recipe_versions") {
+    val recipeId = text("recipe_id")
+    val version = integer("version")
+    val content = jsonb<Recipe>("content", versionJson)
+    override val primaryKey = PrimaryKey(recipeId, version)
+}
+
+/**
+ * How a kept version is written. Defaults are written too, so a default that
+ * changes later doesn't change old versions. Reading them relies on what apps
+ * already do: fields are only ever added to [Recipe], with a default.
+ */
+private val versionJson = Json {
+    encodeDefaults = true
+    explicitNulls = false
+    ignoreUnknownKeys = true
 }
 
 /** The `recipe_equipment` table, created by the V7 migration. */
@@ -251,6 +291,23 @@ private object ImagesTable : Table("recipe_images") {
     override val primaryKey = PrimaryKey(id)
 }
 
+/**
+ * The links and allergens of the ingredients of recipe `source.recipe_id`, for a
+ * LATERAL join: from its kept version `source.version` if there is one, otherwise
+ * as it is now, since the latest version isn't kept apart.
+ */
+private const val INGREDIENTS_AT = """
+    SELECT now.linked_recipe_id, now.linked_version, now.allergens
+    FROM recipe_ingredients now
+    WHERE now.recipe_id = source.recipe_id
+      AND NOT EXISTS (SELECT 1 FROM recipe_versions v WHERE v.recipe_id = source.recipe_id AND v.version = source.version)
+    UNION ALL
+    SELECT kept.line ->> 'recipeId', (kept.line ->> 'recipeVersion')::integer,
+           ARRAY(SELECT jsonb_array_elements_text(kept.line -> 'allergens'))
+    FROM recipe_versions v CROSS JOIN LATERAL jsonb_array_elements(v.content -> 'ingredients') AS kept (line)
+    WHERE v.recipe_id = source.recipe_id AND v.version = source.version
+"""
+
 class PostgresRecipeRepository(dataSource: DataSource) : RecipeRepository {
     private val database = Database.connect(dataSource)
 
@@ -286,7 +343,60 @@ class PostgresRecipeRepository(dataSource: DataSource) : RecipeRepository {
             }
     }
 
-    override suspend fun byId(id: String): Recipe? = query {
+    override suspend fun byId(id: String, version: Int?): Recipe? = query {
+        val latest = latest(id) ?: return@query null
+        if (version == null || version == latest.version) latest else olderVersion(latest, version)
+    }
+
+    override suspend fun olderVersions(id: String): List<Int> = query {
+        VersionsTable.select(VersionsTable.version)
+            .where { VersionsTable.recipeId eq id }
+            .orderBy(VersionsTable.version, SortOrder.DESC)
+            .map { it[VersionsTable.version] }
+    }
+
+    /** The kept [version] of the recipe that's now [latest], or null if there's none. Call it inside a transaction. */
+    private fun olderVersion(latest: Recipe, version: Int): Recipe? {
+        val kept = VersionsTable.select(VersionsTable.content)
+            .where { (VersionsTable.recipeId eq latest.id) and (VersionsTable.version eq version) }
+            .singleOrNull()
+            ?.get(VersionsTable.content)
+            ?: return null
+        val allergens = allergensByLink(latest.id, version)
+        val latestVersions = latestVersions(kept.ingredients)
+        val related = kept.relatedRecipes.map { it.id }
+        val titles = RecipesTable.select(RecipesTable.id, RecipesTable.title)
+            .where { RecipesTable.id inList related }
+            .associate { it[RecipesTable.id] to it[RecipesTable.title] }
+        return kept.copy(
+            ingredients = kept.ingredients.map { it.withLinkInfo(allergens, latestVersions) },
+            relatedRecipes = related.mapNotNull { id -> titles[id]?.let { RecipeReference(id, it) } },
+            usedIn = latest.usedIn,
+            images = latest.images,
+            ownerName = latest.ownerName,
+            newerVersion = latest.version,
+        )
+    }
+
+    /** Keeps the stored recipe [id] as it is now, before a save replaces it. Call it inside a transaction, with its row locked. */
+    private fun keepVersion(id: String) {
+        val stored = checkNotNull(latest(id))
+        VersionsTable.insert {
+            it[recipeId] = id
+            it[version] = stored.version
+            // Only what was saved: the rest is worked out, or stored apart, when it's read.
+            it[content] = stored.copy(
+                ingredients = stored.ingredients.map { line -> line.copy(linkedAllergens = emptyList(), newerRecipeVersion = null) },
+                usedIn = emptyList(),
+                images = emptyList(),
+                translationLanguages = emptyList(),
+                ownerName = null,
+            )
+        }
+    }
+
+    /** The recipe [id] as it is now, or null if there's no such recipe. Call it inside a transaction. */
+    private fun latest(id: String): Recipe? =
         RecipesTable.selectAll()
             .where { RecipesTable.id eq id }
             .singleOrNull()
@@ -302,7 +412,6 @@ class PostgresRecipeRepository(dataSource: DataSource) : RecipeRepository {
                     imagesByRecipe(id)[id].orEmpty(),
                 ).copy(ownerName = row[RecipesTable.ownerId]?.let(::displayNameOf))
             }
-    }
 
     override suspend fun save(recipe: Recipe, ownerId: String?) = query {
         write(recipe, ownerId, version = (lockedSave(recipe.id)?.version ?: 0) + 1, key = null)
@@ -371,6 +480,7 @@ class PostgresRecipeRepository(dataSource: DataSource) : RecipeRepository {
     /** Adds or replaces [recipe] as [version], saved by the form [key]. Call it inside a transaction. */
     private fun write(recipe: Recipe, ownerId: String?, version: Int, key: SaveKey?) {
         val normalized = recipe.normalized()
+        if (version > 1) keepVersion(recipe.id)
         // The owner and the form that added it are set when the row is added and kept when it's replaced.
         RecipesTable.upsert(onUpdateExclude = listOf(RecipesTable.ownerId, RecipesTable.createdKey)) {
             it[id] = recipe.id
@@ -402,6 +512,7 @@ class PostgresRecipeRepository(dataSource: DataSource) : RecipeRepository {
             this[IngredientsTable.unit] = ingredient.unit
             this[IngredientsTable.note] = ingredient.note
             this[IngredientsTable.linkedRecipeId] = ingredient.recipeId
+            this[IngredientsTable.linkedVersion] = ingredient.recipeVersion
             this[IngredientsTable.allergens] = ingredient.allergens
         }
         StepsTable.deleteWhere { recipeId eq recipe.id }
@@ -525,44 +636,66 @@ class PostgresRecipeRepository(dataSource: DataSource) : RecipeRepository {
         } else {
             IngredientsTable.selectAll().where { IngredientsTable.recipeId eq onlyRecipeId }
         }
-        val linkedAllergens = allergensByLinkedRecipe(onlyRecipeId)
-        return rows
+        val ingredients = rows
             .orderBy(IngredientsTable.recipeId to SortOrder.ASC, IngredientsTable.position to SortOrder.ASC)
-            .groupBy(
-                { it[IngredientsTable.recipeId] },
-                { it.toIngredient(linkedAllergens[it[IngredientsTable.linkedRecipeId]].orEmpty()) },
-            )
+            .map { it[IngredientsTable.recipeId] to it.toIngredient() }
+        val allergens = allergensByLink(onlyRecipeId)
+        val latestVersions = latestVersions(ingredients.map { it.second })
+        return ingredients.groupBy({ it.first }, { it.second.withLinkInfo(allergens, latestVersions) })
+    }
+
+    /** This ingredient with what's known about the recipe it links to, if any. */
+    private fun Ingredient.withLinkInfo(allergens: Map<RecipeLink, List<String>>, latestVersions: Map<String, Int>): Ingredient {
+        val link = link ?: return this
+        return copy(
+            linkedAllergens = allergens[link].orEmpty(),
+            newerRecipeVersion = latestVersions[link.recipeId]?.takeIf { link.version != null && it > link.version },
+        )
+    }
+
+    /** The latest version of each recipe that one of [ingredients] stays on a version of (RC-120). */
+    private fun latestVersions(ingredients: List<Ingredient>): Map<String, Int> {
+        val pinned = ingredients.filter { it.recipeVersion != null }.mapNotNull { it.recipeId }.distinct()
+        if (pinned.isEmpty()) return emptyMap()
+        return RecipesTable.select(RecipesTable.id, RecipesTable.version)
+            .where { RecipesTable.id inList pinned }
+            .associate { it[RecipesTable.id] to it[RecipesTable.version] }
     }
 
     /**
-     * For each recipe that ingredients link to (those of one recipe, or all if
-     * [onlyRecipeId] is null), the allergens in it and in every recipe it's
-     * made from in turn (RC-31). UNION drops recipes already reached, so it
-     * ends even if stored links ever form a loop.
+     * For each recipe that ingredients link to, the allergens in it and in
+     * every recipe it's made from in turn (RC-31). The links are those of all
+     * recipes, or of [onlyRecipeId], as it is now or at [version]. A link that
+     * stays on a version gets that version's allergens (RC-120). UNION drops
+     * links already reached, so it ends even if stored links ever form a loop.
      */
-    private fun allergensByLinkedRecipe(onlyRecipeId: String?): Map<String, List<String>> {
-        val found = mutableMapOf<String, MutableSet<String>>()
+    private fun allergensByLink(onlyRecipeId: String?, version: Int? = null): Map<RecipeLink, List<String>> {
+        val start = if (onlyRecipeId == null) "SELECT id, NULL::integer FROM recipes" else "SELECT ?::text, ?::integer"
+        val found = mutableMapOf<RecipeLink, MutableSet<String>>()
         TransactionManager.current().exec(
             """
-            WITH RECURSIVE reached (linked_id, recipe_id) AS (
-                SELECT linked_recipe_id, linked_recipe_id
-                FROM recipe_ingredients
-                WHERE linked_recipe_id IS NOT NULL ${if (onlyRecipeId == null) "" else "AND recipe_id = ?"}
+            WITH RECURSIVE reached (link_id, link_version, recipe_id, version) AS (
+                SELECT line.linked_recipe_id, line.linked_version, line.linked_recipe_id, line.linked_version
+                FROM ($start) AS source (recipe_id, version) CROSS JOIN LATERAL ($INGREDIENTS_AT) AS line
+                WHERE line.linked_recipe_id IS NOT NULL
                 UNION
-                SELECT reached.linked_id, i.linked_recipe_id
-                FROM reached JOIN recipe_ingredients i ON i.recipe_id = reached.recipe_id
-                WHERE i.linked_recipe_id IS NOT NULL
+                SELECT source.link_id, source.link_version, line.linked_recipe_id, line.linked_version
+                FROM reached AS source CROSS JOIN LATERAL ($INGREDIENTS_AT) AS line
+                WHERE line.linked_recipe_id IS NOT NULL
             )
-            SELECT DISTINCT reached.linked_id, allergen
-            FROM reached
-            JOIN recipe_ingredients i ON i.recipe_id = reached.recipe_id
-            CROSS JOIN LATERAL unnest(i.allergens) AS allergen
+            SELECT DISTINCT source.link_id, source.link_version, allergen
+            FROM reached AS source
+            CROSS JOIN LATERAL ($INGREDIENTS_AT) AS line
+            CROSS JOIN LATERAL unnest(line.allergens) AS allergen
             """.trimIndent(),
-            listOfNotNull(onlyRecipeId).map { TextColumnType() to it },
+            if (onlyRecipeId == null) emptyList() else listOf(TextColumnType() to onlyRecipeId, IntegerColumnType() to version),
             // Named, because Exposed guesses the kind from the first word and doesn't know WITH.
             StatementType.SELECT,
         ) { rows ->
-            while (rows.next()) found.getOrPut(rows.getString(1)) { mutableSetOf() } += rows.getString(2)
+            while (rows.next()) {
+                val link = RecipeLink(rows.getString(1), rows.getInt(2).takeUnless { rows.wasNull() })
+                found.getOrPut(link) { mutableSetOf() } += rows.getString(3)
+            }
         }
         return found.mapValues { (_, allergens) -> allergens.inAllergenOrder() }
     }
@@ -692,14 +825,14 @@ class PostgresRecipeRepository(dataSource: DataSource) : RecipeRepository {
         recipeVersion = this[TranslationsTable.recipeVersion],
     )
 
-    private fun ResultRow.toIngredient(linkedAllergens: List<String>) = Ingredient(
+    private fun ResultRow.toIngredient() = Ingredient(
         name = this[IngredientsTable.name],
         quantity = this[IngredientsTable.quantity],
         unit = this[IngredientsTable.unit],
         note = this[IngredientsTable.note],
         recipeId = this[IngredientsTable.linkedRecipeId],
+        recipeVersion = this[IngredientsTable.linkedVersion],
         allergens = this[IngredientsTable.allergens],
-        linkedAllergens = linkedAllergens,
     )
 
     // JDBC blocks, so keep it off the server's request threads.

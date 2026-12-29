@@ -9,6 +9,7 @@ import io.github.rayzordragon.recipecatalog.FieldError
 import io.github.rayzordragon.recipecatalog.FieldErrorCode
 import io.github.rayzordragon.recipecatalog.INVALID_LANGUAGE_MESSAGE
 import io.github.rayzordragon.recipecatalog.PreferredLanguage
+import io.github.rayzordragon.recipecatalog.Recipe
 import io.github.rayzordragon.recipecatalog.data.DeviceRepository
 import io.github.rayzordragon.recipecatalog.data.EmailRepository
 import io.github.rayzordragon.recipecatalog.data.ImageStore
@@ -16,6 +17,7 @@ import io.github.rayzordragon.recipecatalog.data.RecipeRepository
 import io.github.rayzordragon.recipecatalog.data.UpdateResult
 import io.github.rayzordragon.recipecatalog.data.UserRepository
 import io.github.rayzordragon.recipecatalog.data.findLinkLoop
+import io.github.rayzordragon.recipecatalog.data.findMissingVersions
 import io.github.rayzordragon.recipecatalog.data.linksOf
 import io.github.rayzordragon.recipecatalog.displayNameError
 import io.github.rayzordragon.recipecatalog.displayNameMessage
@@ -83,15 +85,30 @@ private fun Route.apiRoutes(
         get("/recipes/{id}") {
             // The route only matches with an id, so the parameter is always there.
             val id = call.parameters["id"]!!
-            val recipe = recipes.byId(id)
+            // ?version= reads that version, older or not (RC-120); without it, the latest.
+            val versionText = call.request.queryParameters["version"]
+            val version = versionText?.toIntOrNull()
+            if (versionText != null && version == null) {
+                call.respond(HttpStatusCode.BadRequest, ApiError(ApiErrorCode.INVALID_REQUEST))
+                return@get
+            }
+            val recipe = recipes.byId(id, version)
             if (recipe == null) {
                 call.respond(HttpStatusCode.NotFound)
                 return@get
             }
             // Reads are public; a valid token only adds canEdit for the owner (RC-46).
             val user = call.optionalFirebaseUser(auth)
-            val canEdit = user != null && recipes.ownership(id)?.isOwnedBy(user) == true
-            call.respond(recipe.copy(canEdit = canEdit, canTranslate = translations.canTranslate(recipe)))
+            // An older version can't be changed, or translated: translations are of the latest.
+            val latest = recipe.newerVersion == null
+            val canEdit = latest && user != null && recipes.ownership(id)?.isOwnedBy(user) == true
+            call.respond(
+                recipe.copy(
+                    canEdit = canEdit,
+                    canTranslate = latest && translations.canTranslate(recipe),
+                    olderVersions = if (canEdit) recipes.olderVersions(id) else emptyList(),
+                ),
+            )
         }
         storedTranslationRoute(translations)
     }
@@ -105,9 +122,9 @@ private fun Route.apiRoutes(
             val key = call.saveKey()
             val id = key?.let { recipes.createdId(ownerId, it) } ?: UUID.randomUUID().toString()
             val recipe = call.receiveValidRecipe(id) ?: return@post
-            val loop = findLinkLoop(recipe) { recipes.linksOf(it) }
-            if (loop != null) {
-                call.respondInvalid(listOf(loop))
+            val linkErrors = recipes.linkErrors(recipe)
+            if (linkErrors.isNotEmpty()) {
+                call.respondInvalid(linkErrors)
                 return@post
             }
             val result = recipes.create(recipe, ownerId, key)
@@ -120,9 +137,9 @@ private fun Route.apiRoutes(
             val id = call.parameters["id"]!!
             if (!call.requireOwner(recipes, id)) return@put
             val recipe = call.receiveValidRecipe(id) ?: return@put
-            val loop = findLinkLoop(recipe) { recipes.linksOf(it) }
-            if (loop != null) {
-                call.respondInvalid(listOf(loop))
+            val linkErrors = recipes.linkErrors(recipe)
+            if (linkErrors.isNotEmpty()) {
+                call.respondInvalid(linkErrors)
                 return@put
             }
             when (recipes.update(recipe, call.saveKey())) {
@@ -192,3 +209,8 @@ private fun Route.apiRoutes(
         }
     }
 }
+
+/** What's wrong with the recipes that [recipe]'s ingredients link to: a missing version (RC-120) or a loop (RC-45). */
+private suspend fun RecipeRepository.linkErrors(recipe: Recipe): List<FieldError> =
+    findMissingVersions(recipe) { byId(it.recipeId, it.version) != null }
+        .ifEmpty { listOfNotNull(findLinkLoop(recipe) { linksOf(it) }) }

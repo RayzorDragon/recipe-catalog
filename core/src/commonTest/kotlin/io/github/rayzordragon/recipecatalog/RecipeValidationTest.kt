@@ -177,6 +177,19 @@ class RecipeValidationTest {
     }
 
     @Test
+    fun validate_linkedVersion_needsALinkAndAPositiveNumber() {
+        val recipe = recipeWith(
+            Ingredient("pie crust", recipeId = "pie-crust", recipeVersion = 2),
+            Ingredient("butter", recipeVersion = 1),
+            Ingredient("filling", recipeId = "filling", recipeVersion = 0),
+        )
+
+        val errors = recipe.validate()
+
+        assertEquals(listOf("ingredients[1].recipeVersion", "ingredients[2].recipeVersion"), errors.map { it.field })
+    }
+
+    @Test
     fun validate_unitWithoutQuantity_namesTheUnitField() {
         val recipe = recipeWith(Ingredient("salt", unit = "pinch"))
 
@@ -320,7 +333,7 @@ class RecipeValidationTest {
         val recipes = listOf(
             Recipe("a", "", language = "english", source = RecipeSource(url = "")),
             valid.copy(
-                ingredients = listOf(Ingredient("", quantity = 0.0, unit = "cups", recipeId = "", allergens = listOf("gluten")), Ingredient("salt", unit = "pinch")),
+                ingredients = listOf(Ingredient("", quantity = 0.0, unit = "cups", recipeId = "", recipeVersion = 0, allergens = listOf("gluten")), Ingredient("salt", unit = "pinch")),
                 steps = listOf(""),
                 servings = 0,
                 yieldLabel = "",

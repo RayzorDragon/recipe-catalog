@@ -218,4 +218,77 @@ class EditRecipeTest {
         assertEquals(HttpStatusCode.Conflict, response.status)
         assertEquals("Edited on a tablet", response.body<ApiError>().current?.title)
     }
+
+    // Versions (RC-120).
+
+    private suspend fun HttpClient.readVersion(version: String, token: String? = null): HttpResponse =
+        get("/api/v1/recipes/${soup.id}?version=$version") { if (token != null) bearerAuth(token) }
+
+    @Test
+    fun getRecipe_versionBeforeAnEdit_returnsItUnchangedAndNotEditable() = testApp { json ->
+        json.edit(edited)
+
+        val old = json.readVersion("1", token = keys.token(uid = "ada")).body<Recipe>()
+
+        assertEquals(soup.copy(newerVersion = 2), old)
+    }
+
+    @Test
+    fun getRecipe_latestVersionByNumber_isTheSameAsWithoutIt() = testApp { json ->
+        json.edit(edited)
+        val token = keys.token(uid = "ada")
+
+        val latest = json.readVersion("2", token).body<Recipe>()
+
+        assertEquals(json.read(soup.id, token), latest)
+        assertTrue(latest.canEdit)
+    }
+
+    @Test
+    fun getRecipe_versionItNeverHad_returns404() = testApp { json ->
+        val response = json.readVersion("2")
+
+        assertEquals(HttpStatusCode.NotFound, response.status)
+    }
+
+    @Test
+    fun getRecipe_versionNotANumber_returns400() = testApp { json ->
+        val response = json.readVersion("first")
+
+        assertEquals(HttpStatusCode.BadRequest, response.status)
+        assertEquals("INVALID_REQUEST", response.body<ApiError>().code)
+    }
+
+    @Test
+    fun getRecipe_editedTwice_listsOlderVersionsForTheOwnerOnly() = testApp { json ->
+        json.edit(edited)
+        json.edit(edited.copy(version = 2))
+
+        val own = json.read(soup.id, token = keys.token(uid = "ada"))
+        val others = json.read(soup.id, token = keys.token(uid = "grace"))
+
+        assertEquals(listOf(2, 1), own.olderVersions)
+        assertEquals(emptyList(), others.olderVersions)
+    }
+
+    @Test
+    fun putRecipe_linkToAVersion_keepsIt() = testApp { json ->
+        val link = Ingredient("soup base", recipeId = sampleRecipes.first().id, recipeVersion = 1)
+
+        val response = json.edit(edited.copy(ingredients = listOf(link)))
+
+        assertEquals(link, response.body<Recipe>().ingredients.single())
+    }
+
+    @Test
+    fun putRecipe_linkToAVersionThatDoesNotExist_returns400NamingTheIngredient() = testApp { json ->
+        val link = Ingredient("soup base", recipeId = sampleRecipes.first().id, recipeVersion = 7)
+
+        val response = json.edit(edited.copy(ingredients = listOf(link)))
+
+        assertEquals(HttpStatusCode.BadRequest, response.status)
+        val errors = response.body<ApiError>().errors.map { it.field to it.code }
+        assertEquals(listOf<Pair<String, String?>>("ingredients[0].recipeVersion" to "INVALID_LINKED_VERSION"), errors)
+        assertEquals(soup.title, runBlocking { recipes.byId(soup.id) }?.title)
+    }
 }
