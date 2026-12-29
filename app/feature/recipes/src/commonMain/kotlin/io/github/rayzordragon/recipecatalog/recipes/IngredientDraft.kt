@@ -24,6 +24,9 @@ enum class IngredientProblem {
  * @param unit an [io.github.rayzordragon.recipecatalog.IngredientUnit.code], or null for counted
  *   ingredients and ones with no amount.
  * @param recipeId the recipe the ingredient is made from (RC-30), picked in the form (RC-121), or null.
+ * @param keepVersion true when the link stays on one version of that recipe, false when it follows the latest (RC-120).
+ * @param recipeVersion the version it stays on; null with [keepVersion] until saving picks the latest one.
+ * @param newerRecipeVersion that recipe's latest version when it was loaded, if [recipeVersion] is an older one.
  * @param allergens the ingredient's allergen codes (RC-31), kept as they were; the form can't change them yet (RC-52).
  * @param linkedAllergens the linked recipe's, to warn about labels they contradict.
  * @param loaded the stored amount, when the row was loaded from a recipe ([from], RC-46).
@@ -36,10 +39,17 @@ data class IngredientDraft(
     val unit: String? = null,
     val note: String = "",
     val recipeId: String? = null,
+    val keepVersion: Boolean = false,
+    val recipeVersion: Int? = null,
+    val newerRecipeVersion: Int? = null,
     val allergens: List<String> = emptyList(),
     val linkedAllergens: List<String> = emptyList(),
     val loaded: LoadedQuantity? = null,
 ) {
+    /** This row linked to [recipeId], following its latest version, whose allergens are [allergens]; or to nothing. */
+    fun linkedTo(recipeId: String?, allergens: List<String>) =
+        copy(recipeId = recipeId, keepVersion = false, recipeVersion = null, newerRecipeVersion = null, linkedAllergens = allergens)
+
     /** Nothing typed or linked: the row is left out when saving. */
     val isBlank: Boolean
         get() = name.isBlank() && quantity.isBlank() && unit == null && note.isBlank() && recipeId == null
@@ -61,6 +71,7 @@ data class IngredientDraft(
         unit = unit,
         note = note.trim().ifEmpty { null },
         recipeId = recipeId,
+        recipeVersion = recipeVersion,
         allergens = allergens,
         linkedAllergens = linkedAllergens,
     )
@@ -76,6 +87,9 @@ data class IngredientDraft(
                 unit = ingredient.unit,
                 note = ingredient.note.orEmpty(),
                 recipeId = ingredient.recipeId,
+                keepVersion = ingredient.recipeVersion != null,
+                recipeVersion = ingredient.recipeVersion,
+                newerRecipeVersion = ingredient.newerRecipeVersion,
                 allergens = ingredient.allergens,
                 linkedAllergens = ingredient.linkedAllergens,
                 loaded = loaded,

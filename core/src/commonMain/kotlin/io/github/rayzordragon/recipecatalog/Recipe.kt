@@ -108,6 +108,18 @@ data class Recipe(
      */
     val version: Int = 1,
     /**
+     * The recipe's latest version when this is an older one (RC-120), read
+     * with `GET /recipes/{id}?version=n`; null when this is the latest. The
+     * server fills this in when reading and ignores it when saving.
+     */
+    val newerVersion: Int? = null,
+    /**
+     * The older versions that can be read, the newest first (RC-120). The
+     * server fills this in for the owner's `GET /recipes/{id}` only, and
+     * ignores it when saving.
+     */
+    val olderVersions: List<Int> = emptyList(),
+    /**
      * True when the user who asked may edit the recipe: they sent a sign-in
      * token and own it (RC-46). The server fills this in for `GET /recipes/{id}`
      * and the answers to writes, and ignores it when saving.

@@ -48,12 +48,13 @@ interface RecipeRepository {
 
     /**
      * Fetches the recipe with [id]. When signed in, it sends the sign-in token,
-     * so [Recipe.canEdit] says whether this user may edit it (RC-46).
+     * so [Recipe.canEdit] says whether this user may edit it (RC-46). With a
+     * [version], that version of it, which can be an older one (RC-120).
      *
-     * @throws DataException with [DataError.NotFound] if there's no such recipe,
+     * @throws DataException with [DataError.NotFound] if there's no such recipe or version,
      *   or another [DataError] if the server can't be reached or answers with an error.
      */
-    suspend fun getRecipe(id: String): Recipe
+    suspend fun getRecipe(id: String, version: Int? = null): Recipe
 
     /**
      * Adds [recipe] as the signed-in user's (RC-45). The server picks its id,
@@ -149,10 +150,11 @@ class KtorRecipeRepository(
         }.body()
     }
 
-    override suspend fun getRecipe(id: String): Recipe = runCatchingData {
+    override suspend fun getRecipe(id: String, version: Int?): Recipe = runCatchingData {
         val token = authService.idToken()
         client.get(apiUrl) {
             recipeUrl(id)
+            if (version != null) parameter("version", version)
             if (token != null) bearerAuth(token)
         }.body()
     }

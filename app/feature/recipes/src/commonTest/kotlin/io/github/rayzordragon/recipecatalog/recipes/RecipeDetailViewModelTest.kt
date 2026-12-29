@@ -41,13 +41,15 @@ class RecipeDetailViewModelTest {
     /** Returns whatever [result] produces for the requested id, and remembers the ids asked for. */
     private class FakeRepository(var result: (id: String) -> Recipe) : RecipeRepository {
         val requestedIds = mutableListOf<String>()
+        val requestedVersions = mutableListOf<Int?>()
         val requestedTranslations = mutableListOf<String>()
         var translation: suspend (id: String, language: String) -> TranslatedRecipe = { _, _ -> error("No translation set up") }
 
         override suspend fun getRecipes(tag: String?, dietaryLabel: String?): List<Recipe> = error("The detail doesn't load lists")
 
-        override suspend fun getRecipe(id: String): Recipe {
+        override suspend fun getRecipe(id: String, version: Int?): Recipe {
             requestedIds += id
+            requestedVersions += version
             return result(id)
         }
 
@@ -72,8 +74,8 @@ class RecipeDetailViewModelTest {
     private val appLanguage = FakeAppLanguage(phoneLanguage = "en-US")
     private val authService = FakeAuthService()
 
-    private fun viewModel(id: String, repository: RecipeRepository, names: FakeLanguageNames = FakeLanguageNames()) =
-        RecipeDetailViewModel(id, repository, names, appLanguage, authService)
+    private fun viewModel(id: String, repository: RecipeRepository, names: FakeLanguageNames = FakeLanguageNames(), version: Int? = null) =
+        RecipeDetailViewModel(id, version, repository, names, appLanguage, authService)
 
     @BeforeTest
     fun setUp() {
@@ -417,5 +419,31 @@ class RecipeDetailViewModelTest {
 
         assertNull(viewModel.success().translation)
         assertEquals("Pancakes", viewModel.success().shown.title)
+    }
+
+    // Versions (RC-120).
+
+    @Test
+    fun init_version_loadsThatVersionAndAgainAfterAChange() = runTest(dispatcher) {
+        val repository = FakeRepository { pancakes.copy(version = 2) }
+        val viewModel = viewModel("a", repository, version = 2)
+        advanceUntilIdle()
+        repository.result = { pancakes.copy(version = 2, newerVersion = 3) }
+
+        repository.changes.emit(Unit)
+        advanceUntilIdle()
+
+        assertEquals(listOf<Int?>(2, 2), repository.requestedVersions)
+        assertEquals(3, viewModel.success().recipe.newerVersion)
+    }
+
+    @Test
+    fun init_noVersion_loadsTheLatest() = runTest(dispatcher) {
+        val repository = FakeRepository { pancakes }
+
+        viewModel("a", repository)
+        advanceUntilIdle()
+
+        assertEquals(listOf<Int?>(null), repository.requestedVersions)
     }
 }

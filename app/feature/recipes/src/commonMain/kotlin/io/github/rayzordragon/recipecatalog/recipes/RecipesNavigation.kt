@@ -25,9 +25,12 @@ import org.koin.dsl.module
 @Serializable
 data object RecipeList : NavKey
 
-/** One recipe. Carries the id, never the recipe, so it survives process death (ADR 5). */
+/**
+ * One recipe: its latest version, or [version] when that's set (RC-120).
+ * Carries the id, never the recipe, so it survives process death (ADR 5).
+ */
 @Serializable
-data class RecipeDetail(val recipeId: String) : NavKey
+data class RecipeDetail(val recipeId: String, val version: Int? = null) : NavKey
 
 /** The new recipe form (RC-45). */
 @Serializable
@@ -51,6 +54,7 @@ fun PolymorphicModuleBuilder<NavKey>.recipesNavKeys() {
  */
 fun EntryProviderScope<NavKey>.recipesEntries(
     onOpenRecipe: (recipeId: String) -> Unit,
+    onOpenVersion: (recipeId: String, version: Int) -> Unit,
     onOpenAccount: () -> Unit,
     onOpenSettings: () -> Unit,
     onNewRecipe: () -> Unit,
@@ -59,7 +63,7 @@ fun EntryProviderScope<NavKey>.recipesEntries(
     onBack: () -> Unit,
 ) {
     entry<RecipeList> { RecipeListRoute(onOpenRecipe, onOpenAccount, onOpenSettings, onNewRecipe, onEditRecipe) }
-    entry<RecipeDetail> { key -> RecipeDetailRoute(key.recipeId, onOpenRecipe, onEditRecipe, onOpenAccount, onBack) }
+    entry<RecipeDetail> { key -> RecipeDetailRoute(key.recipeId, key.version, onOpenRecipe, onOpenVersion, onEditRecipe, onOpenAccount, onBack) }
     entry<NewRecipe> { RecipeFormRoute(recipeId = null, onSaved = onRecipeCreated, onBack = onBack) }
     // After an edit, Back returns to the recipe, which reloads itself.
     entry<EditRecipe> { key -> RecipeFormRoute(key.recipeId, onSaved = { onBack() }, onBack = onBack) }
@@ -68,7 +72,8 @@ fun EntryProviderScope<NavKey>.recipesEntries(
 /** Koin bindings for this feature's ViewModels (ADR 4). */
 val recipesModule = module {
     viewModelOf(::RecipeListViewModel)
-    viewModelOf(::RecipeDetailViewModel)
+    // The recipe id and version come from the destination: no version for the latest.
+    viewModel { (recipeId: String, version: Int?) -> RecipeDetailViewModel(recipeId, version, get(), get(), get(), get()) }
     // The recipe id comes from the destination: null for a new recipe.
     viewModel { (recipeId: String?) -> RecipeFormViewModel(recipeId, get(), get(), get(), get(), get(), get()) }
 }
@@ -100,18 +105,20 @@ fun RecipeListRoute(
 }
 
 /**
- * Connects the detail screen to a ViewModel for [recipeId]. Opening a linked
+ * Connects the detail screen to a ViewModel for [recipeId], at its latest version when [version] is null. Opening a linked
  * recipe adds it on top, so Back returns here.
  */
 @Composable
 fun RecipeDetailRoute(
     recipeId: String,
+    version: Int?,
     onOpenRecipe: (recipeId: String) -> Unit,
+    onOpenVersion: (recipeId: String, version: Int) -> Unit,
     onEditRecipe: (recipeId: String) -> Unit,
     onOpenAccount: () -> Unit,
     onBack: () -> Unit,
 ) {
-    val viewModel = koinViewModel<RecipeDetailViewModel> { parametersOf(recipeId) }
+    val viewModel = koinViewModel<RecipeDetailViewModel> { parametersOf(recipeId, version) }
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     // The ViewModel outlives a change of the app's language; its language names don't.
     LaunchedEffect(Locale.current) { viewModel.refreshLanguageNames() }
@@ -120,6 +127,7 @@ fun RecipeDetailRoute(
         onBack = onBack,
         onRetry = viewModel::load,
         onOpenRecipe = onOpenRecipe,
+        onOpenVersion = onOpenVersion,
         onScale = viewModel::scaleTo,
         onEdit = { onEditRecipe(recipeId) },
         translation = TranslationCallbacks(
@@ -179,6 +187,7 @@ fun RecipeFormRoute(recipeId: String?, onSaved: (recipeId: String) -> Unit, onBa
                 onNoteChange = viewModel::setIngredientNote,
                 onLink = viewModel::openLinkPicker,
                 onUnlink = viewModel::unlinkIngredient,
+                onKeepVersion = viewModel::keepIngredientVersion,
                 onRemove = viewModel::removeIngredient,
                 onMove = viewModel::moveIngredient,
             )

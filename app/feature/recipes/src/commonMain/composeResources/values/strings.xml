@@ -239,6 +239,12 @@
     <string name="new_recipe_linked_unknown_spoken">Ingredient %1$s is made from another recipe</string>
     <!-- Screen readers say this for the button that makes an ingredient a plain one again, no longer tied to another recipe. The ingredient itself stays. %1$s is the row’s number. -->
     <string name="new_recipe_link_remove">Remove the recipe link from ingredient %1$s</string>
+    <!-- Recipe form: switch on an ingredient that is itself another recipe, such as the pie crust in a pie. On, it stays on that recipe as it is now, even if its author changes it later. -->
+    <string name="new_recipe_keep_version">Keep this version</string>
+    <!-- Under the “Keep this version” switch, what it does. “That recipe” is the one the ingredient is made from. -->
+    <string name="new_recipe_keep_version_hint">Later changes to that recipe won’t show up here.</string>
+    <!-- Screen readers say this for the “Keep this version” switch. %1$s is the ingredient row’s number, %2$s the sentence under the switch, such as “Uses version 2.” -->
+    <string name="new_recipe_keep_version_spoken">Keep this version, ingredient %1$s. %2$s</string>
     <!-- Title of the list where someone chooses the recipe an ingredient is made from. -->
     <string name="link_picker_title">Choose a recipe</string>
     <!-- In that list, label of the field to search recipes by title. -->
@@ -401,6 +407,8 @@
     <string name="new_recipe_error_link_missing">The recipe this ingredient links to is missing</string>
     <!-- Recipe form: error on an ingredient that is itself another recipe, when that recipe in turn uses the one being edited. -->
     <string name="new_recipe_error_link_loop">The recipe this ingredient links to uses this recipe itself, so they’d go round in a loop</string>
+    <!-- Recipe form: error on an ingredient that is itself another recipe and stays on one version of it, when that recipe has no such version. “Keep this version” is the switch’s name; translate it the same way. -->
+    <string name="new_recipe_error_linked_version">That version of the recipe doesn’t exist. Turn “Keep this version” off, then on again.</string>
     <!-- Recipe form: error on an ingredient flagged with an allergen the server doesn’t know. -->
     <string name="new_recipe_error_allergen">Choose allergens from the list</string>
     <!-- Recipe form: error when the recipe has a dietary label, such as “Vegan”, that the server doesn’t know. -->
@@ -499,6 +507,23 @@
     <string name="ingredient_linked_spoken">%1$s, linked recipe</string>
     <!-- What screen readers say that tapping a linked recipe does. -->
     <string name="open_recipe_action">Open recipe</string>
+
+    <!-- Versions of a recipe (RC-120): every time its author saves a change, the recipe gets a new version -->
+
+    <!-- Recipe screen and form: under an ingredient that is itself another recipe and stays on one version of it. %1$s is the version’s number, e.g. 2. -->
+    <string name="recipe_version_used">Uses version %1$s.</string>
+    <!-- The same, when that recipe has been changed since. %1$s is the number of the version in use. -->
+    <string name="recipe_version_used_newer">Uses version %1$s. A newer version exists.</string>
+    <!-- Recipe screen: button that opens a recipe as it is now, next to a note that an older version is in use or on screen. -->
+    <string name="recipe_version_open_newest">Open the newest version</string>
+    <!-- Screen readers say this for “Open the newest version” under an ingredient. %1$s is the ingredient, e.g. “pie crust”. -->
+    <string name="recipe_version_open_newest_spoken">Open the newest version of %1$s</string>
+    <!-- At the top of the recipe screen when it shows an older version of the recipe. %1$s is that version’s number. -->
+    <string name="recipe_version_older">This is version %1$s. A newer version exists.</string>
+    <!-- Recipe screen: button on one’s own recipe that lists how it was before each change, and the title of that list. -->
+    <string name="recipe_versions_older">Older versions</string>
+    <!-- One entry in the list of older versions. %1$s is its number, e.g. “Version 2”. -->
+    <string name="recipe_version_number">Version %1$s</string>
 
     <!-- Screen-reader amounts: “1 and three quarters” -->
 

@@ -17,9 +17,10 @@ class RecipeLinksTest {
         servings = 1,
     )
 
-    private fun stored(vararg recipes: Recipe): suspend (String) -> List<String>? {
-        val byId = recipes.associateBy { it.id }
-        return { id -> byId[id]?.ingredients?.mapNotNull { it.recipeId } }
+    /** Answers for the latest version of [recipes], and for the older ones in [versions]. */
+    private fun stored(vararg recipes: Recipe, versions: Map<RecipeLink, Recipe> = emptyMap()): suspend (RecipeLink) -> List<RecipeLink>? {
+        val all = recipes.associateBy { RecipeLink(it.id) } + versions
+        return { link -> all[link]?.ingredients?.mapNotNull { it.link } }
     }
 
     @Test
@@ -63,6 +64,30 @@ class RecipeLinksTest {
         val loop = findLinkLoop(bread, stored(x, y))
 
         assertNull(loop)
+    }
+
+    @Test
+    fun findLinkLoop_versionTheIngredientStaysOnLeadsBack_namesTheIngredient() = runBlocking {
+        val pie = recipe("pie").copy(ingredients = listOf(Ingredient("crust", recipeId = "crust", recipeVersion = 1)))
+        val versions = mapOf(RecipeLink("crust", 1) to recipe("crust", "butter"))
+
+        val loop = findLinkLoop(pie, stored(recipe("crust"), recipe("butter", "pie"), versions = versions))
+
+        assertEquals("ingredients[0].recipeId", loop?.field)
+    }
+
+    @Test
+    fun findMissingVersions_someVersionsExist_namesTheOthersIngredients() = runBlocking {
+        val ingredients = listOf(
+            Ingredient("salt"),
+            Ingredient("crust", recipeId = "crust"),
+            Ingredient("filling", recipeId = "filling", recipeVersion = 2),
+            Ingredient("glaze", recipeId = "glaze", recipeVersion = 9),
+        )
+
+        val errors = findMissingVersions(recipe("pie").copy(ingredients = ingredients)) { it == RecipeLink("filling", 2) }
+
+        assertEquals(listOf("ingredients[3].recipeVersion" to "INVALID_LINKED_VERSION"), errors.map { it.field to it.code })
     }
 
     @Test

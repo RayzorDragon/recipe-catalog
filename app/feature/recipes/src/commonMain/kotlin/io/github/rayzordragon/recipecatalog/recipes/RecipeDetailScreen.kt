@@ -71,7 +71,8 @@ import recipecatalog.app.feature.recipes.generated.resources.step_number
  * One recipe, or a loading indicator, or why it couldn't be loaded. A recipe
  * that no longer exists offers no retry; other errors do. Back is always there.
  * [onOpenRecipe] opens another recipe: one an ingredient is made from, one
- * that uses this recipe (RC-30), or a related one (RC-117). [onScale] picks the batch size (RC-26).
+ * that uses this recipe (RC-30), or a related one (RC-117); [onOpenVersion]
+ * does so at the version an ingredient stays on, or an older one of this recipe (RC-120). [onScale] picks the batch size (RC-26).
  * [onEdit] opens the form; its button shows only when [Recipe.canEdit] (RC-46).
  * [translation] is for reading it in one's own language (RC-76).
  */
@@ -82,6 +83,7 @@ fun RecipeDetailScreen(
     onBack: () -> Unit,
     onRetry: () -> Unit = {},
     onOpenRecipe: (recipeId: String) -> Unit = {},
+    onOpenVersion: (recipeId: String, version: Int) -> Unit = { _, _ -> },
     onScale: (RecipeScale) -> Unit = {},
     onEdit: () -> Unit = {},
     translation: TranslationCallbacks = TranslationCallbacks(),
@@ -106,14 +108,14 @@ fun RecipeDetailScreen(
             when (uiState) {
                 RecipeDetailUiState.Loading -> LoadingState(stringResource(Res.string.recipe_detail_loading))
                 is RecipeDetailUiState.Error -> LoadError(uiState.error, LoadSubject.Recipe, onRetry)
-                is RecipeDetailUiState.Success -> RecipeContent(uiState, maxPhotoHeight = halfHeight, onScale, onOpenRecipe, translation)
+                is RecipeDetailUiState.Success -> RecipeContent(uiState, maxPhotoHeight = halfHeight, onScale, onOpenRecipe, onOpenVersion, translation)
             }
         }
     }
 }
 
 /**
- * The recipe's content: its photos, if any (RC-29), the name its cook chose to
+ * The recipe's content: its photos, if any (RC-29), a note when it's an older version (RC-120), the name its cook chose to
  * show, if any (RC-129), the languages it can be
  * read in when there's more than one (RC-74), the way to read it in the reader's own (RC-76), how many it serves, how long it takes and the
  * language it's written in (by name, RC-108), its dietary labels and
@@ -129,6 +131,7 @@ private fun RecipeContent(
     maxPhotoHeight: Dp,
     onScale: (RecipeScale) -> Unit,
     onOpenRecipe: (recipeId: String) -> Unit,
+    onOpenVersion: (recipeId: String, version: Int) -> Unit,
     translation: TranslationCallbacks,
 ) {
     val recipe = state.shown
@@ -136,7 +139,7 @@ private fun RecipeContent(
         if (recipe.images.isNotEmpty()) {
             PhotoGallery(recipe.images, recipe.title, maxPhotoHeight, Modifier.padding(bottom = MaterialTheme.spacing.small))
         }
-        RecipeText(state, onScale, onOpenRecipe, translation)
+        RecipeText(state, onScale, onOpenRecipe, onOpenVersion, translation)
     }
 }
 
@@ -146,6 +149,7 @@ private fun RecipeText(
     state: RecipeDetailUiState.Success,
     onScale: (RecipeScale) -> Unit,
     onOpenRecipe: (recipeId: String) -> Unit,
+    onOpenVersion: (recipeId: String, version: Int) -> Unit,
     translation: TranslationCallbacks,
 ) {
     val recipe = state.shown
@@ -156,6 +160,10 @@ private fun RecipeText(
             .fillMaxWidth()
             .padding(horizontal = MaterialTheme.spacing.medium, vertical = MaterialTheme.spacing.small),
     ) {
+        if (recipe.newerVersion != null) {
+            OlderVersionNote(recipe.version, onOpenNewest = { onOpenRecipe(recipe.id) })
+            Spacer(Modifier.height(MaterialTheme.spacing.medium))
+        }
         val ownerName = recipe.ownerName
         if (!ownerName.isNullOrBlank()) {
             Text(
@@ -224,11 +232,13 @@ private fun RecipeText(
             SectionHeading(stringResource(Res.string.recipe_ingredients_heading))
             recipe.ingredients.forEach { ingredient ->
                 val linkedId = ingredient.recipeId
+                val linkedVersion = ingredient.recipeVersion
                 IngredientRow(
                     ingredient.copy(quantity = ingredient.quantity?.let { scaleQuantity(it, ingredient.unit, scale) }),
                     Modifier.padding(vertical = MaterialTheme.spacing.extraSmall),
-                    onOpenRecipe = linkedId?.let { { onOpenRecipe(it) } },
+                    onOpenRecipe = linkedId?.let { { if (linkedVersion == null) onOpenRecipe(it) else onOpenVersion(it, linkedVersion) } },
                 )
+                if (linkedId != null) IngredientVersion(ingredient, onOpenNewest = { onOpenRecipe(linkedId) })
             }
             Spacer(Modifier.height(MaterialTheme.spacing.medium))
         }
@@ -266,6 +276,10 @@ private fun RecipeText(
             recipe.usedIn.forEach { user ->
                 RecipeLink(user.title, onClick = { onOpenRecipe(user.id) })
             }
+        }
+        if (recipe.olderVersions.isNotEmpty()) {
+            Spacer(Modifier.height(MaterialTheme.spacing.medium))
+            OlderVersionsButton(recipe.olderVersions, onOpenVersion = { onOpenVersion(recipe.id, it) })
         }
     }
 }

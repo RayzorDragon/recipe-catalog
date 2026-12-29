@@ -14,7 +14,16 @@ class FakeRecipeRepository(initial: List<Recipe> = emptyList()) : RecipeReposito
         (tag == null || tag in it.tags) && (dietaryLabel == null || dietaryLabel in it.dietaryLabels)
     }.map(::withLanguages)
 
-    override suspend fun byId(id: String) = recipes[id]?.let(::withLanguages)
+    /** The versions of each recipe that later saves replaced (RC-120), oldest first. */
+    private val replaced = HashMap<String, List<Recipe>>()
+
+    override suspend fun byId(id: String, version: Int?): Recipe? {
+        val latest = recipes[id] ?: return null
+        if (version == null || version == latest.version) return withLanguages(latest)
+        return replaced[id].orEmpty().firstOrNull { it.version == version }?.copy(newerVersion = latest.version)
+    }
+
+    override suspend fun olderVersions(id: String) = replaced[id].orEmpty().map { it.version }.reversed()
 
     private val translations = HashMap<String, Map<String, RecipeTranslation>>()
 
@@ -62,6 +71,7 @@ class FakeRecipeRepository(initial: List<Recipe> = emptyList()) : RecipeReposito
             owners[recipe.id] = ownerId
             createdKeys[recipe.id] = key?.id
         }
+        recipes[recipe.id]?.let { replaced[recipe.id] = replaced[recipe.id].orEmpty() + it }
         recipes[recipe.id] = recipe.copy(
             version = (recipes[recipe.id]?.version ?: 0) + 1,
             canEdit = false,

@@ -58,7 +58,8 @@ sealed interface RecipeDetailUiState {
 }
 
 /**
- * Loads the recipe with [recipeId] and exposes it as [uiState]. Starts loading
+ * Loads the recipe with [recipeId] and exposes it as [uiState]: its latest
+ * version, or [version] when that's set (RC-120). Starts loading
  * when created, at [RecipeScale.ONE]; the scale lasts as long as this
  * ViewModel, so it resets when the cook leaves the recipe. Loading by id, not taking the recipe from the list, lets the
  * screen come back after process death and open from a link later (ADR 5).
@@ -70,6 +71,7 @@ sealed interface RecipeDetailUiState {
  */
 class RecipeDetailViewModel(
     private val recipeId: String,
+    private val version: Int?,
     private val repository: RecipeRepository,
     private val languageNames: LanguageNames,
     private val appLanguage: AppLanguage,
@@ -144,7 +146,7 @@ class RecipeDetailViewModel(
     /** Shows [text], loading the recipe again first when it was edited since it was opened. */
     private suspend fun show(text: TranslatedRecipe, language: LanguageLabel) {
         val open = (_uiState.value as? RecipeDetailUiState.Success)?.recipe ?: return
-        val recipe = if (text.recipeVersion == open.version) open else repository.getRecipe(recipeId)
+        val recipe = if (text.recipeVersion == open.version) open else repository.getRecipe(recipeId, version)
         if (text.showIn(recipe) == null) throw DataException(DataError.Server)
         _uiState.update { state ->
             if (state !is RecipeDetailUiState.Success || state.translation?.isWaitingFor(language) != true) return@update state
@@ -171,7 +173,7 @@ class RecipeDetailViewModel(
             return
         }
         try {
-            val recipe = repository.getRecipe(recipeId)
+            val recipe = repository.getRecipe(recipeId, version)
             _uiState.update { state ->
                 if (state is RecipeDetailUiState.Success) state.showing(recipe) else state
             }
@@ -213,7 +215,7 @@ class RecipeDetailViewModel(
         _uiState.value = RecipeDetailUiState.Loading
         loadJob = viewModelScope.launch {
             _uiState.value = try {
-                val recipe = repository.getRecipe(recipeId)
+                val recipe = repository.getRecipe(recipeId, version)
                 RecipeDetailUiState.Success(recipe).showing(recipe)
             } catch (e: CancellationException) {
                 throw e

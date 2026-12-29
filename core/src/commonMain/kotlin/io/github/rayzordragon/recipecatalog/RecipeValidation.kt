@@ -100,6 +100,9 @@ private fun Ingredient.validate(path: String): List<FieldError> = buildList {
     if (recipeId != null && recipeId.isBlank()) {
         add(FieldError("$path.recipeId", FieldErrorCode.LINKED_RECIPE_ID_EMPTY, "A linked recipe needs an id. Leave it out for a plain ingredient."))
     }
+    if (recipeVersion != null && (recipeId == null || recipeVersion < 1)) {
+        add(FieldError("$path.recipeVersion", FieldErrorCode.INVALID_LINKED_VERSION, "A version to stay on needs a linked recipe and must be 1 or more."))
+    }
     val unknownAllergens = allergens.filter { Allergen.fromCode(it) == null }
     if (unknownAllergens.isNotEmpty()) {
         val codes = Allergen.entries.joinToString { it.code }

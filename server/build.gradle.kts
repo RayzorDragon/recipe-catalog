@@ -24,6 +24,7 @@ dependencies {
     implementation(libs.ktor.serializationKotlinxJson)
     implementation(libs.exposed.core)
     implementation(libs.exposed.jdbc)
+    implementation(libs.exposed.json)
     implementation(libs.flyway.core)
     implementation(libs.flyway.postgresql)
     implementation(libs.hikaricp)

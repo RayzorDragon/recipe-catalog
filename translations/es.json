@@ -500,6 +500,16 @@
       "text": "No se pudo traducir esta receta. Vuelve a intentarlo en un momento.",
       "status": "needs review"
     },
+    "recipes/recipe_translate_error_daily_limit": {
+      "english": "You’ve reached today’s limit for new translations. Try again tomorrow.",
+      "text": "Llegaste al límite de traducciones nuevas por hoy. Vuelve a intentarlo mañana.",
+      "status": "needs review"
+    },
+    "recipes/recipe_translate_error_paused": {
+      "english": "New translations are paused until next month. You can still read recipes that are already translated.",
+      "text": "Las traducciones nuevas están en pausa hasta el próximo mes. Todavía puedes leer las recetas que ya están traducidas.",
+      "status": "needs review"
+    },
     "recipes/recipe_translated_by_machine": {
       "english": "Machine translated",
       "text": "Traducción automática",
@@ -1710,14 +1720,59 @@
       "text": "Reintentar",
       "status": "needs review"
     },
-    "recipes/recipe_translate_error_daily_limit": {
-      "english": "You’ve reached today’s limit for new translations. Try again tomorrow.",
-      "text": "Llegaste al límite de traducciones nuevas por hoy. Vuelve a intentarlo mañana.",
+    "recipes/new_recipe_keep_version": {
+      "english": "Keep this version",
+      "text": "Mantener esta versión",
       "status": "needs review"
     },
-    "recipes/recipe_translate_error_paused": {
-      "english": "New translations are paused until next month. You can still read recipes that are already translated.",
-      "text": "Las traducciones nuevas están en pausa hasta el próximo mes. Todavía puedes leer las recetas que ya están traducidas.",
+    "recipes/new_recipe_keep_version_hint": {
+      "english": "Later changes to that recipe won’t show up here.",
+      "text": "Los cambios futuros a esa receta no aparecerán aquí.",
+      "status": "needs review"
+    },
+    "recipes/new_recipe_keep_version_spoken": {
+      "english": "Keep this version, ingredient %1$s. %2$s",
+      "text": "Mantener esta versión, ingrediente %1$s. %2$s",
+      "status": "needs review"
+    },
+    "recipes/new_recipe_error_linked_version": {
+      "english": "That version of the recipe doesn’t exist. Turn “Keep this version” off, then on again.",
+      "text": "Esa versión de la receta no existe. Desactiva “Mantener esta versión” y vuelve a activarlo.",
+      "status": "needs review"
+    },
+    "recipes/recipe_version_used": {
+      "english": "Uses version %1$s.",
+      "text": "Usa la versión %1$s.",
+      "status": "needs review"
+    },
+    "recipes/recipe_version_used_newer": {
+      "english": "Uses version %1$s. A newer version exists.",
+      "text": "Usa la versión %1$s. Hay una versión más reciente.",
+      "status": "needs review"
+    },
+    "recipes/recipe_version_open_newest": {
+      "english": "Open the newest version",
+      "text": "Abrir la versión más reciente",
+      "status": "needs review"
+    },
+    "recipes/recipe_version_open_newest_spoken": {
+      "english": "Open the newest version of %1$s",
+      "text": "Abrir la versión más reciente de %1$s",
+      "status": "needs review"
+    },
+    "recipes/recipe_version_older": {
+      "english": "This is version %1$s. A newer version exists.",
+      "text": "Esta es la versión %1$s. Hay una versión más reciente.",
+      "status": "needs review"
+    },
+    "recipes/recipe_versions_older": {
+      "english": "Older versions",
+      "text": "Versiones anteriores",
+      "status": "needs review"
+    },
+    "recipes/recipe_version_number": {
+      "english": "Version %1$s",
+      "text": "Versión %1$s",
       "status": "needs review"
     }
   }
