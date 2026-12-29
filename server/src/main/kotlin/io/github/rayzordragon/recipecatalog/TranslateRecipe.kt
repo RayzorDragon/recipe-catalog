@@ -1,9 +1,12 @@
 package io.github.rayzordragon.recipecatalog
 
 import io.github.rayzordragon.recipecatalog.data.DatabaseConfig
+import io.github.rayzordragon.recipecatalog.data.PostgresAiUsageRepository
 import io.github.rayzordragon.recipecatalog.data.PostgresRecipeRepository
 import io.github.rayzordragon.recipecatalog.data.RecipeText
 import io.github.rayzordragon.recipecatalog.data.openDatabase
+import io.github.rayzordragon.recipecatalog.service.AiBudget
+import io.github.rayzordragon.recipecatalog.service.AiBudgetConfig
 import io.github.rayzordragon.recipecatalog.service.ClaudeRecipeTranslator
 import io.github.rayzordragon.recipecatalog.service.RecipeTranslationService
 import io.github.rayzordragon.recipecatalog.service.TranslateResult
@@ -26,7 +29,10 @@ fun main(args: Array<String>) {
     val (result, time) = openDatabase(DatabaseConfig.fromEnvironment()).use { database ->
         val recipes = PostgresRecipeRepository(database)
         measureTimedValue {
-            runBlocking { RecipeTranslationService(recipes, ClaudeRecipeTranslator.forDeveloper(), scope = this).translate(id, language) }
+            runBlocking {
+                val budget = AiBudget(PostgresAiUsageRepository(database), AiBudgetConfig.fromEnvironment(), emails = null, scope = this)
+                RecipeTranslationService(recipes, ClaudeRecipeTranslator.forDeveloper(), budget, scope = this).translate(id, language, userId = null)
+            }
         }
     }
     if (result !is TranslateResult.Done) {

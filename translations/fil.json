@@ -475,6 +475,51 @@
       "text": "%1$s, %2$s",
       "status": "needs review"
     },
+    "recipes/recipe_translate": {
+      "english": "Translate to %1$s",
+      "text": "Isalin sa %1$s",
+      "status": "needs review"
+    },
+    "recipes/recipe_translating": {
+      "english": "Translating to %1$s…",
+      "text": "Isinasalin sa %1$s…",
+      "status": "needs review"
+    },
+    "recipes/recipe_translate_sign_in": {
+      "english": "Nobody has translated this recipe yet. Sign in to get a new translation.",
+      "text": "Wala pang nagsalin ng recipe na ito. Mag-sign in para makakuha ng bagong salin.",
+      "status": "needs review"
+    },
+    "recipes/recipe_translate_error_network": {
+      "english": "Couldn’t reach the server to translate this recipe. Check your internet connection, then retry.",
+      "text": "Hindi maabot ang server para isalin ang recipe na ito. Tingnan ang internet connection mo, saka subukan ulit.",
+      "status": "needs review"
+    },
+    "recipes/recipe_translate_error_server": {
+      "english": "This recipe couldn’t be translated. Try again in a moment.",
+      "text": "Hindi maisalin ang recipe na ito. Subukan ulit maya-maya.",
+      "status": "needs review"
+    },
+    "recipes/recipe_translated_by_machine": {
+      "english": "Machine translated",
+      "text": "Isinalin ng makina",
+      "status": "needs review"
+    },
+    "recipes/recipe_translated": {
+      "english": "Translated",
+      "text": "Isinalin",
+      "status": "needs review"
+    },
+    "recipes/recipe_translated_show_original": {
+      "english": "Show original",
+      "text": "Ipakita ang orihinal",
+      "status": "needs review"
+    },
+    "recipes/recipe_translated_show_translation": {
+      "english": "Show in %1$s",
+      "text": "Ipakita sa %1$s",
+      "status": "needs review"
+    },
     "recipes/new_recipe_open": {
       "english": "New recipe",
       "text": "Bagong recipe",
@@ -1665,49 +1710,14 @@
       "text": "Subukan ulit",
       "status": "needs review"
     },
-    "recipes/recipe_translate": {
-      "english": "Translate to %1$s",
-      "text": "Isalin sa %1$s",
+    "recipes/recipe_translate_error_daily_limit": {
+      "english": "You’ve reached today’s limit for new translations. Try again tomorrow.",
+      "text": "Naabot mo na ang limit ngayong araw para sa mga bagong salin. Subukan ulit bukas.",
       "status": "needs review"
     },
-    "recipes/recipe_translating": {
-      "english": "Translating to %1$s…",
-      "text": "Isinasalin sa %1$s…",
-      "status": "needs review"
-    },
-    "recipes/recipe_translate_sign_in": {
-      "english": "Nobody has translated this recipe yet. Sign in to get a new translation.",
-      "text": "Wala pang nagsalin ng recipe na ito. Mag-sign in para makakuha ng bagong salin.",
-      "status": "needs review"
-    },
-    "recipes/recipe_translate_error_network": {
-      "english": "Couldn’t reach the server to translate this recipe. Check your internet connection, then retry.",
-      "text": "Hindi maabot ang server para isalin ang recipe na ito. Tingnan ang internet connection mo, saka subukan ulit.",
-      "status": "needs review"
-    },
-    "recipes/recipe_translate_error_server": {
-      "english": "This recipe couldn’t be translated. Try again in a moment.",
-      "text": "Hindi maisalin ang recipe na ito. Subukan ulit maya-maya.",
-      "status": "needs review"
-    },
-    "recipes/recipe_translated_by_machine": {
-      "english": "Machine translated",
-      "text": "Isinalin ng makina",
-      "status": "needs review"
-    },
-    "recipes/recipe_translated": {
-      "english": "Translated",
-      "text": "Isinalin",
-      "status": "needs review"
-    },
-    "recipes/recipe_translated_show_original": {
-      "english": "Show original",
-      "text": "Ipakita ang orihinal",
-      "status": "needs review"
-    },
-    "recipes/recipe_translated_show_translation": {
-      "english": "Show in %1$s",
-      "text": "Ipakita sa %1$s",
+    "recipes/recipe_translate_error_paused": {
+      "english": "New translations are paused until next month. You can still read recipes that are already translated.",
+      "text": "Naka-pause ang mga bagong salin hanggang sa susunod na buwan. Puwede mo pa ring basahin ang mga recipe na naisalin na.",
       "status": "needs review"
     }
   }

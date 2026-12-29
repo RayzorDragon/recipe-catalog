@@ -35,11 +35,13 @@ class ClaudeRecipeTranslator(private val client: AnthropicClient) : RecipeTransl
             answerOf(client.beta().messages().create(request(text, from, to)))
         } catch (e: AnthropicServiceException) {
             log.warn("Claude turned down a translation: {} {}", e.statusCode(), e.type().orElse(null))
-            TranslatorAnswer.Unavailable
+            // Errors aren't billed.
+            TranslatorAnswer.Unavailable()
         } catch (e: AnthropicException) {
             // Only the kind of failure: a message could repeat the request.
             log.warn("Couldn't get a translation from Claude: {}", e.javaClass.simpleName)
-            TranslatorAnswer.Unavailable
+            // Claude may have answered, and billed it, without the answer getting here.
+            TranslatorAnswer.Unavailable(ESTIMATED_COST_MICROS)
         }
     }
 
@@ -61,22 +63,45 @@ class ClaudeRecipeTranslator(private val client: AnthropicClient) : RecipeTransl
 
     private fun answerOf(message: BetaMessage): TranslatorAnswer {
         val stop = message.stopReason().orElse(null)
+        val cost = costOf(message)
         log.info("Claude answered a translation: {} tokens in, {} out, {}", message.usage().inputTokens(), message.usage().outputTokens(), stop)
         return when (stop) {
-            BetaStopReason.END_TURN -> parsed(message)
-            BetaStopReason.SCHEMA_ENFORCEMENT_FAILED -> TranslatorAnswer.Unusable
+            BetaStopReason.END_TURN -> parsed(message, cost)
+            BetaStopReason.SCHEMA_ENFORCEMENT_FAILED -> TranslatorAnswer.Unusable(cost)
             // Declined, or cut off at the limit, which would only happen again.
-            else -> TranslatorAnswer.Unavailable
+            else -> TranslatorAnswer.Unavailable(cost)
         }
     }
 
-    private fun parsed(message: BetaMessage): TranslatorAnswer {
-        val json = message.content().mapNotNull { it.text().orElse(null)?.text() }.lastOrNull() ?: return TranslatorAnswer.Unusable
+    private fun parsed(message: BetaMessage, cost: Long): TranslatorAnswer {
+        val json = message.content().mapNotNull { it.text().orElse(null)?.text() }.lastOrNull() ?: return TranslatorAnswer.Unusable(cost)
         return try {
-            TranslatorAnswer.Translated(Json.decodeFromString<TextJson>(json).toText())
+            TranslatorAnswer.Translated(Json.decodeFromString<TextJson>(json).toText(), cost)
         } catch (_: SerializationException) {
-            TranslatorAnswer.Unusable
+            TranslatorAnswer.Unusable(cost)
         }
+    }
+
+    /**
+     * What [message] cost, in millionths of a US dollar. When a model declined
+     * and another took over, every one that ran is billed at its own price.
+     */
+    private fun costOf(message: BetaMessage): Long {
+        val usage = message.usage()
+        val attempts = usage.iterations().orElse(emptyList())
+        if (attempts.isEmpty()) return cost(message.model().asString(), usage.inputTokens(), usage.outputTokens())
+        return attempts.sumOf { cost(it.model().orElse(null)?.asString().orEmpty(), it.inputTokens(), it.outputTokens()) }
+    }
+
+    /** Nothing is cached, so there are only input and output tokens. A price in dollars per million tokens is one in micros per token. */
+    private fun cost(model: String, inputTokens: Long, outputTokens: Long): Long {
+        val (input, output) = when {
+            model.startsWith("claude-sonnet-5") -> 2 to 10
+            model.startsWith("claude-opus") -> 5 to 25
+            // One that isn't expected: the highest price there is, so spending is never put too low.
+            else -> 10 to 50
+        }
+        return inputTokens * input + outputTokens * output
     }
 
     companion object {

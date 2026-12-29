@@ -1,15 +1,19 @@
 package io.github.rayzordragon.recipecatalog.routes
 
+import io.github.rayzordragon.recipecatalog.ApiError
+import io.github.rayzordragon.recipecatalog.ApiErrorCode
 import io.github.rayzordragon.recipecatalog.Ingredient
 import io.github.rayzordragon.recipecatalog.Recipe
 import io.github.rayzordragon.recipecatalog.TranslatedIngredient
 import io.github.rayzordragon.recipecatalog.TranslatedRecipe
+import io.github.rayzordragon.recipecatalog.data.FakeAiUsageRepository
 import io.github.rayzordragon.recipecatalog.data.FakeDeviceRepository
 import io.github.rayzordragon.recipecatalog.data.FakeRecipeRepository
 import io.github.rayzordragon.recipecatalog.data.FakeUserRepository
 import io.github.rayzordragon.recipecatalog.data.IngredientText
 import io.github.rayzordragon.recipecatalog.data.RecipeText
 import io.github.rayzordragon.recipecatalog.data.RecipeTranslation
+import io.github.rayzordragon.recipecatalog.data.UsageDecision
 import io.github.rayzordragon.recipecatalog.module
 import io.github.rayzordragon.recipecatalog.service.FakeRecipeTranslator
 import io.github.rayzordragon.recipecatalog.service.RecipeTranslator
@@ -40,6 +44,8 @@ class TranslationRoutesTest {
         steps = listOf("Hierve."),
     )
 
+    private val usage = FakeAiUsageRepository()
+
     private fun testApp(translator: RecipeTranslator? = FakeRecipeTranslator(), block: suspend (HttpClient) -> Unit) = testApplication {
         application {
             module(
@@ -48,6 +54,7 @@ class TranslationRoutesTest {
                 FakeDeviceRepository(),
                 auth = FirebaseAuthConfig(FakeFirebaseKeys.PROJECT_ID, keys),
                 translator = translator,
+                aiUsage = usage,
             )
         }
         block(createClient { install(ContentNegotiation) { json() } })
@@ -99,7 +106,7 @@ class TranslationRoutesTest {
     }
 
     @Test
-    fun postTranslation_translatorUnavailable_returns503() = testApp(FakeRecipeTranslator(TranslatorAnswer.Unavailable)) { client ->
+    fun postTranslation_translatorUnavailable_returns503() = testApp(FakeRecipeTranslator(TranslatorAnswer.Unavailable())) { client ->
         val response = client.postSignedIn(SPANISH)
 
         assertEquals(HttpStatusCode.ServiceUnavailable, response.status)
@@ -116,6 +123,43 @@ class TranslationRoutesTest {
 
             assertEquals(listOf(HttpStatusCode.InternalServerError, HttpStatusCode.OK), listOf(first.status, second.status))
         }
+    }
+
+    @Test
+    fun postTranslation_signedIn_countsForThatUser() = testApp(FakeRecipeTranslator(TranslatorAnswer.Translated(text, 400))) { client ->
+        client.postSignedIn(SPANISH)
+
+        assertEquals(listOf(FakeAiUsageRepository.Use("ada", 400)), usage.uses.values.toList())
+    }
+
+    @Test
+    fun postTranslation_dailyLimitReached_returns429WithItsOwnCode() = testApp { client ->
+        usage.refusal = { UsageDecision.DailyLimitReached }
+
+        val response = client.postSignedIn(SPANISH)
+
+        assertEquals(HttpStatusCode.TooManyRequests, response.status)
+        assertEquals(ApiError(ApiErrorCode.DAILY_TRANSLATION_LIMIT), response.body<ApiError>())
+    }
+
+    @Test
+    fun postTranslation_monthlyLimitReached_returns503WithItsCode() = testApp { client ->
+        usage.refusal = { UsageDecision.MonthlyLimitReached }
+
+        val response = client.postSignedIn(SPANISH)
+
+        assertEquals(HttpStatusCode.ServiceUnavailable, response.status)
+        assertEquals(ApiError(ApiErrorCode.TRANSLATIONS_PAUSED), response.body<ApiError>())
+    }
+
+    @Test
+    fun getTranslation_monthlyLimitReached_stillReturnsAStoredOne() = testApp { client ->
+        store(recipeVersion = 2)
+        usage.refusal = { UsageDecision.MonthlyLimitReached }
+
+        val response = client.get(SPANISH)
+
+        assertEquals(HttpStatusCode.OK, response.status)
     }
 
     @Test

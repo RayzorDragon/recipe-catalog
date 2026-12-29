@@ -172,6 +172,21 @@ offer them:
 4. Run the `recipe-catalog update` task (section 3) once by hand.
 5. The server's log should say "Emails are on". If not, it names what's missing.
 
+### Adding recipe translations to an existing project
+
+Until this is done the server makes no new translations, and the app offers only
+the ones it has. What they cost and how that's limited is in
+[docs/recipe-translations.md](../../docs/recipe-translations.md#what-it-may-cost).
+
+1. In the [Claude Console](https://platform.claude.com), create an API key for
+   this server, and set a monthly spend limit as a second safety net.
+2. In `.env` on the NAS, add `ANTHROPIC_API_KEY`, and `ALERT_EMAIL` with your own
+   address. `AI_MONTHLY_LIMIT_USD` is 5 unless you set it.
+3. Upload the new `docker-compose.yml` over the old one.
+4. Run the `recipe-catalog update` task (section 3) once by hand.
+5. Open a recipe in the app that isn't in your phone's language: it should offer
+   to translate it.
+
 ## 3. Keep it updated (DSM Task Scheduler)
 
 In **Control Panel → Task Scheduler → Create → Scheduled Task → User-defined

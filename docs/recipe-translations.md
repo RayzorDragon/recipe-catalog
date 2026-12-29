@@ -1,6 +1,6 @@
 # Recipe translations
 
-The server translates a recipe's text with Claude Sonnet 5.6 through the Claude API (RC-77). `RecipeTranslationService` sends the text, checks the answer and saves it in `recipe_translations`. It does so only when a reader taps **Translate to …** on a recipe (RC-76). The daily limit and spending cap are RC-81.
+The server translates a recipe's text with Claude Sonnet 5.6 through the Claude API (RC-77). `RecipeTranslationService` sends the text, checks the answer and saves it in `recipe_translations`. It does so only when a reader taps **Translate to …** on a recipe (RC-76). [Limits](#what-it-may-cost) keep the cost down (RC-81).
 
 This is about recipes, which people write. The app's own text is translated by [`:tools:translations`](../translations/README.md).
 
@@ -21,6 +21,24 @@ Only text: the title, ingredient names and notes, steps, equipment and the recip
 
 An answer is saved only if it has as many ingredients, steps and pieces of equipment as the recipe, none of them empty, and notes in the same places. Otherwise the server asks once more and then gives up. If the model's safety check declines a recipe by mistake, the API passes it to another Claude model (`fallbacks`).
 
+## What it may cost
+
+- **Per user:** 20 new translations in 24 hours. After that the server answers 429 with the code `DAILY_TRANSLATION_LIMIT`. The number is `DAILY_TRANSLATIONS` in `service/AiBudget.kt`.
+- **Per month, for everyone together:** `AI_MONTHLY_LIMIT_USD`, 5 dollars unless it's set. Once spending reaches it, new translations stop until the next month (UTC), or until the server restarts with a higher limit. The server answers 503 with the code `TRANSLATIONS_PAUSED`. `0` allows none.
+- **Alert:** the server then emails `ALERT_EMAIL` once for that month and limit. This needs [email](email-setup.md) to be set up; without it, the pause is only in the server's log.
+
+Translations that are already stored can always be read.
+
+`ai_usage` has a row for each request, with who made it and what it cost, worked out from the tokens Claude reports and the prices in `ClaudeRecipeTranslator`. Change those when the model or its price changes. A request counts as 1 cent until its cost is known, and one that cost nothing isn't kept. Requests already running when the limit is reached still finish, so a month can end slightly over it.
+
+This is the app's own count. As a second safety net, set a spend limit for the workspace in the Claude Console too.
+
+This month's spending so far, in dollars:
+
+```sql
+SELECT sum(cost_micros) / 1000000.0 FROM ai_usage WHERE created_at >= date_trunc('month', now(), 'UTC');
+```
+
 ## Try it on your computer
 
 You need a [Claude Console](https://platform.claude.com) account with credit; it's separate from a claude.ai plan. An ordinary recipe costs less than 1 US cent (about 1,300 tokens in and 600 out) and takes 3 to 5 seconds.
@@ -37,4 +55,4 @@ The languages are the ones in `RECIPE_LANGUAGES`. What the model is told about e
 
 ## On the server
 
-A deployed server uses an API key, from `ANTHROPIC_API_KEY` only; on the NAS it goes in `.env`. **Leave it empty until RC-81 is in**: until then the only limit is 60 requests a minute for each signed-in user. Without a key the server makes no new translations, and the app offers only the stored ones.
+A deployed server uses an API key, from `ANTHROPIC_API_KEY` only; on the NAS it goes in `.env`. Without a key the server makes no new translations, and the app offers only the stored ones.

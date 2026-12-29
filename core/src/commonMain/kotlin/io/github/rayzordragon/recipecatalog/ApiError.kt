@@ -3,7 +3,8 @@ package io.github.rayzordragon.recipecatalog
 import kotlinx.serialization.Serializable
 
 /**
- * The body of the API's 400, 409, 413, 415 and 429 responses (RC-68).
+ * The body of the API's 400, 409, 413, 415 and 429 responses (RC-68), and
+ * of a 503 with a reason.
  *
  * Codes travel as text, so an app that doesn't know one added later can still
  * read the rest and show [message]. Never rename a code: apps in use know it
@@ -45,6 +46,12 @@ enum class ApiErrorCode(val message: String) {
 
     /** The recipe already has [MAX_RECIPE_IMAGES] photos. */
     TOO_MANY_IMAGES("The recipe already has 10 photos, the most it can have."),
+
+    /** This user asked for as many new translations as one may in a day (RC-81). */
+    DAILY_TRANSLATION_LIMIT("You've reached today's limit for new translations. Try again tomorrow."),
+
+    /** This month's spending on translations reached its limit, so nobody gets new ones (RC-81). */
+    TRANSLATIONS_PAUSED("New translations are paused until next month. Recipes that are already translated can still be read."),
 
     TOO_MANY_REQUESTS("Too many requests. Wait a minute, then try again."),
     ;
