@@ -5,6 +5,7 @@ import io.github.rayzordragon.recipecatalog.ApiErrorCode
 import io.github.rayzordragon.recipecatalog.FieldError
 import io.github.rayzordragon.recipecatalog.Recipe
 import io.ktor.http.HttpStatusCode
+import io.ktor.server.http.content.HttpStatusCodeContent
 import io.ktor.server.application.Application
 import io.ktor.server.application.ApplicationCall
 import io.ktor.server.application.install
@@ -22,8 +23,9 @@ fun Application.installErrorResponses() {
         exception<BadRequestException> { call, _ ->
             call.respond(HttpStatusCode.BadRequest, ApiError(ApiErrorCode.INVALID_REQUEST))
         }
-        status(HttpStatusCode.TooManyRequests) { call, status ->
-            call.respond(status, ApiError(ApiErrorCode.TOO_MANY_REQUESTS))
+        status(HttpStatusCode.TooManyRequests) { status ->
+            // A route's own 429 already says which limit it was.
+            if (content is HttpStatusCodeContent) call.respond(status, ApiError(ApiErrorCode.TOO_MANY_REQUESTS))
         }
     }
 }

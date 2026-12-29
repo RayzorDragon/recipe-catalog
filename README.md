@@ -106,6 +106,8 @@ It reads its config from the environment and keeps no state of its own:
 | `FCM_CREDENTIALS` | Key file of the account that sends notifications, or `default` for the account the server runs as (default: none, so no notifications; see [docs/push-notifications-setup.md](docs/push-notifications-setup.md)) |
 | `RESEND_API_KEY`, `EMAIL_FROM`, `PUBLIC_URL` | Resend key, sender and the server's public address, for notifications by email (default: none, so no emails; all three are needed, see [docs/email-setup.md](docs/email-setup.md)) |
 | `ANTHROPIC_API_KEY` | Claude API key for translating recipes when a reader asks (default: none, so no new translations; each one costs a little, see [docs/recipe-translations.md](docs/recipe-translations.md)) |
+| `AI_MONTHLY_LIMIT_USD` | What translating may cost in a month, in US dollars, before new translations pause (default: `5`) |
+| `ALERT_EMAIL` | Where the server's owner is told that this limit was reached (default: none; needs the email variables above) |
 | `CLIENT_IP_HEADER` | Header the proxy in front puts the client's address in, e.g. `CF-Connecting-IP`; rate limits count per address (default: none, use the connection's address). Set it only when that proxy is the only way in |
 
 To build it locally:

@@ -2,10 +2,12 @@ package io.github.rayzordragon.recipecatalog.service
 
 import io.github.rayzordragon.recipecatalog.Ingredient
 import io.github.rayzordragon.recipecatalog.Recipe
+import io.github.rayzordragon.recipecatalog.data.FakeAiUsageRepository
 import io.github.rayzordragon.recipecatalog.data.FakeRecipeRepository
 import io.github.rayzordragon.recipecatalog.data.IngredientText
 import io.github.rayzordragon.recipecatalog.data.RecipeText
 import io.github.rayzordragon.recipecatalog.data.RecipeTranslation
+import io.github.rayzordragon.recipecatalog.data.UsageDecision
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CoroutineStart
@@ -42,7 +44,12 @@ class RecipeTranslationServiceTest {
     private val recipes = FakeRecipeRepository(listOf(recipe))
 
     private fun translate(translator: RecipeTranslator?, language: String = "es", id: String = "beans") =
-        runBlocking { RecipeTranslationService(recipes, translator, scope = this).translate(id, language) }
+        runBlocking { service(translator, this).translate(id, language, userId = "ada") }
+
+    private val usage = FakeAiUsageRepository()
+
+    private fun service(translator: RecipeTranslator?, scope: CoroutineScope) =
+        RecipeTranslationService(recipes, translator, AiBudget(usage, AiBudgetConfig(), emails = null, scope), scope)
 
     private fun stored() = runBlocking { recipes.translations("beans") }
 
@@ -93,7 +100,7 @@ class RecipeTranslationServiceTest {
 
     @Test
     fun translate_firstAnswerIsBad_asksOnceMore() {
-        val translator = FakeRecipeTranslator(TranslatorAnswer.Unusable, TranslatorAnswer.Translated(spanish))
+        val translator = FakeRecipeTranslator(TranslatorAnswer.Unusable(), TranslatorAnswer.Translated(spanish))
 
         val result = translate(translator)
 
@@ -103,7 +110,7 @@ class RecipeTranslationServiceTest {
 
     @Test
     fun translate_translatorUnavailable_failsWithoutAskingAgain() {
-        val translator = FakeRecipeTranslator(TranslatorAnswer.Unavailable)
+        val translator = FakeRecipeTranslator(TranslatorAnswer.Unavailable())
 
         val result = translate(translator)
 
@@ -169,9 +176,9 @@ class RecipeTranslationServiceTest {
             mayAnswer.await()
             TranslatorAnswer.Translated(spanish)
         }
-        val service = RecipeTranslationService(recipes, slow, scope = this)
+        val service = service(slow, this)
 
-        val results = List(2) { async(start = CoroutineStart.UNDISPATCHED) { service.translate("beans", "es") } }
+        val results = List(2) { async(start = CoroutineStart.UNDISPATCHED) { service.translate("beans", "es", "ada") } }
         yield()
         mayAnswer.complete(Unit)
 
@@ -187,8 +194,8 @@ class RecipeTranslationServiceTest {
             TranslatorAnswer.Translated(spanish)
         }
         val work = Job()
-        val service = RecipeTranslationService(recipes, slow, CoroutineScope(coroutineContext + work))
-        val reader = launch(start = CoroutineStart.UNDISPATCHED) { service.translate("beans", "es") }
+        val service = service(slow, CoroutineScope(coroutineContext + work))
+        val reader = launch(start = CoroutineStart.UNDISPATCHED) { service.translate("beans", "es", "ada") }
         yield()
 
         reader.cancelAndJoin()
@@ -201,11 +208,11 @@ class RecipeTranslationServiceTest {
 
     @Test
     fun translate_failedBefore_asksAgain() = runBlocking {
-        val translator = FakeRecipeTranslator(TranslatorAnswer.Unavailable, TranslatorAnswer.Translated(spanish))
-        val service = RecipeTranslationService(recipes, translator, scope = this)
-        service.translate("beans", "es")
+        val translator = FakeRecipeTranslator(TranslatorAnswer.Unavailable(), TranslatorAnswer.Translated(spanish))
+        val service = service(translator, this)
+        service.translate("beans", "es", "ada")
 
-        val result = service.translate("beans", "es")
+        val result = service.translate("beans", "es", "ada")
 
         assertIs<TranslateResult.Done>(result)
         assertEquals(2, translator.requests.size)
@@ -226,11 +233,75 @@ class RecipeTranslationServiceTest {
     @Test
     fun canTranslate_noTranslatorOrLongRecipe_isFalse() = runBlocking {
         val long = recipe.copy(steps = listOf("x".repeat(MAX_TRANSLATED_CHARACTERS)))
-        val with = RecipeTranslationService(recipes, FakeRecipeTranslator(), scope = this)
-        val without = RecipeTranslationService(recipes, translator = null, scope = this)
+        val with = service(FakeRecipeTranslator(), this)
+        val without = service(null, this)
 
         val answers = listOf(with.canTranslate(recipe), with.canTranslate(long), without.canTranslate(recipe))
 
         assertEquals(listOf(true, false, false), answers)
+    }
+
+    // What it costs, and the limits (RC-81).
+
+    @Test
+    fun translate_severalAnswers_recordsWhatAllOfThemCost() {
+        translate(FakeRecipeTranslator(TranslatorAnswer.Unusable(300), TranslatorAnswer.Translated(spanish, 400)))
+
+        assertEquals(listOf(FakeAiUsageRepository.Use("ada", 700)), usage.uses.values.toList())
+    }
+
+    @Test
+    fun translate_failedAfterCostingSomething_stillRecordsIt() {
+        val result = translate(FakeRecipeTranslator(TranslatorAnswer.Unavailable(500)))
+
+        assertEquals(TranslateResult.Failed, result)
+        assertEquals(listOf(FakeAiUsageRepository.Use("ada", 500)), usage.uses.values.toList())
+    }
+
+    @Test
+    fun translate_failedForFree_doesNotCount() {
+        translate(FakeRecipeTranslator(TranslatorAnswer.Unavailable()))
+
+        assertEquals(emptyMap(), usage.uses)
+    }
+
+    @Test
+    fun translate_limitReached_saysWhichWithoutAsking() {
+        val results = listOf(UsageDecision.DailyLimitReached, UsageDecision.MonthlyLimitReached).map {
+            usage.refusal = { _ -> it }
+            translate(FakeRecipeTranslator())
+        }
+
+        assertEquals(listOf(TranslateResult.DailyLimitReached, TranslateResult.Paused), results)
+    }
+
+    @Test
+    fun translate_limitReachedButStored_returnsIt() {
+        val saved = RecipeTranslation(spanish, machineTranslated = true, reviewed = false, recipeVersion = 3)
+        runBlocking { recipes.saveTranslation("beans", "es", saved) }
+        usage.refusal = { UsageDecision.MonthlyLimitReached }
+
+        val result = translate(FakeRecipeTranslator())
+
+        assertEquals(TranslateResult.Done(saved), result)
+    }
+
+    @Test
+    fun translate_joinsSomeoneOverTheirLimit_startsItsOwn() = runBlocking {
+        usage.refusal = { user -> if (user == "ada") UsageDecision.DailyLimitReached else null }
+        val service = service(FakeRecipeTranslator(TranslatorAnswer.Translated(spanish, 400)), this)
+
+        val results = listOf("ada", "grace").map { async(start = CoroutineStart.UNDISPATCHED) { service.translate("beans", "es", it) } }.awaitAll()
+
+        assertEquals(TranslateResult.DailyLimitReached, results.first())
+        assertIs<TranslateResult.Done>(results.last())
+        assertEquals(listOf(FakeAiUsageRepository.Use("grace", 400)), usage.uses.values.toList())
+    }
+
+    @Test
+    fun init_translatorWithoutBudget_isRefused() {
+        val failure = runCatching { runBlocking { RecipeTranslationService(recipes, FakeRecipeTranslator(), budget = null, scope = this) } }
+
+        assertIs<IllegalArgumentException>(failure.exceptionOrNull())
     }
 }

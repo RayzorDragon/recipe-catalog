@@ -3,6 +3,7 @@ package io.github.rayzordragon.recipecatalog.service
 import com.sun.net.httpserver.HttpServer
 import kotlinx.coroutines.runBlocking
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.jsonObject
 import java.net.InetSocketAddress
 import kotlin.test.*
 
@@ -47,6 +48,13 @@ class ResendEmailSenderTest {
             ),
             Json.parseToJsonElement(request.body),
         )
+    }
+
+    @Test
+    fun send_alertToTheOwner_hasNoUnsubscribeHeaders() = runBlocking {
+        sender.send(email.copy(unsubscribeUrl = null), key = "id-1")
+
+        assertNull(Json.parseToJsonElement(requests.single().body).jsonObject["headers"])
     }
 
     @Test

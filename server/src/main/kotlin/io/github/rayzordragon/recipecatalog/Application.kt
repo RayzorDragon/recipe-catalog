@@ -1,10 +1,12 @@
 package io.github.rayzordragon.recipecatalog
 
+import io.github.rayzordragon.recipecatalog.data.AiUsageRepository
 import io.github.rayzordragon.recipecatalog.data.DatabaseConfig
 import io.github.rayzordragon.recipecatalog.data.DeviceRepository
 import io.github.rayzordragon.recipecatalog.data.EmailRepository
 import io.github.rayzordragon.recipecatalog.data.FolderImageStore
 import io.github.rayzordragon.recipecatalog.data.ImageStore
+import io.github.rayzordragon.recipecatalog.data.PostgresAiUsageRepository
 import io.github.rayzordragon.recipecatalog.data.PostgresDeviceRepository
 import io.github.rayzordragon.recipecatalog.data.PostgresEmailRepository
 import io.github.rayzordragon.recipecatalog.data.PostgresRecipeRepository
@@ -20,6 +22,8 @@ import io.github.rayzordragon.recipecatalog.routes.installRateLimits
 import io.github.rayzordragon.recipecatalog.routes.installRequestLogging
 import io.github.rayzordragon.recipecatalog.routes.serverRoutes
 import io.github.rayzordragon.recipecatalog.routes.unsubscribeRoutes
+import io.github.rayzordragon.recipecatalog.service.AiBudget
+import io.github.rayzordragon.recipecatalog.service.AiBudgetConfig
 import io.github.rayzordragon.recipecatalog.service.ClaudeRecipeTranslator
 import io.github.rayzordragon.recipecatalog.service.EmailConfig
 import io.github.rayzordragon.recipecatalog.service.EmailOutbox
@@ -54,6 +58,8 @@ fun main() {
             PostgresEmailRepository(dataSource),
             EmailConfig.fromEnvironment(),
             ClaudeRecipeTranslator.fromEnvironment(),
+            PostgresAiUsageRepository(dataSource),
+            AiBudgetConfig.fromEnvironment(),
         )
     }.start(wait = true)
 }
@@ -80,6 +86,8 @@ fun Application.module(
     emails: EmailRepository? = null,
     emailConfig: EmailConfig? = null,
     translator: RecipeTranslator? = null,
+    aiUsage: AiUsageRepository? = null,
+    aiBudget: AiBudgetConfig = AiBudgetConfig(),
 ) {
     install(ContentNegotiation) {
         json()
@@ -91,7 +99,8 @@ fun Application.module(
     // The application's scope: sending outlives the request, and stops with the server.
     val outbox = if (emails != null && emailConfig != null) EmailOutbox(emails, emailConfig).also { it.start(this) } else null
     val notifier = RecipeUpdateNotifier(devices, push, outbox, scope = this)
-    val translations = RecipeTranslationService(recipes, translator, scope = this)
+    val budget = aiUsage?.let { AiBudget(it, aiBudget, emailConfig?.sender, scope = this) }
+    val translations = RecipeTranslationService(recipes, translator, budget, scope = this)
     routing {
         serverRoutes(recipes, users, devices, images, auth, notifier, emails.takeIf { outbox != null }, translations)
         // Also while emails are off: links in the ones already sent keep working.

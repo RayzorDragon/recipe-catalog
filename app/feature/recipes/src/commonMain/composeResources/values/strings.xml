@@ -146,6 +146,10 @@
     <string name="recipe_translate_error_network">Couldn’t reach the server to translate this recipe. Check your internet connection, then retry.</string>
     <!-- Shown when a translation couldn’t be made because of a problem on the server. A “Retry” button is below it. -->
     <string name="recipe_translate_error_server">This recipe couldn’t be translated. Try again in a moment.</string>
+    <!-- Shown after tapping “Translate” when this person has already asked for 20 new translations in the last 24 hours. No button is below it. -->
+    <string name="recipe_translate_error_daily_limit">You’ve reached today’s limit for new translations. Try again tomorrow.</string>
+    <!-- Shown after tapping “Translate” when translating is paused for everyone, because this month’s money for it is spent. No button is below it. -->
+    <string name="recipe_translate_error_paused">New translations are paused until next month. You can still read recipes that are already translated.</string>
     <!-- Label on a translated recipe, when a computer translated it and not a person. The “Show original” button is beside it. -->
     <string name="recipe_translated_by_machine">Machine translated</string>
     <!-- Label on a translated recipe, when a person translated it. The “Show original” button is beside it. -->

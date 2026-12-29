@@ -4,9 +4,10 @@ package io.github.rayzordragon.recipecatalog.service
  * An email to one person (RC-42).
  *
  * @property unsubscribeUrl stops this kind of email. Email apps show their own
- *   unsubscribe button for it, which calls it with POST.
+ *   unsubscribe button for it, which calls it with POST. Null only for an
+ *   alert to the person who runs the server; every email to a user has one.
  */
-data class Email(val to: String, val subject: String, val text: String, val html: String, val unsubscribeUrl: String)
+data class Email(val to: String, val subject: String, val text: String, val html: String, val unsubscribeUrl: String?)
 
 /** How sending an [Email] went. */
 enum class EmailResult {

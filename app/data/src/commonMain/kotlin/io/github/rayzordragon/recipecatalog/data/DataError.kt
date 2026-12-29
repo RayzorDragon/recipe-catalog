@@ -28,6 +28,12 @@ sealed interface DataError {
     /** Too many requests in a short time (429); waiting a minute helps. */
     data object TooManyRequests : DataError
 
+    /** This user has asked for as many new translations as one may in a day (RC-81). */
+    data object DailyTranslationLimit : DataError
+
+    /** Nobody gets new translations until next month: this month's spending reached its limit (RC-81). */
+    data object TranslationsPaused : DataError
+
     /**
      * The server rejected what was sent (400), naming each invalid field
      * ([FieldError.field], such as `title` or `ingredients[0].name`).
@@ -89,6 +95,8 @@ private fun ResponseException.toDataError(body: ApiError?): DataError {
     return when {
         body != null && body.errors.isNotEmpty() -> DataError.Invalid(body.errors)
         current != null -> DataError.Conflict(current)
+        code == ApiErrorCode.DAILY_TRANSLATION_LIMIT.name -> DataError.DailyTranslationLimit
+        code == ApiErrorCode.TRANSLATIONS_PAUSED.name -> DataError.TranslationsPaused
         code != null && ApiErrorCode.fromName(code) == null && body.message.isNotBlank() -> DataError.Rejected(body.message)
         else -> when (response.status) {
             HttpStatusCode.TooManyRequests -> DataError.TooManyRequests

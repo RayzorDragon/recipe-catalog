@@ -1,0 +1,156 @@
+package io.github.rayzordragon.recipecatalog.data
+
+import java.sql.Connection
+import java.time.LocalDate
+import java.time.YearMonth
+import java.util.UUID
+import javax.sql.DataSource
+import kotlin.time.Duration
+import kotlin.time.Duration.Companion.minutes
+
+/** Whether something that costs money may start. */
+sealed interface UsageDecision {
+    /** It may, and counts from now on as use [id]. */
+    data class Allowed(val id: UUID) : UsageDecision
+
+    /** This user had as many in the last 24 hours as one may. */
+    data object DailyLimitReached : UsageDecision
+
+    /** This month's spending reached the limit, so nobody may. */
+    data object MonthlyLimitReached : UsageDecision
+}
+
+/** What the AI model was asked for and what it cost (RC-81). Months are in UTC, like the provider's bills. */
+interface AiUsageRepository {
+    /**
+     * Records that user [userId] starts a translation, unless a limit is
+     * reached. Requests at the same moment can't get past a limit together.
+     *
+     * @param userId null for a developer's command, which has no daily limit.
+     * @param estimateMicros what it counts for until [setCost], in millionths of a US dollar.
+     */
+    suspend fun startTranslation(userId: String?, estimateMicros: Long, dailyLimit: Int, monthlyLimitMicros: Long): UsageDecision
+
+    /** What use [id] cost after all. */
+    suspend fun setCost(id: UUID, costMicros: Long)
+
+    /** Use [id] cost nothing: it no longer counts. */
+    suspend fun forget(id: UUID)
+
+    /**
+     * The current month when its spending has reached [limitMicros] and the
+     * owner should be told now. Null when it hasn't, when they know already,
+     * or when telling them was tried less than [ALERT_RETRY] ago.
+     */
+    suspend fun claimAlert(limitMicros: Long): YearMonth?
+
+    /** The owner has been told about [month]. */
+    suspend fun markAlertSent(month: YearMonth, limitMicros: Long)
+}
+
+/** How long to wait before trying again to send an alert. */
+val ALERT_RETRY: Duration = 10.minutes
+
+/** [AiUsageRepository] in PostgreSQL (V25). */
+class PostgresAiUsageRepository(private val dataSource: DataSource) : AiUsageRepository {
+
+    override suspend fun startTranslation(
+        userId: String?,
+        estimateMicros: Long,
+        dailyLimit: Int,
+        monthlyLimitMicros: Long,
+    ): UsageDecision = dataSource.inTransaction { connection ->
+        // One at a time, on every instance of the server, until this transaction ends.
+        connection.prepareStatement("SELECT pg_advisory_xact_lock(hashtext('ai_usage'))").use { it.executeQuery().close() }
+        when {
+            connection.spentThisMonth() >= monthlyLimitMicros -> UsageDecision.MonthlyLimitReached
+            userId != null && connection.translationsToday(userId) >= dailyLimit -> UsageDecision.DailyLimitReached
+            else -> UsageDecision.Allowed(connection.addTranslation(userId, estimateMicros))
+        }
+    }
+
+    override suspend fun setCost(id: UUID, costMicros: Long) {
+        dataSource.inTransaction { connection ->
+            connection.prepareStatement("UPDATE ai_usage SET cost_micros = ? WHERE id = ?").use {
+                it.setLong(1, costMicros)
+                it.setObject(2, id)
+                it.executeUpdate()
+            }
+        }
+    }
+
+    override suspend fun forget(id: UUID) {
+        dataSource.inTransaction { connection ->
+            connection.prepareStatement("DELETE FROM ai_usage WHERE id = ?").use {
+                it.setObject(1, id)
+                it.executeUpdate()
+            }
+        }
+    }
+
+    override suspend fun claimAlert(limitMicros: Long): YearMonth? = dataSource.inTransaction { connection ->
+        if (connection.spentThisMonth() < limitMicros) return@inTransaction null
+        connection.prepareStatement(CLAIM_ALERT).use {
+            it.setLong(1, limitMicros)
+            it.setLong(2, ALERT_RETRY.inWholeSeconds)
+            it.executeQuery().use { rows ->
+                if (rows.next()) YearMonth.from(rows.getObject("month", LocalDate::class.java)) else null
+            }
+        }
+    }
+
+    override suspend fun markAlertSent(month: YearMonth, limitMicros: Long) {
+        dataSource.inTransaction { connection ->
+            connection.prepareStatement("UPDATE ai_spending_alerts SET sent_at = now() WHERE month = ? AND limit_micros = ?").use {
+                it.setObject(1, month.atDay(1))
+                it.setLong(2, limitMicros)
+                it.executeUpdate()
+            }
+        }
+    }
+
+    private fun Connection.spentThisMonth(): Long = prepareStatement(SPENT_THIS_MONTH).use {
+        it.executeQuery().use { rows ->
+            rows.next()
+            rows.getLong(1)
+        }
+    }
+
+    private fun Connection.translationsToday(userId: String): Int = prepareStatement(TRANSLATIONS_TODAY).use {
+        it.setString(1, userId)
+        it.executeQuery().use { rows ->
+            rows.next()
+            rows.getInt(1)
+        }
+    }
+
+    private fun Connection.addTranslation(userId: String?, costMicros: Long): UUID =
+        prepareStatement("INSERT INTO ai_usage (user_id, kind, cost_micros) VALUES (?, 'translation', ?) RETURNING id").use {
+            it.setString(1, userId)
+            it.setLong(2, costMicros)
+            it.executeQuery().use { rows ->
+                rows.next()
+                rows.getObject("id", UUID::class.java)
+            }
+        }
+
+    private companion object {
+        const val SPENT_THIS_MONTH = """
+            SELECT coalesce(sum(cost_micros), 0) FROM ai_usage
+            WHERE created_at >= date_trunc('month', now(), 'UTC')
+        """
+
+        const val TRANSLATIONS_TODAY = """
+            SELECT count(*) FROM ai_usage
+            WHERE user_id = ? AND kind = 'translation' AND created_at > now() - interval '24 hours'
+        """
+
+        const val CLAIM_ALERT = """
+            INSERT INTO ai_spending_alerts AS alert (month, limit_micros, last_tried_at)
+            VALUES ((date_trunc('month', now(), 'UTC') AT TIME ZONE 'UTC')::date, ?, now())
+            ON CONFLICT (month, limit_micros) DO UPDATE SET last_tried_at = now()
+            WHERE alert.sent_at IS NULL AND alert.last_tried_at <= now() - ? * interval '1 second'
+            RETURNING month
+        """
+    }
+}

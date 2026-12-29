@@ -26,7 +26,9 @@ import recipecatalog.app.feature.recipes.generated.resources.Res
 import recipecatalog.app.feature.recipes.generated.resources.error_too_many_requests
 import recipecatalog.app.feature.recipes.generated.resources.recipe_list_sign_in
 import recipecatalog.app.feature.recipes.generated.resources.recipe_translate
+import recipecatalog.app.feature.recipes.generated.resources.recipe_translate_error_daily_limit
 import recipecatalog.app.feature.recipes.generated.resources.recipe_translate_error_network
+import recipecatalog.app.feature.recipes.generated.resources.recipe_translate_error_paused
 import recipecatalog.app.feature.recipes.generated.resources.recipe_translate_error_server
 import recipecatalog.app.feature.recipes.generated.resources.recipe_translate_sign_in
 import recipecatalog.app.feature.recipes.generated.resources.recipe_translated
@@ -94,7 +96,8 @@ internal fun TranslationBar(state: TranslationState, callbacks: TranslationCallb
         )
         is TranslationState.Failed -> MessageWithButton(
             if (state.error is DataError.Rejected) state.error.message else stringResource(translateErrorMessage(state.error)),
-            stringResource(Res.string.retry),
+            // Trying again is no use before tomorrow or next month.
+            if (state.error.isLimit()) null else stringResource(Res.string.retry),
             callbacks.onTranslate,
             modifier,
         )
@@ -125,15 +128,19 @@ internal fun TranslationBar(state: TranslationState, callbacks: TranslationCallb
 }
 
 @Composable
-private fun MessageWithButton(message: String, button: String, onClick: () -> Unit, modifier: Modifier) {
+private fun MessageWithButton(message: String, button: String?, onClick: () -> Unit, modifier: Modifier) {
     Column(modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(MaterialTheme.spacing.small)) {
         Text(message, Modifier.semantics { liveRegion = LiveRegionMode.Polite }, style = MaterialTheme.typography.bodyMedium)
-        OutlinedButton(onClick = onClick) { Text(button) }
+        if (button != null) OutlinedButton(onClick = onClick) { Text(button) }
     }
 }
 
+private fun DataError.isLimit() = this == DataError.DailyTranslationLimit || this == DataError.TranslationsPaused
+
 private fun translateErrorMessage(error: DataError): StringResource = when (error) {
     DataError.Network -> Res.string.recipe_translate_error_network
+    DataError.DailyTranslationLimit -> Res.string.recipe_translate_error_daily_limit
+    DataError.TranslationsPaused -> Res.string.recipe_translate_error_paused
     DataError.TooManyRequests -> Res.string.error_too_many_requests
     else -> Res.string.recipe_translate_error_server
 }

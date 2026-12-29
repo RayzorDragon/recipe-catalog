@@ -77,10 +77,12 @@ internal fun emailJson(from: String, email: Email): JsonObject = buildJsonObject
     put("subject", email.subject)
     put("text", email.text)
     put("html", email.html)
-    putJsonObject("headers") {
-        // RFC 8058: what email apps need to offer unsubscribing with one tap.
-        put("List-Unsubscribe", "<${email.unsubscribeUrl}>")
-        put("List-Unsubscribe-Post", "List-Unsubscribe=One-Click")
+    if (email.unsubscribeUrl != null) {
+        putJsonObject("headers") {
+            // RFC 8058: what email apps need to offer unsubscribing with one tap.
+            put("List-Unsubscribe", "<${email.unsubscribeUrl}>")
+            put("List-Unsubscribe-Post", "List-Unsubscribe=One-Click")
+        }
     }
 }
 

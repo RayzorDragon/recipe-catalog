@@ -629,6 +629,24 @@ class KtorRecipeRepositoryTest {
     }
 
     @Test
+    fun getTranslation_limitReached_failsWithWhichOne() = runTest {
+        val answers = listOf(
+            HttpStatusCode.TooManyRequests to """{"code":"DAILY_TRANSLATION_LIMIT","message":"Tomorrow."}""",
+            HttpStatusCode.ServiceUnavailable to """{"code":"TRANSLATIONS_PAUSED","message":"Next month."}""",
+        )
+
+        val errors = answers.map { (status, body) ->
+            val server = Server { request ->
+                if (request.method == HttpMethod.Get) respond("", HttpStatusCode.NotFound) else respond(body, status, jsonHeaders)
+            }
+            val repository = KtorRecipeRepository(createHttpClient(server.engine), "http://test-server", signedIn)
+            assertFailsWith<DataException> { repository.getTranslation("a", "es") }.error
+        }
+
+        assertEquals(listOf(DataError.DailyTranslationLimit, DataError.TranslationsPaused), errors)
+    }
+
+    @Test
     fun getTranslation_lookingItUpFails_doesNotAskForANewOne() = runTest {
         val server = Server { respond("", HttpStatusCode.TooManyRequests) }
         val repository = KtorRecipeRepository(createHttpClient(server.engine), "http://test-server", signedIn)

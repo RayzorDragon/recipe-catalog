@@ -26,18 +26,23 @@ fun Route.storedTranslationRoute(translations: RecipeTranslationService) {
 
 /**
  * Translates the recipe, or answers with the translation it already has
- * (RC-76). A new one costs money, so this goes inside [requireSignIn]. It can
+ * (RC-76). A new one costs money, so this goes inside [requireSignIn] and has
+ * limits (RC-81). It can
  * take many seconds; the answer comes when it's done.
  */
 fun Route.translateRoute(translations: RecipeTranslationService) {
     post(PATH) {
         val language = call.parameters["language"]!!
-        when (val result = translations.translate(call.parameters["id"]!!, language)) {
+        when (val result = translations.translate(call.parameters["id"]!!, language, call.firebaseUser.uid)) {
             is TranslateResult.Done -> call.respond(result.translation.toApi(language))
             TranslateResult.MissingRecipe -> call.respond(HttpStatusCode.NotFound)
             // The app asks for neither: it knows the languages, and canTranslate is false for a long recipe.
             TranslateResult.WrongLanguage, TranslateResult.TooLong ->
                 call.respond(HttpStatusCode.BadRequest, ApiError(ApiErrorCode.INVALID_REQUEST))
+            TranslateResult.DailyLimitReached ->
+                call.respond(HttpStatusCode.TooManyRequests, ApiError(ApiErrorCode.DAILY_TRANSLATION_LIMIT))
+            TranslateResult.Paused ->
+                call.respond(HttpStatusCode.ServiceUnavailable, ApiError(ApiErrorCode.TRANSLATIONS_PAUSED))
             TranslateResult.Failed -> call.respond(HttpStatusCode.ServiceUnavailable)
         }
     }

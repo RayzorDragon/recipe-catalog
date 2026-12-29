@@ -76,7 +76,9 @@ import recipecatalog.app.feature.recipes.generated.resources.recipe_steps_headin
 import recipecatalog.app.feature.recipes.generated.resources.recipe_used_in_heading
 import recipecatalog.app.feature.recipes.generated.resources.recipe_list_sign_in
 import recipecatalog.app.feature.recipes.generated.resources.recipe_translate
+import recipecatalog.app.feature.recipes.generated.resources.recipe_translate_error_daily_limit
 import recipecatalog.app.feature.recipes.generated.resources.recipe_translate_error_network
+import recipecatalog.app.feature.recipes.generated.resources.recipe_translate_error_paused
 import recipecatalog.app.feature.recipes.generated.resources.recipe_translate_error_server
 import recipecatalog.app.feature.recipes.generated.resources.recipe_translate_sign_in
 import recipecatalog.app.feature.recipes.generated.resources.recipe_translated
@@ -857,6 +859,21 @@ class RecipeDetailScreenTest : ScreenTest() {
     }
 
     @Test
+    fun content_translationLimitReached_saysSoWithoutRetry() = runComposeUiTest {
+        var error: DataError by mutableStateOf(DataError.DailyTranslationLimit)
+        setContent {
+            RecipeDetailScreen(RecipeDetailUiState.Success(recipe, translation = TranslationState.Failed(spanish, error)), onBack = {})
+        }
+
+        onNodeWithText(getString(Res.string.recipe_translate_error_daily_limit)).assertIsDisplayed()
+        onNodeWithText(getString(Res.string.retry)).assertDoesNotExist()
+        error = DataError.TranslationsPaused
+        onNodeWithText(getString(Res.string.recipe_translate_error_paused)).assertIsDisplayed()
+        onNodeWithText(getString(Res.string.retry)).assertDoesNotExist()
+        onNodeWithText("Mix flour, milk and eggs.").assertIsDisplayed()
+    }
+
+    @Test
     fun content_translationNeedsSignIn_offersToSignIn() = runComposeUiTest {
         var signIns = 0
         val state = RecipeDetailUiState.Success(recipe, translation = TranslationState.NeedsSignIn(spanish))
@@ -910,6 +927,8 @@ class RecipeDetailScreenTest : ScreenTest() {
             TranslationState.NeedsSignIn(brazilian),
             TranslationState.Failed(brazilian, DataError.Network),
             TranslationState.Failed(brazilian, DataError.Server),
+            TranslationState.Failed(brazilian, DataError.DailyTranslationLimit),
+            TranslationState.Failed(brazilian, DataError.TranslationsPaused),
             TranslationState.Ready(brazilian, panqueques),
             TranslationState.Ready(brazilian, panqueques.copy(machineTranslated = false)),
             TranslationState.Ready(brazilian, panqueques, showingOriginal = true),

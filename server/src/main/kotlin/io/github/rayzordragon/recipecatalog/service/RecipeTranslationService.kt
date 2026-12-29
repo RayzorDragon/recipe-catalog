@@ -6,6 +6,7 @@ import io.github.rayzordragon.recipecatalog.data.IngredientText
 import io.github.rayzordragon.recipecatalog.data.RecipeRepository
 import io.github.rayzordragon.recipecatalog.data.RecipeText
 import io.github.rayzordragon.recipecatalog.data.RecipeTranslation
+import io.github.rayzordragon.recipecatalog.data.UsageDecision
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Deferred
@@ -29,6 +30,12 @@ sealed interface TranslateResult {
     /** The recipe's text is over [MAX_TRANSLATED_CHARACTERS]. */
     data object TooLong : TranslateResult
 
+    /** This user asked for [DAILY_TRANSLATIONS] new ones in the last 24 hours. */
+    data object DailyLimitReached : TranslateResult
+
+    /** This month's spending reached the limit: no new ones for anyone until the next month (RC-81). */
+    data object Paused : TranslateResult
+
     /** There's no translator, or it couldn't be reached or gave no usable answer. Nothing was saved. */
     data object Failed : TranslateResult
 }
@@ -37,14 +44,20 @@ sealed interface TranslateResult {
  * Translates recipes by machine and saves the result (RC-77).
  *
  * @param translator null when the server has none; it then only gives out the translations it has.
+ * @param budget what limits the cost (RC-81); a [translator] needs one.
  * @param scope where translating runs. It outlives the request, so one that's
  *   been paid for is saved even if the reader has given up waiting.
  */
 class RecipeTranslationService(
     private val recipes: RecipeRepository,
     private val translator: RecipeTranslator?,
+    private val budget: AiBudget?,
     private val scope: CoroutineScope,
 ) {
+    init {
+        require(translator == null || budget != null) { "Translating costs money, so it needs a budget" }
+    }
+
     private val log = LoggerFactory.getLogger("io.github.rayzordragon.recipecatalog.Translation")
 
     /** One translation being made: people asking for the same one wait for it together (RC-76). */
@@ -67,51 +80,67 @@ class RecipeTranslationService(
      * Recipe [id] in [language], a BCP 47 tag. A translation of the recipe's
      * current version is returned as it is, so nothing is paid for twice and
      * one a person has reviewed isn't replaced.
+     *
+     * @param userId who asks, for the daily limit. It counts for the one who
+     *   started it, not for others who join in.
      */
-    suspend fun translate(id: String, language: String): TranslateResult {
+    suspend fun translate(id: String, language: String, userId: String?): TranslateResult {
         val recipe = recipes.byId(id) ?: return TranslateResult.MissingRecipe
         if (language !in RECIPE_LANGUAGES || language == recipe.language) return TranslateResult.WrongLanguage
         val job = Job(id, language, recipe.version)
-        // Lazy: it starts only once it's in the map, so it can't finish and leave the map before that.
-        val result = running.computeIfAbsent(job) {
-            scope.async(start = CoroutineStart.LAZY) {
-                try {
-                    storedOrNew(recipe, language)
-                } finally {
-                    running.remove(job)
+        while (true) {
+            var isMine = false
+            // Lazy: it starts only once it's in the map, so it can't finish and leave the map before that.
+            val running = running.computeIfAbsent(job) {
+                isMine = true
+                scope.async(start = CoroutineStart.LAZY) {
+                    try {
+                        storedOrNew(recipe, language, userId)
+                    } finally {
+                        running.remove(job)
+                    }
                 }
             }
+            val result = running.await()
+            // Someone else's daily limit isn't this user's: they start their own.
+            if (result != TranslateResult.DailyLimitReached || isMine) return result
         }
-        return result.await()
     }
 
-    private suspend fun storedOrNew(recipe: Recipe, language: String): TranslateResult {
+    private suspend fun storedOrNew(recipe: Recipe, language: String, userId: String?): TranslateResult {
         // Looked up inside the job: one that just finished has saved its translation by now.
         recipes.translations(recipe.id)[language]?.takeIf { it.recipeVersion == recipe.version }?.let { return TranslateResult.Done(it) }
-        if (translator == null) return TranslateResult.Failed
+        if (translator == null || budget == null) return TranslateResult.Failed
 
         val original = recipe.text()
         if (original.length() > MAX_TRANSLATED_CHARACTERS) return TranslateResult.TooLong
-        val text = translatedText(translator, original, recipe.language, language) ?: return TranslateResult.Failed
+        val use = when (val decision = budget.startTranslation(userId)) {
+            is UsageDecision.Allowed -> decision.id
+            UsageDecision.DailyLimitReached -> return TranslateResult.DailyLimitReached
+            UsageDecision.MonthlyLimitReached -> return TranslateResult.Paused
+        }
+        val answers = answers(translator, original, recipe.language, language)
+        budget.finish(use, answers.sumOf { it.costMicros })
+        val text = answers.last().usableText(original) ?: return TranslateResult.Failed
         val translation = RecipeTranslation(text, machineTranslated = true, reviewed = false, recipeVersion = recipe.version)
         recipes.saveTranslation(recipe.id, language, translation)
         return TranslateResult.Done(translation)
     }
 
-    private suspend fun translatedText(translator: RecipeTranslator, original: RecipeText, from: String, to: String): RecipeText? {
-        repeat(ATTEMPTS) {
-            when (val answer = translator.translate(original, from, to)) {
-                is TranslatorAnswer.Translated -> {
-                    val text = answer.text.withoutBlanks()
-                    if (text.hasSamePartsAs(original)) return text
-                    log.warn("A translation into {} didn't have the same parts as the recipe", to)
-                }
-                TranslatorAnswer.Unusable -> Unit
-                TranslatorAnswer.Unavailable -> return null
+    /** Asks until there's a usable answer or no use in asking again; every one may have cost something. */
+    private suspend fun answers(translator: RecipeTranslator, original: RecipeText, from: String, to: String): List<TranslatorAnswer> =
+        buildList {
+            repeat(ATTEMPTS) {
+                val answer = translator.translate(original, from, to)
+                add(answer)
+                if (answer is TranslatorAnswer.Unavailable || answer.usableText(original) != null) return@buildList
+                if (answer is TranslatorAnswer.Translated) log.warn("A translation into {} didn't have the same parts as the recipe", to)
             }
         }
-        return null
-    }
+
+    /** The text it came back with, if it can stand in for [original]. */
+    private fun TranslatorAnswer.usableText(original: RecipeText): RecipeText? =
+        (this as? TranslatorAnswer.Translated)?.text?.withoutBlanks()?.takeIf { it.hasSamePartsAs(original) }
 
     private companion object {
         const val ATTEMPTS = 2
