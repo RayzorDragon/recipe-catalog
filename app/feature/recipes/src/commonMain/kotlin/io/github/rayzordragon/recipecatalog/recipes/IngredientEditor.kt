@@ -190,7 +190,7 @@ private fun IngredientFields(
                 isError = nameError != null,
                 singleLine = true,
                 keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences, imeAction = ImeAction.Next),
-                modifier = Modifier.weight(1f).semantics {
+                modifier = Modifier.weight(1f).formField(FormField.Ingredient(draft.key, IngredientPart.Name)).semantics {
                     customActions = buildList {
                         if (index > 0) add(CustomAccessibilityAction(moveUp) { callbacks.onMove(index, index - 1); true })
                         if (index < count - 1) add(CustomAccessibilityAction(moveDown) { callbacks.onMove(index, index + 1); true })
@@ -203,7 +203,7 @@ private fun IngredientFields(
         }
         FieldPair(
             PairedField(listOf(stringResource(Res.string.new_recipe_ingredient_amount))) { fieldModifier ->
-                AmountField(draft, problem, number, error(IngredientPart.Quantity), callbacks, fieldModifier)
+                AmountField(draft, problem, number, error(IngredientPart.Quantity), callbacks, fieldModifier.formField(FormField.Ingredient(draft.key, IngredientPart.Quantity)))
             },
             // Every unit, not just the picked one, so the fields don't move when another is picked.
             PairedField(
@@ -211,7 +211,7 @@ private fun IngredientFields(
                     listOf(stringResource(Res.string.new_recipe_unit_none), stringResource(Res.string.new_recipe_ingredient_unit)),
                 isDropdown = true,
             ) { fieldModifier ->
-                UnitField(draft, number, error(IngredientPart.Unit), callbacks, fieldModifier)
+                UnitField(draft, number, error(IngredientPart.Unit), callbacks, fieldModifier.formField(FormField.Ingredient(draft.key, IngredientPart.Unit)))
             },
         )
         val noteSpoken = stringResource(Res.string.new_recipe_ingredient_note_spoken, number)
@@ -224,9 +224,14 @@ private fun IngredientFields(
             isError = noteError != null,
             singleLine = true,
             keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.None, imeAction = ImeAction.Next),
-            modifier = Modifier.fillMaxWidth(),
+            modifier = Modifier.fillMaxWidth().formField(FormField.Ingredient(draft.key, IngredientPart.Note)),
         )
-        IngredientLink(draft, number, linkedTitle, error(IngredientPart.Link), callbacks)
+        Column(
+            Modifier.formField(FormField.Ingredient(draft.key, IngredientPart.Link)),
+            verticalArrangement = Arrangement.spacedBy(MaterialTheme.spacing.small),
+        ) {
+            IngredientLink(draft, number, linkedTitle, error(IngredientPart.Link), callbacks)
+        }
     }
 }
 

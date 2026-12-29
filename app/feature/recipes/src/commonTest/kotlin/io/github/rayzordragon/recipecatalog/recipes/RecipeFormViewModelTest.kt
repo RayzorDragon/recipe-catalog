@@ -304,6 +304,75 @@ class RecipeFormViewModelTest {
     }
 
     @Test
+    fun save_serverRejectsAFieldOnTheForm_scrollsToItOnce() = runTest(dispatcher) {
+        val repository = failingWith(DataError.Invalid(listOf(FieldError("title", "Too long."))))
+        val viewModel = RecipeFormViewModel(null, repository, FakeLanguageNames(), drafts, cook, FakeNumberFormat(), photos)
+        viewModel.fillIn()
+        viewModel.save()
+        advanceUntilIdle()
+        val asked = viewModel.uiState.value.scrollToRejected
+
+        viewModel.scrolledToRejected()
+
+        assertTrue(asked)
+        assertFalse(viewModel.uiState.value.scrollToRejected)
+        assertEquals(setOf<FormField>(FormField.Title), viewModel.uiState.value.serverErrors.keys)
+    }
+
+    @Test
+    fun save_serverRejectsAFieldTheFormDoesNotShow_scrollsNowhere() = runTest(dispatcher) {
+        val repository = failingWith(DataError.Invalid(listOf(FieldError("body", "Body must be empty."))))
+        val viewModel = RecipeFormViewModel(null, repository, FakeLanguageNames(), drafts, cook, FakeNumberFormat(), photos)
+        viewModel.fillIn()
+
+        viewModel.save()
+
+        advanceUntilIdle()
+        assertFalse(viewModel.uiState.value.scrollToRejected)
+        assertEquals(1, viewModel.uiState.value.otherErrors.size)
+    }
+
+    @Test
+    fun setTitle_afterTheServerRejectedAFieldTheFormDoesNotShow_clearsTheMessage() = runTest(dispatcher) {
+        val repository = failingWith(DataError.Invalid(listOf(FieldError("body", "Body must be empty."))))
+        val viewModel = RecipeFormViewModel(null, repository, FakeLanguageNames(), drafts, cook, FakeNumberFormat(), photos)
+        viewModel.fillIn()
+        viewModel.save()
+        advanceUntilIdle()
+
+        viewModel.setTitle("Soup")
+
+        assertEquals(emptyList(), viewModel.uiState.value.otherErrors)
+    }
+
+    @Test
+    fun setPhotoText_afterAFailedSave_clearsTheMessage() = runTest(dispatcher) {
+        val viewModel = RecipeFormViewModel(null, failingWith(DataError.Network), FakeLanguageNames(), drafts, cook, FakeNumberFormat(), photos)
+        viewModel.fillIn()
+        viewModel.save()
+        advanceUntilIdle()
+
+        viewModel.setPhotoText(0, "Soup in a bowl")
+
+        assertNull(viewModel.uiState.value.error)
+    }
+
+    @Test
+    fun save_failsTwiceForTheSameReason_showsItAgain() = runTest(dispatcher) {
+        val viewModel = RecipeFormViewModel(null, failingWith(DataError.Network), FakeLanguageNames(), drafts, cook, FakeNumberFormat(), photos)
+        viewModel.fillIn()
+        viewModel.save()
+        advanceUntilIdle()
+
+        viewModel.save()
+
+        val whileSaving = viewModel.uiState.value.error
+        advanceUntilIdle()
+        assertNull(whileSaving)
+        assertEquals(DataError.Network, viewModel.uiState.value.error)
+    }
+
+    @Test
     fun save_offline_showsNetworkErrorAndKeepsTheInput() = runTest(dispatcher) {
         val viewModel = RecipeFormViewModel(null, failingWith(DataError.Network), FakeLanguageNames(), drafts, cook, FakeNumberFormat(), photos)
         viewModel.fillIn()

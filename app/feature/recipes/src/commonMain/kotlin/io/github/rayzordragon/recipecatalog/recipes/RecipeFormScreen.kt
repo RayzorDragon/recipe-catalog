@@ -1,5 +1,6 @@
 package io.github.rayzordragon.recipecatalog.recipes
 
+import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -18,13 +19,20 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.layout
+import androidx.compose.ui.layout.onPlaced
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.contentDescription
@@ -74,7 +82,8 @@ import recipecatalog.app.feature.recipes.generated.resources.recipe_steps_headin
  * ([PhotoEditor], RC-50), and the
  * optional details ([RecipeDetailsSection], RC-49). Save stays off until everything
  * required is filled in; each field says what it still needs. Server errors
- * show next to their field. An edit first loads the recipe, with a retry if
+ * show next to their field, and the form scrolls to the first one; any other
+ * reason a save failed stays above the form while it scrolls ([SaveProblem], RC-127). An edit first loads the recipe, with a retry if
  * that fails, and asks what to do if the recipe was saved elsewhere meanwhile
  * ([ConflictDialog]). Saving a recipe whose ingredients contradict its
  * dietary labels warns first ([LabelConflictDialog], RC-31). Leaving with changes asks whether to save, discard or
@@ -104,6 +113,7 @@ fun RecipeFormScreen(
     onDismissConflict: () -> Unit = {},
     onSaveDespiteLabels: () -> Unit = {},
     onDismissLabelConflicts: () -> Unit = {},
+    onScrolledToRejected: () -> Unit = {},
     unsavedChangesCallbacks: UnsavedChangesCallbacks = UnsavedChangesCallbacks(),
 ) {
     if (uiState.conflict != null) ConflictDialog(onKeepMyChanges, onLoadSavedVersion, onDismissConflict)
@@ -140,13 +150,13 @@ fun RecipeFormScreen(
             else -> FormContent(
                 uiState, padding, onTitleChange, onServingsChange, onLanguageChange,
                 ingredientCallbacks, onAddIngredient, stepCallbacks, onAddStep, hasCamera, photoCallbacks,
-                detailsCallbacks, unsavedChangesCallbacks,
+                detailsCallbacks, onScrolledToRejected, unsavedChangesCallbacks,
             )
         }
     }
 }
 
-/** The form's fields, filled in from [uiState]. */
+/** Why the last save failed, if it did, above the form's fields, filled in from [uiState]. */
 @Composable
 private fun FormContent(
     uiState: RecipeFormUiState,
@@ -161,84 +171,140 @@ private fun FormContent(
     hasCamera: Boolean,
     photoCallbacks: PhotoEditorCallbacks,
     detailsCallbacks: RecipeDetailsCallbacks,
+    onScrolledToRejected: () -> Unit,
     unsavedChangesCallbacks: UnsavedChangesCallbacks,
 ) {
     val focusManager = LocalFocusManager.current
+    val scroll = rememberScrollState()
+    val places = remember { FormFieldPlaces() }
+    ScrollToRejected(uiState, places, scroll, onScrolledToRejected)
     Column(
         Modifier
             .fillMaxSize()
             .padding(padding)
             // Tapping outside a field closes the keyboard: iOS's number pad has no Return key.
             .pointerInput(Unit) { detectTapGestures { focusManager.clearFocus() } }
-            .imePadding()
-            .verticalScroll(rememberScrollState())
-            .padding(MaterialTheme.spacing.medium),
-        verticalArrangement = Arrangement.spacedBy(MaterialTheme.spacing.small),
+            .imePadding(),
     ) {
-        if (uiState.restored) RestoredNote(unsavedChangesCallbacks)
-        FormErrors(uiState)
-        val missing = uiState.missing
-        FormTextField(
-            value = uiState.title,
-            onValueChange = onTitleChange,
-            label = Res.string.new_recipe_field_title,
-            serverError = uiState.serverErrors[FormField.Title]?.text(),
-            hint = Res.string.new_recipe_required.takeIf { MissingField.Title in missing },
-            capitalization = KeyboardCapitalization.Words,
-        )
-        FormTextField(
-            value = uiState.servings,
-            onValueChange = onServingsChange,
-            label = Res.string.new_recipe_field_servings,
-            serverError = uiState.serverErrors[FormField.Servings]?.text(),
-            hint = when {
-                MissingField.Servings in missing -> Res.string.new_recipe_required
-                MissingField.ServingsNotANumber in missing -> Res.string.new_recipe_servings_not_a_number
-                else -> null
-            },
-            keyboardType = KeyboardType.Number,
-        )
+        SaveProblem(uiState)
+        CompositionLocalProvider(LocalFormFieldPlaces provides places) {
+            Column(
+                Modifier
+                    .fillMaxWidth()
+                    .weight(1f)
+                    .verticalScroll(scroll)
+                    .onPlaced { places.content = it }
+                    .padding(MaterialTheme.spacing.medium),
+                verticalArrangement = Arrangement.spacedBy(MaterialTheme.spacing.small),
+            ) {
+                FormFields(
+                    uiState, onTitleChange, onServingsChange, onLanguageChange,
+                    ingredientCallbacks, onAddIngredient, stepCallbacks, onAddStep, hasCamera, photoCallbacks,
+                    detailsCallbacks, unsavedChangesCallbacks,
+                )
+            }
+        }
+    }
+}
+
+/** Scrolls to the first field the server rejected, once for each failed save ([RecipeFormUiState.scrollToRejected]). */
+@Composable
+private fun ScrollToRejected(uiState: RecipeFormUiState, places: FormFieldPlaces, scroll: ScrollState, onScrolled: () -> Unit) {
+    val margin = with(LocalDensity.current) { MaterialTheme.spacing.medium.roundToPx() }
+    LaunchedEffect(uiState.scrollToRejected) {
+        if (!uiState.scrollToRejected) return@LaunchedEffect
+        try {
+            // The errors, and the details section if it just opened, are in place a frame later.
+            withFrameNanos { }
+            places.scrollToFirst(uiState.serverErrors.keys, scroll, margin)
+        } finally {
+            // Also when the cook scrolls meanwhile, which ends this one.
+            onScrolled()
+        }
+    }
+}
+
+@Composable
+private fun FormFields(
+    uiState: RecipeFormUiState,
+    onTitleChange: (String) -> Unit,
+    onServingsChange: (String) -> Unit,
+    onLanguageChange: (tag: String) -> Unit,
+    ingredientCallbacks: IngredientEditorCallbacks,
+    onAddIngredient: () -> Unit,
+    stepCallbacks: StepEditorCallbacks,
+    onAddStep: () -> Unit,
+    hasCamera: Boolean,
+    photoCallbacks: PhotoEditorCallbacks,
+    detailsCallbacks: RecipeDetailsCallbacks,
+    unsavedChangesCallbacks: UnsavedChangesCallbacks,
+) {
+    if (uiState.restored) RestoredNote(unsavedChangesCallbacks)
+    val missing = uiState.missing
+    FormTextField(
+        value = uiState.title,
+        onValueChange = onTitleChange,
+        label = Res.string.new_recipe_field_title,
+        modifier = Modifier.formField(FormField.Title),
+        serverError = uiState.serverErrors[FormField.Title]?.text(),
+        hint = Res.string.new_recipe_required.takeIf { MissingField.Title in missing },
+        capitalization = KeyboardCapitalization.Words,
+    )
+    FormTextField(
+        value = uiState.servings,
+        onValueChange = onServingsChange,
+        label = Res.string.new_recipe_field_servings,
+        modifier = Modifier.formField(FormField.Servings),
+        serverError = uiState.serverErrors[FormField.Servings]?.text(),
+        hint = when {
+            MissingField.Servings in missing -> Res.string.new_recipe_required
+            MissingField.ServingsNotANumber in missing -> Res.string.new_recipe_servings_not_a_number
+            else -> null
+        },
+        keyboardType = KeyboardType.Number,
+    )
+    Column(Modifier.formField(FormField.Language), verticalArrangement = Arrangement.spacedBy(MaterialTheme.spacing.small)) {
         LanguageField(
             selected = uiState.language,
             languages = uiState.languages,
             onSelect = onLanguageChange,
         )
         uiState.serverErrors[FormField.Language]?.let { ErrorText(it.text()) }
-
-        SectionHeading(Res.string.recipe_ingredients_heading)
-        uiState.serverErrors[FormField.Ingredients]?.let { ErrorText(it.text()) }
-        IngredientEditor(
-            ingredients = uiState.ingredients,
-            serverErrors = uiState.serverErrors,
-            showRequired = MissingField.Ingredient in missing,
-            callbacks = ingredientCallbacks,
-            linkedTitles = remember(uiState.recipes) { uiState.recipes.orEmpty().associate { it.id to it.title } },
-            thousandsMark = uiState.thousandsMark,
-        )
-        AddRowButton(Res.string.new_recipe_add_ingredient, onAddIngredient)
-
-        SectionHeading(Res.string.recipe_steps_heading)
-        uiState.serverErrors[FormField.Steps]?.let { ErrorText(it.text()) }
-        StepEditor(
-            steps = uiState.steps,
-            serverErrors = uiState.serverErrors,
-            splitOffer = uiState.splitOffer,
-            showRequired = MissingField.Step in missing,
-            callbacks = stepCallbacks,
-        )
-        AddRowButton(Res.string.new_recipe_add_step, onAddStep)
-
-        PhotosHeading(photosLeft = uiState.photosLeft && !uiState.saving)
-        PhotoEditor(uiState, hasCamera, photoCallbacks)
-
-        RecipeDetailsSection(
-            details = uiState.details,
-            expanded = uiState.detailsExpanded,
-            tagSuggestions = uiState.tagSuggestions,
-            serverErrors = uiState.serverErrors,
-            callbacks = detailsCallbacks,
-        )
     }
+
+    SectionHeading(Res.string.recipe_ingredients_heading)
+    uiState.serverErrors[FormField.Ingredients]?.let { ErrorText(it.text(), Modifier.formField(FormField.Ingredients)) }
+    IngredientEditor(
+        ingredients = uiState.ingredients,
+        serverErrors = uiState.serverErrors,
+        showRequired = MissingField.Ingredient in missing,
+        callbacks = ingredientCallbacks,
+        linkedTitles = remember(uiState.recipes) { uiState.recipes.orEmpty().associate { it.id to it.title } },
+        thousandsMark = uiState.thousandsMark,
+    )
+    AddRowButton(Res.string.new_recipe_add_ingredient, onAddIngredient)
+
+    SectionHeading(Res.string.recipe_steps_heading)
+    uiState.serverErrors[FormField.Steps]?.let { ErrorText(it.text(), Modifier.formField(FormField.Steps)) }
+    StepEditor(
+        steps = uiState.steps,
+        serverErrors = uiState.serverErrors,
+        splitOffer = uiState.splitOffer,
+        showRequired = MissingField.Step in missing,
+        callbacks = stepCallbacks,
+    )
+    AddRowButton(Res.string.new_recipe_add_step, onAddStep)
+
+    PhotosHeading(photosLeft = uiState.photosLeft && !uiState.saving)
+    PhotoEditor(uiState, hasCamera, photoCallbacks)
+
+    RecipeDetailsSection(
+        details = uiState.details,
+        expanded = uiState.detailsExpanded,
+        tagSuggestions = uiState.tagSuggestions,
+        serverErrors = uiState.serverErrors,
+        callbacks = detailsCallbacks,
+    )
 }
 
 /**
@@ -262,9 +328,14 @@ private fun ConflictDialog(onKeepMine: () -> Unit, onLoadSaved: () -> Unit, onDi
     )
 }
 
-/** Why saving failed when it wasn't one field: offline, signed out, or fields the form doesn't show. */
+/**
+ * Why saving failed when it wasn't one field: offline, signed out, or fields
+ * the form doesn't show. It sits between the top bar and the form, so it's in
+ * sight wherever the form is scrolled to (RC-127). Very long text scrolls by
+ * itself and leaves part of the form in view.
+ */
 @Composable
-private fun FormErrors(uiState: RecipeFormUiState) {
+private fun SaveProblem(uiState: RecipeFormUiState) {
     val message = when (val error = uiState.error) {
         null -> null
         DataError.Network -> stringResource(Res.string.new_recipe_error_network)
@@ -273,15 +344,38 @@ private fun FormErrors(uiState: RecipeFormUiState) {
         is DataError.Rejected -> error.message
         else -> stringResource(Res.string.new_recipe_error_failed)
     }
-    message?.let { ErrorText(it) }
-    uiState.otherErrors.forEach { ErrorText(it.text()) }
+    val messages = listOfNotNull(message) + uiState.otherErrors.map { it.text() }
+    if (messages.isEmpty()) return
+    Surface(
+        Modifier.fillMaxWidth().layout { measurable, constraints ->
+            val most = (constraints.maxHeight * SAVE_PROBLEM_MOST_HEIGHT).toInt()
+            val placeable = measurable.measure(constraints.copy(minHeight = 0, maxHeight = most))
+            layout(placeable.width, placeable.height) { placeable.place(0, 0) }
+        },
+        color = MaterialTheme.colorScheme.errorContainer,
+        contentColor = MaterialTheme.colorScheme.onErrorContainer,
+    ) {
+        Column(
+            Modifier
+                .verticalScroll(rememberScrollState())
+                .padding(horizontal = MaterialTheme.spacing.medium, vertical = MaterialTheme.spacing.small),
+            verticalArrangement = Arrangement.spacedBy(MaterialTheme.spacing.small),
+        ) {
+            messages.forEach {
+                Text(it, Modifier.semantics { liveRegion = LiveRegionMode.Polite }, style = MaterialTheme.typography.bodyMedium)
+            }
+        }
+    }
 }
 
+/** How much of the space under the top bar [SaveProblem] may take. */
+private const val SAVE_PROBLEM_MOST_HEIGHT = 0.75f
+
 @Composable
-internal fun ErrorText(text: String) {
+internal fun ErrorText(text: String, modifier: Modifier = Modifier) {
     Text(
         text,
-        modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
+        modifier = modifier.semantics { liveRegion = LiveRegionMode.Polite },
         color = MaterialTheme.colorScheme.error,
         style = MaterialTheme.typography.bodyMedium,
     )
@@ -322,6 +416,7 @@ internal fun FormTextField(
     keyboardType: KeyboardType = KeyboardType.Text,
     capitalization: KeyboardCapitalization = KeyboardCapitalization.Sentences,
     hintIsError: Boolean = false,
+    modifier: Modifier = Modifier,
 ) {
     val labelText = stringResource(label)
     val supporting = serverError ?: hint?.let { stringResource(it) }
@@ -337,6 +432,6 @@ internal fun FormTextField(
             keyboardType = keyboardType,
             imeAction = ImeAction.Next,
         ),
-        modifier = Modifier.fillMaxWidth(),
+        modifier = modifier.fillMaxWidth(),
     )
 }

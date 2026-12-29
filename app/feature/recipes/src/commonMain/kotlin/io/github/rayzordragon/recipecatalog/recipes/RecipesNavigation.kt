@@ -244,6 +244,7 @@ fun RecipeFormRoute(recipeId: String?, onSaved: (recipeId: String) -> Unit, onBa
         onDismissConflict = viewModel::dismissConflict,
         onSaveDespiteLabels = viewModel::saveDespiteLabels,
         onDismissLabelConflicts = viewModel::dismissLabelConflicts,
+        onScrolledToRejected = viewModel::scrolledToRejected,
         unsavedChangesCallbacks = remember(viewModel) {
             UnsavedChangesCallbacks(
                 onSaveAndLeave = viewModel::saveAndLeave,
