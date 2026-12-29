@@ -82,6 +82,22 @@ class AndroidNumberFormatTest {
         assertEquals("1.5", text)
     }
 
+    @Test
+    fun thousandsMark_regions_isTheOneTheyUse() {
+        val phones = listOf("en-US", "es-PR", "es-MX", "en-PH", "es-ES", "es-AR", "de-DE")
+
+        val marks = phones.map { tag -> AndroidNumberFormat { Locale.forLanguageTag(tag) }.thousandsMark }
+
+        assertEquals(listOf<Char?>(',', ',', ',', ',', '.', '.', '.'), marks)
+    }
+
+    @Test
+    fun thousandsMark_regionWithOtherDigits_isTheOneForDigitsTypedBack() {
+        val mark = AndroidNumberFormat { Locale.forLanguageTag("ar-EG") }.thousandsMark
+
+        assertEquals(',', mark)
+    }
+
     private fun parseTyped(text: String): Double? =
         text.takeIf { typed -> typed.all { it in '0'..'9' || it in ".," } }?.replace(',', '.')?.toDoubleOrNull()
 }

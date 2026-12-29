@@ -213,6 +213,7 @@ private fun FormContent(
             showRequired = MissingField.Ingredient in missing,
             callbacks = ingredientCallbacks,
             linkedTitles = remember(uiState.recipes) { uiState.recipes.orEmpty().associate { it.id to it.title } },
+            thousandsMark = uiState.thousandsMark,
         )
         AddRowButton(Res.string.new_recipe_add_ingredient, onAddIngredient)
 

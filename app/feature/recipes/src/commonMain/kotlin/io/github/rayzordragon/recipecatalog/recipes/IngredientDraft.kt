@@ -54,20 +54,20 @@ data class IngredientDraft(
     val isBlank: Boolean
         get() = name.isBlank() && quantity.isBlank() && unit == null && note.isBlank() && recipeId == null
 
-    val problem: IngredientProblem?
-        get() = when {
-            isBlank -> null
-            quantity.isNotBlank() && parseQuantity(quantity) == null -> IngredientProblem.BadQuantity
-            unit != null && quantity.isBlank() -> IngredientProblem.UnitWithoutQuantity
-            name.isBlank() -> IngredientProblem.NameMissing
-            else -> null
-        }
+    /** Why the row can't be saved yet, on a phone with this [thousandsMark] ([parseQuantity]), or null. */
+    fun problem(thousandsMark: Char?): IngredientProblem? = when {
+        isBlank -> null
+        quantity.isNotBlank() && parseQuantity(quantity, thousandsMark) == null -> IngredientProblem.BadQuantity
+        unit != null && quantity.isBlank() -> IngredientProblem.UnitWithoutQuantity
+        name.isBlank() -> IngredientProblem.NameMissing
+        else -> null
+    }
 
-    /** The ingredient to send. Call only when there's no [problem]. */
-    fun toIngredient() = Ingredient(
+    /** The ingredient to send. Call only when there's no [problem] with the same [thousandsMark]. */
+    fun toIngredient(thousandsMark: Char?) = Ingredient(
         name = name.trim(),
         // Untouched, the stored amount goes back as it was: 0.333 shows as ⅓ but mustn't be saved as 0.3333….
-        quantity = if (loaded != null && quantity == loaded.text) loaded.value else parseQuantity(quantity),
+        quantity = if (loaded != null && quantity == loaded.text) loaded.value else parseQuantity(quantity, thousandsMark),
         unit = unit,
         note = note.trim().ifEmpty { null },
         recipeId = recipeId,

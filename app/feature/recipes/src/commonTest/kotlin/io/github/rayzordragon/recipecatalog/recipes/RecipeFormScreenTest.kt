@@ -308,6 +308,26 @@ class RecipeFormScreenTest : ScreenTest() {
     }
 
     @Test
+    fun content_amountGroupedWrongly_saysHowToWriteIt() = runComposeUiTest {
+        val row = IngredientDraft(key = 0, name = "flour", quantity = "1,00,0")
+
+        setContent { RecipeFormScreen(filled.copy(ingredients = listOf(row), thousandsMark = ','), onBack = {}) }
+
+        onNodeWithText(getString(Res.string.new_recipe_amount_invalid, "1.5")).performScrollTo().assertIsDisplayed()
+        onNodeWithText(getString(Res.string.new_recipe_save)).assertIsNotEnabled()
+    }
+
+    @Test
+    fun content_thousandsAsThePhoneWritesThem_showsNoError() = runComposeUiTest {
+        val row = IngredientDraft(key = 0, name = "flour", quantity = "1,000,000")
+
+        setContent { RecipeFormScreen(filled.copy(ingredients = listOf(row), thousandsMark = ','), onBack = {}) }
+
+        onNodeWithText(getString(Res.string.new_recipe_amount_invalid, "1.5")).assertDoesNotExist()
+        onNodeWithText(getString(Res.string.new_recipe_save)).assertIsEnabled()
+    }
+
+    @Test
     fun content_phoneThatWritesAComma_showsTheExampleWithIt() = runComposeUiTest {
         val state = filled.copy(ingredients = listOf(IngredientDraft(key = 0, name = "flour", quantity = "lots")))
 

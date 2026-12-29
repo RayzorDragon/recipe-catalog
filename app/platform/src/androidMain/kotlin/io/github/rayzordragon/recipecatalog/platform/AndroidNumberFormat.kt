@@ -4,6 +4,7 @@ import android.app.LocaleManager
 import android.content.Context
 import android.content.res.Resources
 import android.icu.math.BigDecimal
+import android.icu.text.DecimalFormatSymbols
 import android.os.Build
 import java.util.Locale
 
@@ -17,14 +18,19 @@ class AndroidNumberFormat(private val phoneLocale: () -> Locale) : NumberFormat 
      */
     constructor(context: Context) : this({ firstPhoneLocale(context) })
 
-    override fun format(number: Double): String {
-        val locale = Locale.Builder().setLocale(phoneLocale()).setUnicodeLocaleKeyword("nu", "latn").build()
-        return android.icu.text.NumberFormat.getInstance(locale).apply {
+    override fun format(number: Double): String =
+        android.icu.text.NumberFormat.getInstance(latinDigitsLocale()).apply {
             maximumFractionDigits = 2
             isGroupingUsed = false
             roundingMode = BigDecimal.ROUND_HALF_UP
         }.format(number)
-    }
+
+    override val thousandsMark: Char
+        get() = DecimalFormatSymbols.getInstance(latinDigitsLocale()).groupingSeparator
+
+    /** The phone's locale, writing the digits 0 to 9. */
+    private fun latinDigitsLocale(): Locale =
+        Locale.Builder().setLocale(phoneLocale()).setUnicodeLocaleKeyword("nu", "latn").build()
 }
 
 private fun firstPhoneLocale(context: Context): Locale {

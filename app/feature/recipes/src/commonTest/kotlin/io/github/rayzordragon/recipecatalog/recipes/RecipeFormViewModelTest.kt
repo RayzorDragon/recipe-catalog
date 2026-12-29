@@ -380,13 +380,40 @@ class RecipeFormViewModelTest {
     }
 
     @Test
+    fun save_thousandsTypedAsThePhoneWritesThem_sendsThousands() = runTest(dispatcher) {
+        val typed = listOf(FakeNumberFormat('.') to "1,000", FakeNumberFormat(',') to "1.000")
+
+        val sent = typed.map { (numbers, quantity) ->
+            val repository = FakeRepository()
+            val viewModel = RecipeFormViewModel(null, repository, FakeLanguageNames(), drafts, cook, numbers, photos)
+            viewModel.fillIn()
+            viewModel.setIngredientQuantity(0, quantity)
+            viewModel.save()
+            advanceUntilIdle()
+            repository.created.single().ingredients.single().quantity
+        }
+
+        assertEquals(listOf<Double?>(1000.0, 1000.0), sent)
+    }
+
+    @Test
+    fun setIngredientQuantity_groupedWrongly_cantSave() {
+        val viewModel = RecipeFormViewModel(null, FakeRepository(), FakeLanguageNames(), drafts, cook, FakeNumberFormat(), photos)
+        viewModel.fillIn()
+
+        viewModel.setIngredientQuantity(0, "1,00,0")
+
+        assertFalse(viewModel.uiState.value.canSave)
+    }
+
+    @Test
     fun setIngredientQuantity_notAnAmount_cantSave() {
         val viewModel = RecipeFormViewModel(null, FakeRepository(), FakeLanguageNames(), drafts, cook, FakeNumberFormat(), photos)
         viewModel.fillIn()
 
         viewModel.setIngredientQuantity(0, "a few")
 
-        assertEquals(IngredientProblem.BadQuantity, viewModel.uiState.value.ingredients[0].problem)
+        assertEquals(IngredientProblem.BadQuantity, viewModel.uiState.value.ingredients[0].problem(thousandsMark = ','))
         assertFalse(viewModel.uiState.value.canSave)
     }
 
@@ -397,7 +424,7 @@ class RecipeFormViewModelTest {
 
         viewModel.setIngredientUnit(0, "cup")
 
-        assertEquals(IngredientProblem.UnitWithoutQuantity, viewModel.uiState.value.ingredients[0].problem)
+        assertEquals(IngredientProblem.UnitWithoutQuantity, viewModel.uiState.value.ingredients[0].problem(thousandsMark = ','))
         assertFalse(viewModel.uiState.value.canSave)
     }
 
@@ -622,7 +649,7 @@ class RecipeFormViewModelTest {
         val row = viewModel.uiState.value.ingredients.single()
 
         assertEquals("1,25", row.quantity)
-        assertEquals(milk, row.toIngredient())
+        assertEquals(milk, row.toIngredient(thousandsMark = '.'))
     }
 
     @Test
