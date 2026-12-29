@@ -1,8 +1,19 @@
 # Recipe translations
 
-The server translates a recipe's text with Claude Sonnet 5.6 through the Claude API (RC-77). `RecipeTranslationService` sends the text, checks the answer and saves it in `recipe_translations`. Nothing in the app or the API starts it yet: the Translate button is RC-76, and the daily limit and spending cap are RC-81.
+The server translates a recipe's text with Claude Sonnet 5.6 through the Claude API (RC-77). `RecipeTranslationService` sends the text, checks the answer and saves it in `recipe_translations`. It does so only when a reader taps **Translate to …** on a recipe (RC-76). The daily limit and spending cap are RC-81.
 
 This is about recipes, which people write. The app's own text is translated by [`:tools:translations`](../translations/README.md).
+
+## In the app
+
+A recipe that isn't in the reader's language offers "Translate to Español", or whichever language they chose for the app or their phone, if it's in `RECIPE_LANGUAGES`. The translation shows with a "Machine translated" label and "Show original" (RC-79). The app calls:
+
+- `GET /recipes/{id}/translations/{language}`: the stored translation of the recipe's current version, for anyone; 404 when there's none.
+- `POST` to the same address: makes it and saves it for everyone, or returns the stored one. It needs a sign-in, since a new one costs money, and answers 503 when translating fails.
+
+People who ask for the same translation at the same time share one job. The job goes on and saves its result even if they stop waiting. This is kept in memory, so several instances of the server could each run one.
+
+The button shows when the translation exists or `Recipe.canTranslate` is true. That's false when the server has no key or the recipe is over 20,000 characters.
 
 ## What is sent
 
@@ -26,4 +37,4 @@ The languages are the ones in `RECIPE_LANGUAGES`. What the model is told about e
 
 ## On the server
 
-A deployed server uses an API key, from `ANTHROPIC_API_KEY` only. RC-76 adds that to the deployment, since nothing uses it before then.
+A deployed server uses an API key, from `ANTHROPIC_API_KEY` only; on the NAS it goes in `.env`. **Leave it empty until RC-81 is in**: until then the only limit is 60 requests a minute for each signed-in user. Without a key the server makes no new translations, and the app offers only the stored ones.

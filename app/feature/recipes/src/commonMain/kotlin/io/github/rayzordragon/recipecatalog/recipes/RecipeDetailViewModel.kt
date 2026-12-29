@@ -3,13 +3,18 @@ package io.github.rayzordragon.recipecatalog.recipes
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import io.github.rayzordragon.recipecatalog.Recipe
+import io.github.rayzordragon.recipecatalog.TranslatedRecipe
 import io.github.rayzordragon.recipecatalog.availableLanguages
 import io.github.rayzordragon.recipecatalog.data.DataError
 import io.github.rayzordragon.recipecatalog.data.DataException
 import io.github.rayzordragon.recipecatalog.data.RecipeRepository
+import io.github.rayzordragon.recipecatalog.platform.AppLanguage
+import io.github.rayzordragon.recipecatalog.platform.AuthService
 import io.github.rayzordragon.recipecatalog.platform.LanguageLabel
 import io.github.rayzordragon.recipecatalog.platform.LanguageNames
 import io.github.rayzordragon.recipecatalog.platform.label
+import io.github.rayzordragon.recipecatalog.platform.recipeLanguageFor
+import io.github.rayzordragon.recipecatalog.showIn
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -27,14 +32,23 @@ sealed interface RecipeDetailUiState {
      * shows; [recipe] itself never changes. [language] is the recipe's
      * language by name (RC-108), or null when the phone knows no name for it.
      * [availableLanguages] are all the languages it can be read in, its own
-     * first (RC-74), without any the phone can't name.
+     * first (RC-74), without any the phone can't name. [translation] is about
+     * reading it in the reader's own language (RC-76), or null when there's
+     * nothing to offer. [shown] and [shownLanguage] are what the screen
+     * shows: the translation once there is one, unless the reader chose the
+     * original.
      */
     data class Success(
         val recipe: Recipe,
         val scale: RecipeScale = RecipeScale.ONE,
         val language: LanguageLabel? = null,
         val availableLanguages: List<LanguageLabel> = emptyList(),
-    ) : RecipeDetailUiState
+        val translation: TranslationState? = null,
+    ) : RecipeDetailUiState {
+        private val translated = (translation as? TranslationState.Ready)?.takeIf { !it.showingOriginal }?.text?.showIn(recipe)
+        val shown: Recipe = translated ?: recipe
+        val shownLanguage: LanguageLabel? = if (translated != null) translation?.language else language
+    }
 
     /**
      * Loading failed because of [error], for example [DataError.NotFound] when
@@ -50,17 +64,28 @@ sealed interface RecipeDetailUiState {
  * screen come back after process death and open from a link later (ADR 5).
  * When the repository reports a change, such as an edit of this recipe
  * (RC-46), it loads the recipe again in place, keeping the scale.
+ *
+ * A recipe in another language than the reader's ([AppLanguage.current]) can
+ * be translated (RC-76), only when the reader asks: a new translation costs money.
  */
 class RecipeDetailViewModel(
     private val recipeId: String,
     private val repository: RecipeRepository,
     private val languageNames: LanguageNames,
+    private val appLanguage: AppLanguage,
+    private val authService: AuthService,
 ) : ViewModel() {
 
     private val _uiState = MutableStateFlow<RecipeDetailUiState>(RecipeDetailUiState.Loading)
     val uiState: StateFlow<RecipeDetailUiState> = _uiState.asStateFlow()
 
     private var loadJob: Job? = null
+    private var translateJob: Job? = null
+
+    /** Back from signing in, the reader can ask for the translation again. */
+    private val userSubscription = authService.observeUser { user ->
+        if (user != null) updateTranslation { if (it is TranslationState.NeedsSignIn) TranslationState.Offered(it.language) else it }
+    }
 
     init {
         load()
@@ -76,6 +101,66 @@ class RecipeDetailViewModel(
     fun refreshLanguageNames() {
         _uiState.update { state ->
             if (state is RecipeDetailUiState.Success) state.showing(state.recipe) else state
+        }
+    }
+
+    /**
+     * Gets the recipe in the reader's language and shows it. The original
+     * stays on screen meanwhile, and after a failure.
+     */
+    fun translate() {
+        val state = _uiState.value as? RecipeDetailUiState.Success ?: return
+        val language = state.translation?.language ?: return
+        if (state.translation is TranslationState.InProgress || state.translation is TranslationState.Ready) return
+        updateTranslation { TranslationState.InProgress(language) }
+        translateJob = viewModelScope.launch {
+            try {
+                val text = repository.getTranslation(recipeId, language.tag)
+                show(text, language)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: DataException) {
+                val signedOut = e.error == DataError.Unauthorized && authService.currentUser() == null
+                updateTranslation {
+                    when {
+                        !it.isWaitingFor(language) -> it
+                        signedOut -> TranslationState.NeedsSignIn(language)
+                        else -> TranslationState.Failed(language, e.error)
+                    }
+                }
+            }
+        }
+    }
+
+    /** Switches between the original and the translation, once there is one (RC-79). */
+    fun showOriginal(original: Boolean) {
+        updateTranslation { if (it is TranslationState.Ready) it.copy(showingOriginal = original) else it }
+    }
+
+    override fun onCleared() {
+        userSubscription.cancel()
+    }
+
+    /** Shows [text], loading the recipe again first when it was edited since it was opened. */
+    private suspend fun show(text: TranslatedRecipe, language: LanguageLabel) {
+        val open = (_uiState.value as? RecipeDetailUiState.Success)?.recipe ?: return
+        val recipe = if (text.recipeVersion == open.version) open else repository.getRecipe(recipeId)
+        if (text.showIn(recipe) == null) throw DataException(DataError.Server)
+        _uiState.update { state ->
+            if (state !is RecipeDetailUiState.Success || state.translation?.isWaitingFor(language) != true) return@update state
+            val languages = (recipe.translationLanguages + language.tag).distinct().sorted()
+            state.showing(recipe.copy(translationLanguages = languages))
+                .copy(translation = TranslationState.Ready(language, text))
+        }
+    }
+
+    /** False once the reader's language changed, so an answer for the old one is dropped. */
+    private fun TranslationState.isWaitingFor(wanted: LanguageLabel) =
+        this is TranslationState.InProgress && language.tag == wanted.tag
+
+    private fun updateTranslation(change: (TranslationState) -> TranslationState) {
+        _uiState.update { state ->
+            if (state is RecipeDetailUiState.Success) state.copy(translation = state.translation?.let(change)) else state
         }
     }
 
@@ -102,11 +187,29 @@ class RecipeDetailViewModel(
         recipe = recipe,
         language = languageNames.label(recipe.language),
         availableLanguages = recipe.availableLanguages().mapNotNull(languageNames::label),
+        translation = translationOf(recipe),
     )
+
+    /**
+     * What to offer for [recipe]: nothing when it's in the reader's language,
+     * or the server neither has a translation nor can make one. Keeps what this
+     * state has, unless the recipe or the reader's language changed.
+     */
+    private fun RecipeDetailUiState.Success.translationOf(recipe: Recipe): TranslationState? {
+        val wanted = recipeLanguageFor(appLanguage.current()) ?: return null
+        val original = recipeLanguageFor(recipe.language) ?: recipe.language
+        val canBeRead = recipe.canTranslate || wanted in recipe.translationLanguages
+        if (wanted == original || !canBeRead) return null
+        val label = languageNames.label(wanted) ?: return null
+        val current = translation?.takeIf { it.language.tag == wanted } ?: return TranslationState.Offered(label)
+        val outdated = current is TranslationState.Ready && current.text.showIn(recipe) == null
+        return if (outdated) TranslationState.Offered(label) else current
+    }
 
     /** Loads the recipe again, for example from a retry button. */
     fun load() {
         loadJob?.cancel()
+        translateJob?.cancel()
         _uiState.value = RecipeDetailUiState.Loading
         loadJob = viewModelScope.launch {
             _uiState.value = try {

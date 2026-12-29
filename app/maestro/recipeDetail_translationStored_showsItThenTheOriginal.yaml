@@ -1,0 +1,50 @@
+# End-to-end flow (RC-76, RC-79): a recipe in another language is read in the
+# phone's, English, then in the original again. The translation is already on
+# the server, so this needs neither a sign-in nor an AI model. Needs the
+# fixture app/maestro/fixtures/translations.sql loaded after the server has
+# started; see README "End-to-end tests".
+# Android by default; iOS with -e APP_ID=io.github.rayzordragon.recipecatalog.RecipeCatalog
+appId: io.github.rayzordragon.recipecatalog
+name: Recipe detail - translation stored - shows it then the original
+---
+- launchApp:
+    appId: ${APP_ID || 'io.github.rayzordragon.recipecatalog'}
+    clearState: true
+    permissions:
+      all: allow
+
+# Up to 60 s: a cold launch on a busy CI runner can be slow (RC-119).
+- extendedWaitUntil:
+    visible: "Buttermilk Pancakes"
+    timeout: 60000
+    label: "List shows the recipes from the server"
+- scrollUntilVisible:
+    element: "Arroz con gandules"
+    label: "Find the recipe written in Spanish"
+- tapOn:
+    text: "Arroz con gandules"
+    label: "Open it"
+- extendedWaitUntil:
+    visible: "Translate to English"
+    timeout: 15000
+    label: "It offers English"
+- tapOn: "Translate to English"
+- extendedWaitUntil:
+    visible: "Machine translated"
+    timeout: 15000
+    label: "The translation is labeled"
+- assertVisible: "Rice with pigeon peas"
+- takeScreenshot: riceTranslated
+- scrollUntilVisible:
+    element: "Cook the rice and pigeon peas over low heat."
+    label: "The steps are in English"
+- scrollUntilVisible:
+    element: "Show original"
+    direction: UP
+    label: "Scroll back to the label"
+- tapOn: "Show original"
+- extendedWaitUntil:
+    visible: "Show in English"
+    timeout: 15000
+    label: "The original offers the translation again"
+- assertVisible: "Arroz con gandules"

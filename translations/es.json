@@ -1664,6 +1664,51 @@
       "english": "Try again",
       "text": "Reintentar",
       "status": "needs review"
+    },
+    "recipes/recipe_translate": {
+      "english": "Translate to %1$s",
+      "text": "Traducir al %1$s",
+      "status": "needs review"
+    },
+    "recipes/recipe_translating": {
+      "english": "Translating to %1$s…",
+      "text": "Traduciendo al %1$s…",
+      "status": "needs review"
+    },
+    "recipes/recipe_translate_sign_in": {
+      "english": "Nobody has translated this recipe yet. Sign in to get a new translation.",
+      "text": "Todavía nadie ha traducido esta receta. Inicia sesión para obtener una traducción nueva.",
+      "status": "needs review"
+    },
+    "recipes/recipe_translate_error_network": {
+      "english": "Couldn’t reach the server to translate this recipe. Check your internet connection, then retry.",
+      "text": "No se pudo conectar con el servidor para traducir esta receta. Revisa tu conexión a internet y vuelve a intentarlo.",
+      "status": "needs review"
+    },
+    "recipes/recipe_translate_error_server": {
+      "english": "This recipe couldn’t be translated. Try again in a moment.",
+      "text": "No se pudo traducir esta receta. Vuelve a intentarlo en un momento.",
+      "status": "needs review"
+    },
+    "recipes/recipe_translated_by_machine": {
+      "english": "Machine translated",
+      "text": "Traducción automática",
+      "status": "needs review"
+    },
+    "recipes/recipe_translated": {
+      "english": "Translated",
+      "text": "Traducida",
+      "status": "needs review"
+    },
+    "recipes/recipe_translated_show_original": {
+      "english": "Show original",
+      "text": "Ver original",
+      "status": "needs review"
+    },
+    "recipes/recipe_translated_show_translation": {
+      "english": "Show in %1$s",
+      "text": "Ver en %1$s",
+      "status": "needs review"
     }
   }
 }

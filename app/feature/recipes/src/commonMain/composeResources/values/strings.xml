@@ -134,6 +134,27 @@
     <!-- Joins languages into the list that screen readers say, “English, Español”. %1$s is the list so far, %2$s the next language. Usually stays the same in every language. -->
     <string name="recipe_languages_spoken_pair">%1$s, %2$s</string>
 
+    <!-- Translating a recipe (RC-76, RC-79) -->
+
+    <!-- Button on a recipe that isn’t in the reader’s language. %1$s is that language’s name, written in the language itself, “Translate to Español”. -->
+    <string name="recipe_translate">Translate to %1$s</string>
+    <!-- Shown beside a spinner after tapping that button; it takes about 5 seconds. %1$s is the language’s name, written in the language itself. -->
+    <string name="recipe_translating">Translating to %1$s…</string>
+    <!-- Shown after tapping “Translate” while signed out, when nobody has translated the recipe yet. A “Sign in” button is below it. -->
+    <string name="recipe_translate_sign_in">Nobody has translated this recipe yet. Sign in to get a new translation.</string>
+    <!-- Shown when a translation couldn’t be made because of the connection. A “Retry” button is below it. -->
+    <string name="recipe_translate_error_network">Couldn’t reach the server to translate this recipe. Check your internet connection, then retry.</string>
+    <!-- Shown when a translation couldn’t be made because of a problem on the server. A “Retry” button is below it. -->
+    <string name="recipe_translate_error_server">This recipe couldn’t be translated. Try again in a moment.</string>
+    <!-- Label on a translated recipe, when a computer translated it and not a person. The “Show original” button is beside it. -->
+    <string name="recipe_translated_by_machine">Machine translated</string>
+    <!-- Label on a translated recipe, when a person translated it. The “Show original” button is beside it. -->
+    <string name="recipe_translated">Translated</string>
+    <!-- Button on a translated recipe that shows it in the language it was written in. Keep it short, about 20 letters. -->
+    <string name="recipe_translated_show_original">Show original</string>
+    <!-- Button that goes back from the original to the translation. %1$s is the translation’s language, written in the language itself, “Show in Español”. -->
+    <string name="recipe_translated_show_translation">Show in %1$s</string>
+
     <!-- Recipe form, for new recipes (RC-45) and edits (RC-46) -->
 
     <!-- Floating button with a + icon on the main screen, which opens the form for a new recipe. Keep it short, about 16 letters. -->

@@ -75,6 +75,13 @@ class LanguageNamesTest {
     }
 
     @Test
+    fun recipeLanguageFor_phoneLanguages_findsTheOfferedOneOrNone() {
+        val languages = listOf("es-MX", "fil-PH", "pt-br", "en", "pt-PT", "de").map(::recipeLanguageFor)
+
+        assertEquals(listOf("es", "fil", "pt-BR", "en", null, null), languages)
+    }
+
+    @Test
     fun matches_eitherNameInAnyCase_isTrue() {
         val spanish = LanguageLabel("es", "Español", "Spanish")
 

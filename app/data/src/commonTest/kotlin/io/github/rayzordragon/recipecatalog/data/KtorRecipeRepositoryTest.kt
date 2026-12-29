@@ -8,6 +8,7 @@ import io.github.rayzordragon.recipecatalog.RecipeImageArrangement
 import io.github.rayzordragon.recipecatalog.RecipeImage
 import io.github.rayzordragon.recipecatalog.RecipeSource
 import io.github.rayzordragon.recipecatalog.SaveKey
+import io.github.rayzordragon.recipecatalog.TranslatedRecipe
 import io.github.rayzordragon.recipecatalog.platform.AuthUser
 import io.github.rayzordragon.recipecatalog.testing.FakeAuthService
 import io.ktor.client.engine.mock.MockRequestHandleScope
@@ -573,5 +574,68 @@ class KtorRecipeRepositoryTest {
 
         val headers = server.requests.single().headers
         assertEquals(key.id to "2", headers[SaveKey.ID_HEADER] to headers[SaveKey.ATTEMPT_HEADER])
+    }
+
+    private val translationJson = """{"language":"es","recipeVersion":2,"machineTranslated":true,"title":"Sopa","steps":["Hierve."]}"""
+    private val sopa = TranslatedRecipe("es", recipeVersion = 2, machineTranslated = true, title = "Sopa", steps = listOf("Hierve."))
+
+    /** Has no translation stored, and makes one when asked. */
+    private fun translatingServer(status: HttpStatusCode = HttpStatusCode.OK) = Server { request ->
+        if (request.method == HttpMethod.Get) respond("", HttpStatusCode.NotFound) else respond(translationJson, status, jsonHeaders)
+    }
+
+    @Test
+    fun getTranslation_serverHasIt_returnsItWithoutASignIn() = runTest {
+        val server = Server { respond(translationJson, HttpStatusCode.OK, jsonHeaders) }
+        val repository = KtorRecipeRepository(createHttpClient(server.engine), "http://test-server", FakeAuthService())
+
+        val translation = repository.getTranslation("a/b", "es")
+
+        assertEquals(sopa, translation)
+        assertEquals(listOf("http://test-server/api/v1/recipes/a%2Fb/translations/es"), server.requests.map { it.url.toString() })
+    }
+
+    @Test
+    fun getTranslation_noneYetAndSignedIn_asksTheServerToMakeIt() = runTest {
+        val server = translatingServer()
+        val repository = KtorRecipeRepository(createHttpClient(server.engine), "http://test-server", signedIn)
+
+        val translation = repository.getTranslation("a", "es")
+
+        assertEquals(sopa, translation)
+        assertEquals(listOf(HttpMethod.Get, HttpMethod.Post), server.requests.map { it.method })
+        assertEquals("Bearer fake-id-token", server.requests.last().headers[HttpHeaders.Authorization])
+    }
+
+    @Test
+    fun getTranslation_noneYetAndSignedOut_failsWithoutAskingForOne() = runTest {
+        val server = translatingServer()
+        val repository = KtorRecipeRepository(createHttpClient(server.engine), "http://test-server", FakeAuthService())
+
+        val error = assertFailsWith<DataException> { repository.getTranslation("a", "es") }.error
+
+        assertEquals(DataError.Unauthorized, error)
+        assertEquals(listOf(HttpMethod.Get), server.requests.map { it.method })
+    }
+
+    @Test
+    fun getTranslation_serverCannotTranslate_failsWithServer() = runTest {
+        val server = translatingServer(status = HttpStatusCode.ServiceUnavailable)
+        val repository = KtorRecipeRepository(createHttpClient(server.engine), "http://test-server", signedIn)
+
+        val error = assertFailsWith<DataException> { repository.getTranslation("a", "es") }.error
+
+        assertEquals(DataError.Server, error)
+    }
+
+    @Test
+    fun getTranslation_lookingItUpFails_doesNotAskForANewOne() = runTest {
+        val server = Server { respond("", HttpStatusCode.TooManyRequests) }
+        val repository = KtorRecipeRepository(createHttpClient(server.engine), "http://test-server", signedIn)
+
+        val error = assertFailsWith<DataException> { repository.getTranslation("a", "es") }.error
+
+        assertEquals(DataError.TooManyRequests, error)
+        assertEquals(1, server.requests.size)
     }
 }

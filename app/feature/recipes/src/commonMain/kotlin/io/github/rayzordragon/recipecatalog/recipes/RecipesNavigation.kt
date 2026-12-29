@@ -59,7 +59,7 @@ fun EntryProviderScope<NavKey>.recipesEntries(
     onBack: () -> Unit,
 ) {
     entry<RecipeList> { RecipeListRoute(onOpenRecipe, onOpenAccount, onOpenSettings, onNewRecipe, onEditRecipe) }
-    entry<RecipeDetail> { key -> RecipeDetailRoute(key.recipeId, onOpenRecipe, onEditRecipe, onBack) }
+    entry<RecipeDetail> { key -> RecipeDetailRoute(key.recipeId, onOpenRecipe, onEditRecipe, onOpenAccount, onBack) }
     entry<NewRecipe> { RecipeFormRoute(recipeId = null, onSaved = onRecipeCreated, onBack = onBack) }
     // After an edit, Back returns to the recipe, which reloads itself.
     entry<EditRecipe> { key -> RecipeFormRoute(key.recipeId, onSaved = { onBack() }, onBack = onBack) }
@@ -108,6 +108,7 @@ fun RecipeDetailRoute(
     recipeId: String,
     onOpenRecipe: (recipeId: String) -> Unit,
     onEditRecipe: (recipeId: String) -> Unit,
+    onOpenAccount: () -> Unit,
     onBack: () -> Unit,
 ) {
     val viewModel = koinViewModel<RecipeDetailViewModel> { parametersOf(recipeId) }
@@ -121,6 +122,11 @@ fun RecipeDetailRoute(
         onOpenRecipe = onOpenRecipe,
         onScale = viewModel::scaleTo,
         onEdit = { onEditRecipe(recipeId) },
+        translation = TranslationCallbacks(
+            onTranslate = viewModel::translate,
+            onShowOriginal = viewModel::showOriginal,
+            onSignIn = onOpenAccount,
+        ),
     )
 }
 

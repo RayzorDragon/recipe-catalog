@@ -114,6 +114,13 @@ data class Recipe(
      */
     val canEdit: Boolean = false,
     /**
+     * True when the server can translate this recipe for someone who asks
+     * (RC-76): it has a translator, and the recipe isn't too long for it.
+     * Translations it already has can be read either way. Filled in for
+     * `GET /recipes/{id}` only, and ignored when saving.
+     */
+    val canTranslate: Boolean = false,
+    /**
      * The name the recipe's owner chose to show others ([DisplayName], RC-129).
      * Null when they haven't set one or the recipe has no owner. The server
      * fills this in for `GET /recipes/{id}` and the answers to writes, not in

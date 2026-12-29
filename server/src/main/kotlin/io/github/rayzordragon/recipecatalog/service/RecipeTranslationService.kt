@@ -6,7 +6,12 @@ import io.github.rayzordragon.recipecatalog.data.IngredientText
 import io.github.rayzordragon.recipecatalog.data.RecipeRepository
 import io.github.rayzordragon.recipecatalog.data.RecipeText
 import io.github.rayzordragon.recipecatalog.data.RecipeTranslation
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.CoroutineStart
+import kotlinx.coroutines.Deferred
+import kotlinx.coroutines.async
 import org.slf4j.LoggerFactory
+import java.util.concurrent.ConcurrentHashMap
 
 /** The longest recipe that's translated, in characters: many times a long one, but it keeps the cost of one bounded. */
 const val MAX_TRANSLATED_CHARACTERS = 20_000
@@ -24,13 +29,39 @@ sealed interface TranslateResult {
     /** The recipe's text is over [MAX_TRANSLATED_CHARACTERS]. */
     data object TooLong : TranslateResult
 
-    /** The translator couldn't be reached or gave no usable answer. Nothing was saved. */
+    /** There's no translator, or it couldn't be reached or gave no usable answer. Nothing was saved. */
     data object Failed : TranslateResult
 }
 
-/** Translates recipes by machine and saves the result (RC-77). */
-class RecipeTranslationService(private val recipes: RecipeRepository, private val translator: RecipeTranslator) {
+/**
+ * Translates recipes by machine and saves the result (RC-77).
+ *
+ * @param translator null when the server has none; it then only gives out the translations it has.
+ * @param scope where translating runs. It outlives the request, so one that's
+ *   been paid for is saved even if the reader has given up waiting.
+ */
+class RecipeTranslationService(
+    private val recipes: RecipeRepository,
+    private val translator: RecipeTranslator?,
+    private val scope: CoroutineScope,
+) {
     private val log = LoggerFactory.getLogger("io.github.rayzordragon.recipecatalog.Translation")
+
+    /** One translation being made: people asking for the same one wait for it together (RC-76). */
+    private data class Job(val id: String, val language: String, val recipeVersion: Int)
+
+    /** In memory, so two instances of the server could each make one; the later one is then kept. */
+    private val running = ConcurrentHashMap<Job, Deferred<TranslateResult>>()
+
+    /** Whether [translate] can make a translation of [recipe]. */
+    fun canTranslate(recipe: Recipe): Boolean =
+        translator != null && recipe.text().length() <= MAX_TRANSLATED_CHARACTERS
+
+    /** The stored translation of recipe [id]'s current version, or null. One of an older version doesn't count. */
+    suspend fun stored(id: String, language: String): RecipeTranslation? {
+        val translation = recipes.translations(id)[language] ?: return null
+        return translation.takeIf { it.recipeVersion == recipes.byId(id)?.version }
+    }
 
     /**
      * Recipe [id] in [language], a BCP 47 tag. A translation of the recipe's
@@ -40,17 +71,34 @@ class RecipeTranslationService(private val recipes: RecipeRepository, private va
     suspend fun translate(id: String, language: String): TranslateResult {
         val recipe = recipes.byId(id) ?: return TranslateResult.MissingRecipe
         if (language !in RECIPE_LANGUAGES || language == recipe.language) return TranslateResult.WrongLanguage
-        recipes.translations(id)[language]?.takeIf { it.recipeVersion == recipe.version }?.let { return TranslateResult.Done(it) }
+        val job = Job(id, language, recipe.version)
+        // Lazy: it starts only once it's in the map, so it can't finish and leave the map before that.
+        val result = running.computeIfAbsent(job) {
+            scope.async(start = CoroutineStart.LAZY) {
+                try {
+                    storedOrNew(recipe, language)
+                } finally {
+                    running.remove(job)
+                }
+            }
+        }
+        return result.await()
+    }
+
+    private suspend fun storedOrNew(recipe: Recipe, language: String): TranslateResult {
+        // Looked up inside the job: one that just finished has saved its translation by now.
+        recipes.translations(recipe.id)[language]?.takeIf { it.recipeVersion == recipe.version }?.let { return TranslateResult.Done(it) }
+        if (translator == null) return TranslateResult.Failed
 
         val original = recipe.text()
         if (original.length() > MAX_TRANSLATED_CHARACTERS) return TranslateResult.TooLong
-        val text = translatedText(original, recipe.language, language) ?: return TranslateResult.Failed
+        val text = translatedText(translator, original, recipe.language, language) ?: return TranslateResult.Failed
         val translation = RecipeTranslation(text, machineTranslated = true, reviewed = false, recipeVersion = recipe.version)
-        recipes.saveTranslation(id, language, translation)
+        recipes.saveTranslation(recipe.id, language, translation)
         return TranslateResult.Done(translation)
     }
 
-    private suspend fun translatedText(original: RecipeText, from: String, to: String): RecipeText? {
+    private suspend fun translatedText(translator: RecipeTranslator, original: RecipeText, from: String, to: String): RecipeText? {
         repeat(ATTEMPTS) {
             when (val answer = translator.translate(original, from, to)) {
                 is TranslatorAnswer.Translated -> {

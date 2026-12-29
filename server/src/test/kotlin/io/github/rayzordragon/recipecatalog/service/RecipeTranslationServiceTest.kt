@@ -6,7 +6,17 @@ import io.github.rayzordragon.recipecatalog.data.FakeRecipeRepository
 import io.github.rayzordragon.recipecatalog.data.IngredientText
 import io.github.rayzordragon.recipecatalog.data.RecipeText
 import io.github.rayzordragon.recipecatalog.data.RecipeTranslation
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.CoroutineStart
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.cancelAndJoin
+import kotlinx.coroutines.joinAll
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.yield
 import kotlin.test.*
 
 class RecipeTranslationServiceTest {
@@ -31,8 +41,8 @@ class RecipeTranslationServiceTest {
     )
     private val recipes = FakeRecipeRepository(listOf(recipe))
 
-    private fun translate(translator: RecipeTranslator, language: String = "es", id: String = "beans") =
-        runBlocking { RecipeTranslationService(recipes, translator).translate(id, language) }
+    private fun translate(translator: RecipeTranslator?, language: String = "es", id: String = "beans") =
+        runBlocking { RecipeTranslationService(recipes, translator, scope = this).translate(id, language) }
 
     private fun stored() = runBlocking { recipes.translations("beans") }
 
@@ -148,5 +158,79 @@ class RecipeTranslationServiceTest {
         val result = translate(FakeRecipeTranslator(), id = "long")
 
         assertEquals(TranslateResult.TooLong, result)
+    }
+
+    @Test
+    fun translate_twoPeopleAskAtOnce_asksOnceAndAnswersBoth() = runBlocking {
+        val mayAnswer = CompletableDeferred<Unit>()
+        var requests = 0
+        val slow = RecipeTranslator { _, _, _ ->
+            requests++
+            mayAnswer.await()
+            TranslatorAnswer.Translated(spanish)
+        }
+        val service = RecipeTranslationService(recipes, slow, scope = this)
+
+        val results = List(2) { async(start = CoroutineStart.UNDISPATCHED) { service.translate("beans", "es") } }
+        yield()
+        mayAnswer.complete(Unit)
+
+        assertEquals(List(2) { "Habichuelas" }, results.awaitAll().map { assertIs<TranslateResult.Done>(it).translation.text.title })
+        assertEquals(1, requests)
+    }
+
+    @Test
+    fun translate_readerGivesUpWaiting_stillSavesTheTranslation() = runBlocking {
+        val mayAnswer = CompletableDeferred<Unit>()
+        val slow = RecipeTranslator { _, _, _ ->
+            mayAnswer.await()
+            TranslatorAnswer.Translated(spanish)
+        }
+        val work = Job()
+        val service = RecipeTranslationService(recipes, slow, CoroutineScope(coroutineContext + work))
+        val reader = launch(start = CoroutineStart.UNDISPATCHED) { service.translate("beans", "es") }
+        yield()
+
+        reader.cancelAndJoin()
+        mayAnswer.complete(Unit)
+        work.children.toList().joinAll()
+
+        assertEquals(setOf("es"), recipes.translations("beans").keys)
+        work.cancel()
+    }
+
+    @Test
+    fun translate_failedBefore_asksAgain() = runBlocking {
+        val translator = FakeRecipeTranslator(TranslatorAnswer.Unavailable, TranslatorAnswer.Translated(spanish))
+        val service = RecipeTranslationService(recipes, translator, scope = this)
+        service.translate("beans", "es")
+
+        val result = service.translate("beans", "es")
+
+        assertIs<TranslateResult.Done>(result)
+        assertEquals(2, translator.requests.size)
+    }
+
+    @Test
+    fun translate_noTranslator_failsUnlessItsStored() {
+        val none = translate(translator = null)
+        val saved = RecipeTranslation(spanish, machineTranslated = true, reviewed = false, recipeVersion = 3)
+        runBlocking { recipes.saveTranslation("beans", "es", saved) }
+
+        val stored = translate(translator = null)
+
+        assertEquals(TranslateResult.Failed, none)
+        assertEquals(TranslateResult.Done(saved), stored)
+    }
+
+    @Test
+    fun canTranslate_noTranslatorOrLongRecipe_isFalse() = runBlocking {
+        val long = recipe.copy(steps = listOf("x".repeat(MAX_TRANSLATED_CHARACTERS)))
+        val with = RecipeTranslationService(recipes, FakeRecipeTranslator(), scope = this)
+        val without = RecipeTranslationService(recipes, translator = null, scope = this)
+
+        val answers = listOf(with.canTranslate(recipe), with.canTranslate(long), without.canTranslate(recipe))
+
+        assertEquals(listOf(true, false, false), answers)
     }
 }

@@ -5,9 +5,12 @@ import io.github.rayzordragon.recipecatalog.Recipe
 import io.github.rayzordragon.recipecatalog.RecipeImage
 import io.github.rayzordragon.recipecatalog.RecipeImageArrangement
 import io.github.rayzordragon.recipecatalog.SaveKey
+import io.github.rayzordragon.recipecatalog.TranslatedRecipe
 import io.github.rayzordragon.recipecatalog.platform.AuthService
 import io.ktor.client.HttpClient
 import io.ktor.client.call.body
+import io.ktor.client.plugins.ResponseException
+import io.ktor.client.plugins.expectSuccess
 import io.ktor.client.plugins.timeout
 import io.ktor.client.request.HttpRequestBuilder
 import io.ktor.client.request.bearerAuth
@@ -19,12 +22,15 @@ import io.ktor.client.request.parameter
 import io.ktor.client.request.post
 import io.ktor.client.request.put
 import io.ktor.client.request.setBody
+import io.ktor.client.statement.bodyAsText
 import io.ktor.http.ContentType
 import io.ktor.http.HttpHeaders
+import io.ktor.http.HttpStatusCode
 import io.ktor.http.appendEncodedPathSegments
 import io.ktor.http.contentType
 import io.ktor.http.encodeURLParameter
 import io.ktor.http.headersOf
+import io.ktor.http.isSuccess
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.asSharedFlow
@@ -99,6 +105,18 @@ interface RecipeRepository {
      * @throws DataException as [addPhoto] does.
      */
     suspend fun arrangePhotos(recipeId: String, arrangement: RecipeImageArrangement)
+
+    /**
+     * Recipe [recipeId]'s text in [language], a BCP 47 tag (RC-76). One the
+     * server has comes right away and needs no sign-in. Otherwise the server
+     * makes it, which takes several seconds and needs one. It's saved there
+     * even if this is cancelled, so asking again later is quick.
+     *
+     * @throws DataException with [DataError.Unauthorized] when it has to be
+     *   made and nobody is signed in, or another [DataError] if the server
+     *   can't be reached or can't translate it.
+     */
+    suspend fun getTranslation(recipeId: String, language: String): TranslatedRecipe
 
     /**
      * Emits after this repository changed the recipes, such as [createRecipe] or [updateRecipe],
@@ -204,6 +222,28 @@ class KtorRecipeRepository(
         Unit
     }
 
+    override suspend fun getTranslation(recipeId: String, language: String): TranslatedRecipe = runCatchingData {
+        val stored = client.get(apiUrl) {
+            translationUrl(recipeId, language)
+            // 404 only says it has to be made.
+            expectSuccess = false
+        }
+        when {
+            stored.status.isSuccess() -> return@runCatchingData stored.body()
+            stored.status != HttpStatusCode.NotFound -> throw ResponseException(stored, stored.bodyAsText())
+        }
+        val token = authService.idToken() ?: throw DataException(DataError.Unauthorized)
+        client.post(apiUrl) {
+            translationUrl(recipeId, language)
+            bearerAuth(token)
+            // The server answers only once it's done. The socket's own limit also has to allow for that silence.
+            timeout {
+                requestTimeoutMillis = TRANSLATION_TIMEOUT_MILLIS
+                socketTimeoutMillis = TRANSLATION_TIMEOUT_MILLIS
+            }
+        }.body()
+    }
+
     private fun HttpRequestBuilder.saveKey(key: SaveKey) {
         header(SaveKey.ID_HEADER, key.id)
         header(SaveKey.ATTEMPT_HEADER, key.attempt)
@@ -216,7 +256,13 @@ class KtorRecipeRepository(
     private fun HttpRequestBuilder.photosUrl(recipeId: String) =
         url { appendEncodedPathSegments("recipes", recipeId.encodeURLParameter(), "images") }
 
+    private fun HttpRequestBuilder.translationUrl(recipeId: String, language: String) =
+        url { appendEncodedPathSegments("recipes", recipeId.encodeURLParameter(), "translations", language.encodeURLParameter()) }
+
     private companion object {
         const val PHOTO_UPLOAD_TIMEOUT_MILLIS = 60_000L
+
+        /** Most take about 5 seconds; a long recipe that needs a second try takes far longer. */
+        const val TRANSLATION_TIMEOUT_MILLIS = 60_000L
     }
 }

@@ -73,6 +73,7 @@ import recipecatalog.app.feature.recipes.generated.resources.step_number
  * [onOpenRecipe] opens another recipe: one an ingredient is made from, one
  * that uses this recipe (RC-30), or a related one (RC-117). [onScale] picks the batch size (RC-26).
  * [onEdit] opens the form; its button shows only when [Recipe.canEdit] (RC-46).
+ * [translation] is for reading it in one's own language (RC-76).
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -83,11 +84,12 @@ fun RecipeDetailScreen(
     onOpenRecipe: (recipeId: String) -> Unit = {},
     onScale: (RecipeScale) -> Unit = {},
     onEdit: () -> Unit = {},
+    translation: TranslationCallbacks = TranslationCallbacks(),
 ) {
     Scaffold(
         topBar = {
             TopAppBar(
-                title = { if (uiState is RecipeDetailUiState.Success) Text(uiState.recipe.title) },
+                title = { if (uiState is RecipeDetailUiState.Success) Text(uiState.shown.title) },
                 navigationIcon = { BackButton(onBack) },
                 actions = {
                     if (uiState is RecipeDetailUiState.Success && uiState.recipe.canEdit) {
@@ -104,7 +106,7 @@ fun RecipeDetailScreen(
             when (uiState) {
                 RecipeDetailUiState.Loading -> LoadingState(stringResource(Res.string.recipe_detail_loading))
                 is RecipeDetailUiState.Error -> LoadError(uiState.error, LoadSubject.Recipe, onRetry)
-                is RecipeDetailUiState.Success -> RecipeContent(uiState, maxPhotoHeight = halfHeight, onScale, onOpenRecipe)
+                is RecipeDetailUiState.Success -> RecipeContent(uiState, maxPhotoHeight = halfHeight, onScale, onOpenRecipe, translation)
             }
         }
     }
@@ -113,7 +115,7 @@ fun RecipeDetailScreen(
 /**
  * The recipe's content: its photos, if any (RC-29), the name its cook chose to
  * show, if any (RC-129), the languages it can be
- * read in when there's more than one (RC-74), how many it serves, how long it takes and the
+ * read in when there's more than one (RC-74), the way to read it in the reader's own (RC-76), how many it serves, how long it takes and the
  * language it's written in (by name, RC-108), its dietary labels and
  * allergens (RC-31), the special equipment it needs, its ingredient list and numbered steps, its text, and its
  * notes and source, its related recipes (RC-117) and the recipes that use it. Sections the recipe has no
@@ -127,13 +129,14 @@ private fun RecipeContent(
     maxPhotoHeight: Dp,
     onScale: (RecipeScale) -> Unit,
     onOpenRecipe: (recipeId: String) -> Unit,
+    translation: TranslationCallbacks,
 ) {
-    val recipe = state.recipe
+    val recipe = state.shown
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
         if (recipe.images.isNotEmpty()) {
             PhotoGallery(recipe.images, recipe.title, maxPhotoHeight, Modifier.padding(bottom = MaterialTheme.spacing.small))
         }
-        RecipeText(state, onScale, onOpenRecipe)
+        RecipeText(state, onScale, onOpenRecipe, translation)
     }
 }
 
@@ -143,9 +146,10 @@ private fun RecipeText(
     state: RecipeDetailUiState.Success,
     onScale: (RecipeScale) -> Unit,
     onOpenRecipe: (recipeId: String) -> Unit,
+    translation: TranslationCallbacks,
 ) {
-    val recipe = state.recipe
-    val language = state.language
+    val recipe = state.shown
+    val language = state.shownLanguage
     val scale = state.scale
     Column(
         modifier = Modifier
@@ -163,6 +167,10 @@ private fun RecipeText(
         }
         if (state.availableLanguages.size > 1) {
             LanguagesBadge(state.availableLanguages)
+            Spacer(Modifier.height(MaterialTheme.spacing.medium))
+        }
+        state.translation?.let {
+            TranslationBar(it, translation)
             Spacer(Modifier.height(MaterialTheme.spacing.medium))
         }
         val servings = recipe.servings?.let { scaleQuantity(it.toDouble(), unit = null, scale) }
