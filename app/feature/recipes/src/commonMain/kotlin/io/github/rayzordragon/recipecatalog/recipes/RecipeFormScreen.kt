@@ -300,6 +300,7 @@ private fun FormFields(
 
     RecipeDetailsSection(
         details = uiState.details,
+        languageTag = uiState.languageTag,
         expanded = uiState.detailsExpanded,
         tagSuggestions = uiState.tagSuggestions,
         serverErrors = uiState.serverErrors,

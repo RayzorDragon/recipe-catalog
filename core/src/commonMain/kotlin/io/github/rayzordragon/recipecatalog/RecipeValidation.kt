@@ -26,6 +26,7 @@ fun Recipe.validate(): List<FieldError> = buildList {
     if (yieldLabel != null && yieldLabel.isBlank()) {
         add(FieldError("yield", FieldErrorCode.YIELD_EMPTY, "Yield can't be empty. Leave it out instead."))
     }
+    yieldParts?.let { addAll(it.validate("yieldParts", yieldLabel)) }
     equipment.forEachIndexed { index, item ->
         if (item.isBlank()) add(FieldError("equipment[$index]", FieldErrorCode.EQUIPMENT_EMPTY, "Equipment can't be empty."))
     }
@@ -72,6 +73,24 @@ private val WEB_URL = Regex("https?://[^\\s/?#]+[^\\s]*", RegexOption.IGNORE_CAS
  * http or https with a host. The recipe form checks it before saving (RC-49).
  */
 fun isWebUrl(url: String): Boolean = WEB_URL.matches(url)
+
+/** [label] is the recipe's yield text, which older apps show instead of the parts. */
+private fun YieldParts.validate(path: String, label: String?): List<FieldError> = buildList {
+    if (label == null) {
+        add(FieldError("yield", FieldErrorCode.YIELD_EMPTY, "A yield with an amount and an item needs its text too."))
+    }
+    if (!(amount.isFinite() && amount > 0)) {
+        add(FieldError("$path.amount", FieldErrorCode.INVALID_QUANTITY, "Quantity must be a number greater than 0."))
+    }
+    if (singular == null && plural == null) {
+        add(FieldError("$path.singular", FieldErrorCode.YIELD_EMPTY, "A yield's item needs a singular or a plural form."))
+    }
+    listOf("singular" to singular, "plural" to plural).forEach { (form, text) ->
+        if (text != null && text.isBlank()) {
+            add(FieldError("$path.$form", FieldErrorCode.YIELD_EMPTY, "A form of the yield's item can't be empty. Leave it out instead."))
+        }
+    }
+}
 
 private fun RecipeSource.validate(path: String): List<FieldError> = buildList {
     if (name.isNullOrBlank() && author.isNullOrBlank() && url.isNullOrBlank()) {

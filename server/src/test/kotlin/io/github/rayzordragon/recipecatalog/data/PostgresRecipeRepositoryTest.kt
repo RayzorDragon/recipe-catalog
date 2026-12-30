@@ -8,6 +8,7 @@ import io.github.rayzordragon.recipecatalog.RecipeImageArrangement
 import io.github.rayzordragon.recipecatalog.RecipeReference
 import io.github.rayzordragon.recipecatalog.RecipeSource
 import io.github.rayzordragon.recipecatalog.SaveKey
+import io.github.rayzordragon.recipecatalog.YieldParts
 import io.github.rayzordragon.recipecatalog.containedAllergens
 import io.github.rayzordragon.recipecatalog.module
 import io.ktor.client.call.*
@@ -1233,5 +1234,66 @@ class PostgresRecipeRepositoryTest {
                 assertEquals(Ingredient("crust", recipeId = "crust"), recipes.byId("pie")?.ingredients?.single())
             }
         }
+    }
+
+    // The yield's amount and item (RC-118).
+
+    private val pieYield = Recipe(
+        "pie", "Pie", steps = listOf("Bake."), servings = 8,
+        yieldLabel = "1 pie", yieldParts = YieldParts(1.0, "pie", "pies"),
+    )
+
+    @Test
+    fun save_yieldWithParts_readsThemBack() = withRepository { recipes ->
+        recipes.save(pieYield)
+
+        assertEquals(pieYield, recipes.byId("pie"))
+    }
+
+    @Test
+    fun update_olderAppSendsOnlyTheSameYieldText_keepsTheParts() = withRepository { recipes ->
+        recipes.save(pieYield)
+
+        recipes.update(pieYield.copy(title = "Apple Pie", yieldParts = null))
+
+        val stored = recipes.byId("pie")!!
+        assertEquals("Apple Pie" to pieYield.yieldParts, stored.title to stored.yieldParts)
+    }
+
+    @Test
+    fun update_newYieldTextWithoutParts_dropsTheParts() = withRepository { recipes ->
+        recipes.save(pieYield)
+
+        recipes.update(pieYield.copy(yieldLabel = "2-3 pies", yieldParts = null))
+
+        val stored = recipes.byId("pie")!!
+        assertEquals("2-3 pies" to null, stored.yieldLabel to stored.yieldParts)
+    }
+
+    @Test
+    fun openDatabase_yieldsFromBeforeParts_splitsTheOnesItCanAndKeepsEveryText() {
+        val expected: Map<String?, YieldParts?> = mapOf(
+            "1 pie" to YieldParts(1.0, singular = "pie"),
+            "24 cookies" to YieldParts(24.0, plural = "cookies"),
+            " 1,5 l " to YieldParts(1.5, plural = "l"),
+            "0.5 sheet cake" to YieldParts(0.5, singular = "sheet cake"),
+            "1 (9-inch) pie" to YieldParts(1.0, singular = "(9-inch) pie"),
+            "2 loaves of bread" to YieldParts(2.0, plural = "loaves of bread"),
+        ) + listOf("12", "one loaf", "2-3 dozen", "2 – 3 dozen", "2 to 3 dozen", "1 1/2 loaves", "1 ½ loaves", "1,000 cookies", "0 pies").associateWith { null as YieldParts? }
+        val config = emptyDatabase()
+        migrateTo(config, "26")
+        DriverManager.getConnection(config.url, config.user, config.password).use { connection ->
+            connection.prepareStatement("INSERT INTO recipes (id, title, servings, yield_label) VALUES (?, 'A', 1, ?)").use { insert ->
+                expected.keys.forEach { label ->
+                    insert.setString(1, "yield $label")
+                    insert.setString(2, label)
+                    insert.executeUpdate()
+                }
+            }
+        }
+
+        val migrated = openDatabase(config).use { dataSource -> runBlocking { PostgresRecipeRepository(dataSource).all() } }
+
+        assertEquals(expected, migrated.filter { it.id.startsWith("yield ") }.associate { it.yieldLabel to it.yieldParts })
     }
 }

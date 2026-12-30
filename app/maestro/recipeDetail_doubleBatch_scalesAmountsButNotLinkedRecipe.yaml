@@ -1,5 +1,5 @@
 # End-to-end flow (RC-26): the 2× chip doubles servings, yield and amounts,
-# the linked pie crust opens at its own size, and leaving the recipe resets it.
+# the yield takes its plural (RC-118), the linked pie crust opens at its own size, and leaving the recipe resets it.
 # Needs the fixture app/maestro/fixtures/linked-recipes.sql loaded after the
 # server has started; see README "End-to-end tests".
 # Ingredients and chips are matched by their screen-reader labels
@@ -33,7 +33,7 @@ name: Recipe detail - double batch - scales amounts but not linked recipe
     text: "Double batch"
     label: "Pick 2×"
 - assertVisible:
-    text: "Serves 16 · 2 pie"
+    text: "Serves 16 · 2 pies"
     label: "Servings and yield doubled"
 - assertVisible: "12 apples, sliced"
 - assertVisible: "2 pie crust, linked recipe"

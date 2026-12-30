@@ -25,6 +25,7 @@ import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.runComposeUiTest
 import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.unit.Density
+import io.github.rayzordragon.recipecatalog.YieldParts
 import io.github.rayzordragon.recipecatalog.testing.AtTextScale
 import io.github.rayzordragon.recipecatalog.Allergen
 import io.github.rayzordragon.recipecatalog.DietaryLabel
@@ -681,6 +682,15 @@ class RecipeDetailScreenTest : ScreenTest() {
 
         onNodeWithText("Serves 1 ½").assertIsDisplayed()
         onNodeWithContentDescription("Serves 1 and one half").assertIsDisplayed()
+    }
+
+    @Test
+    fun content_onePieDoubled_showsAndSaysThePlural() = runComposeUiTest {
+        val pie = scalable.copy(yieldLabel = "1 pie", yieldParts = YieldParts(1.0, "pie", "pies"))
+        setContent { RecipeDetailScreen(RecipeDetailUiState.Success(pie, RecipeScale.DOUBLE), onBack = {}) }
+
+        onNodeWithText("Serves 8 · 2 pies").assertIsDisplayed()
+        onNodeWithContentDescription("Serves 8 · 2 pies").assertIsDisplayed()
     }
 
     @Test

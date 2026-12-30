@@ -718,6 +718,9 @@ class RecipeFormViewModel(
 
     fun setYield(yieldLabel: String) = editDetails(FormField.Yield) { copy(yieldLabel = yieldLabel) }
 
+    /** The yield's plural, or its singular when the yield is more than one (RC-118). */
+    fun setOtherYieldForm(text: String) = editDetails(FormField.Yield) { withOtherYieldForm(text) }
+
     /** [time] is the hours and minutes as typed. */
     fun setTime(kind: TimeKind, time: DurationDraft) = editDetails(FormField.Time(kind)) { withTime(kind, time) }
 
@@ -775,7 +778,7 @@ class RecipeFormViewModel(
 
     /** The recipe as typed, without blank rows, over the stored one when editing. Call only when it [RecipeFormUiState.canSave]. */
     private fun RecipeFormUiState.toRecipe(): Recipe =
-        details.applyTo(stored ?: Recipe(id = "", title = "")).copy(
+        details.applyTo(stored ?: Recipe(id = "", title = ""), languageTag).copy(
             title = title.trim(),
             ingredients = sentIngredients.map { it.toIngredient(thousandsMark) },
             steps = sentSteps.map { it.text.trim() },
@@ -1091,7 +1094,7 @@ private fun fieldOf(error: FieldError, keys: RowKeys): FormField? {
         "notes" -> FormField.Notes
         "source" -> FormField.Source
         "source.url" -> FormField.SourceUrl
-        "yield" -> FormField.Yield
+        "yield", "yieldParts.amount", "yieldParts.singular", "yieldParts.plural" -> FormField.Yield
         "tags" -> FormField.Tags
         "prepMinutes" -> FormField.Time(TimeKind.Prep)
         "cookMinutes" -> FormField.Time(TimeKind.Cook)

@@ -34,6 +34,7 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performCustomAccessibilityActionWithLabel
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextInput
+import androidx.compose.ui.test.performTextReplacement
 import androidx.compose.ui.test.runComposeUiTest
 import io.github.rayzordragon.recipecatalog.testing.AtTextScale
 import io.github.rayzordragon.recipecatalog.FieldError
@@ -116,6 +117,8 @@ import recipecatalog.app.feature.recipes.generated.resources.new_recipe_time_tot
 import recipecatalog.app.feature.recipes.generated.resources.new_recipe_time_total_too_short
 import recipecatalog.app.feature.recipes.generated.resources.new_recipe_title
 import recipecatalog.app.feature.recipes.generated.resources.new_recipe_unit_none
+import recipecatalog.app.feature.recipes.generated.resources.new_recipe_yield_plural
+import recipecatalog.app.feature.recipes.generated.resources.new_recipe_yield_singular
 import recipecatalog.app.feature.recipes.generated.resources.recipe_detail_error_network
 import recipecatalog.app.feature.recipes.generated.resources.recipe_form_leave_discard
 import recipecatalog.app.feature.recipes.generated.resources.recipe_form_leave_keep_editing
@@ -1108,5 +1111,46 @@ class RecipeFormScreenTest : ScreenTest() {
 
         onNodeWithText("Stir 30 times.").assertIsDisplayed()
         onNodeWithText("Title is too long.").assertIsNotDisplayed()
+    }
+
+    // The yield's other form (RC-118).
+
+    @Test
+    fun content_yieldOfOneInEnglish_showsTheSuggestedPluralAndReportsChanges() = runComposeUiTest {
+        val typed = mutableListOf<String>()
+        val state = withDetails.copy(languageTag = "en", details = withDetails.details.copy(yieldLabel = "1 pie"))
+        setContent { RecipeFormScreen(state, onBack = {}, detailsCallbacks = RecipeDetailsCallbacks(onOtherYieldFormChange = { typed += it })) }
+
+        onNodeWithText(getString(Res.string.new_recipe_yield_plural)).performScrollTo().assertIsDisplayed()
+        onNode(hasSetTextAction() and hasText("pies")).performTextReplacement("tarts")
+
+        assertEquals(listOf("tarts"), typed)
+    }
+
+    @Test
+    fun content_yieldOfSeveral_asksForTheSingular() = runComposeUiTest {
+        setContent { RecipeFormScreen(withDetails, onBack = {}) }
+
+        onNodeWithText(getString(Res.string.new_recipe_yield_singular)).performScrollTo().assertIsDisplayed()
+        onNodeWithText(getString(Res.string.new_recipe_yield_plural)).assertDoesNotExist()
+    }
+
+    @Test
+    fun content_yieldOnlyText_asksForNoOtherForm() = runComposeUiTest {
+        val state = withDetails.copy(details = withDetails.details.copy(yieldLabel = "2-3 dozen"))
+        setContent { RecipeFormScreen(state, onBack = {}) }
+
+        onNodeWithText("2-3 dozen").performScrollTo().assertIsDisplayed()
+        onNodeWithText(getString(Res.string.new_recipe_yield_singular)).assertDoesNotExist()
+        onNodeWithText(getString(Res.string.new_recipe_yield_plural)).assertDoesNotExist()
+    }
+
+    @Test
+    fun content_yieldOfOneInLongerText_textFits() = runComposeUiTest {
+        val state = withDetails.copy(languageTag = "es", details = withDetails.details.copy(yieldLabel = "1 torta"))
+
+        val screen = setContentInLongerText { RecipeFormScreen(state, onBack = {}) }
+
+        screen.assertTextFits()
     }
 }

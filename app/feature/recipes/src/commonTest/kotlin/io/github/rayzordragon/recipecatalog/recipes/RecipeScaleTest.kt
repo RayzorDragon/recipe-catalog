@@ -1,5 +1,7 @@
 package io.github.rayzordragon.recipecatalog.recipes
 
+import io.github.rayzordragon.recipecatalog.Recipe
+import io.github.rayzordragon.recipecatalog.YieldParts
 import io.github.rayzordragon.recipecatalog.testing.FakeNumberFormat
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -79,47 +81,89 @@ class RecipeScaleTest {
     }
 
     @Test
-    fun scaleYield_leadingNumber_scalesIt() {
+    fun scaleYieldText_leadingNumber_scalesIt() {
         val yields = listOf("24 cookies" to RecipeScale.DOUBLE, "1 pie" to RecipeScale.HALF, "12" to RecipeScale.TRIPLE)
 
-        val scaled = yields.map { (label, scale) -> scaleYield(label, scale, FakeNumberFormat()) }
+        val scaled = yields.map { (label, scale) -> scaleYieldText(label, scale, FakeNumberFormat()) }
 
         assertEquals(listOf("48 cookies", "½ pie", "36"), scaled)
     }
 
     @Test
-    fun scaleYield_noLeadingNumberWhenScaled_isNull() {
+    fun scaleYieldText_noLeadingNumberWhenScaled_isNull() {
         val yields = listOf("one loaf", "2-3 dozen", "  ")
 
-        val scaled = yields.map { scaleYield(it, RecipeScale.DOUBLE, FakeNumberFormat()) }
+        val scaled = yields.map { scaleYieldText(it, RecipeScale.DOUBLE, FakeNumberFormat()) }
 
         assertEquals(listOf(null, null, null), scaled)
     }
 
     @Test
-    fun scaleYield_atOne_returnsItAsWritten() {
+    fun scaleYieldText_atOne_returnsItAsWritten() {
         val yields = listOf("2-3 dozen", "1 loaf")
 
-        val scaled = yields.map { scaleYield(it, RecipeScale.ONE, FakeNumberFormat()) }
+        val scaled = yields.map { scaleYieldText(it, RecipeScale.ONE, FakeNumberFormat()) }
 
         assertEquals(listOf("2-3 dozen", "1 loaf"), scaled)
     }
 
     @Test
-    fun scaleYield_decimalWithEitherMark_scalesIt() {
+    fun scaleYieldText_decimalWithEitherMark_scalesIt() {
         val yields = listOf("1,5 l", "1.5 l", "0,55 l")
 
-        val scaled = yields.map { scaleYield(it, RecipeScale.DOUBLE, FakeNumberFormat(',')) }
+        val scaled = yields.map { scaleYieldText(it, RecipeScale.DOUBLE, FakeNumberFormat(',')) }
 
         assertEquals(listOf("3 l", "3 l", "1 ⅛ l"), scaled)
     }
 
     @Test
-    fun scaleYield_thousandsMark_isNull() {
+    fun scaleYieldText_thousandsMark_isNull() {
         val yields = listOf("1,000 cookies", "1.000 galletas")
 
-        val scaled = yields.map { scaleYield(it, RecipeScale.DOUBLE, FakeNumberFormat()) }
+        val scaled = yields.map { scaleYieldText(it, RecipeScale.DOUBLE, FakeNumberFormat()) }
 
         assertEquals(listOf(null, null), scaled)
+    }
+
+    private fun yieldOf(label: String, parts: YieldParts?) = Recipe("a", "A", yieldLabel = label, yieldParts = parts)
+
+    @Test
+    fun scaleYield_onePie_takesTheFormThatFitsEachScale() {
+        val pie = yieldOf("1 pie", YieldParts(1.0, "pie", "pies"))
+
+        val shown = RecipeScale.entries.map { scaleYield(pie, it, FakeNumberFormat()) }
+
+        assertEquals(listOf("½ pie", "1 pie", "2 pies", "3 pies"), shown)
+    }
+
+    @Test
+    fun scaleYield_severalHalved_takesTheFormThatFits() {
+        val yields = listOf(
+            yieldOf("24 cookies", YieldParts(24.0, "cookie", "cookies")),
+            yieldOf("2 pies", YieldParts(2.0, "pie", "pies")),
+            yieldOf("3 pies", YieldParts(3.0, "pie", "pies")),
+        )
+
+        val shown = yields.map { scaleYield(it, RecipeScale.HALF, FakeNumberFormat()) }
+
+        assertEquals(listOf("12 cookies", "1 pie", "1 ½ pies"), shown)
+    }
+
+    @Test
+    fun scaleYield_neededFormMissing_showsTheOtherOne() {
+        val yields = listOf(yieldOf("1 pie", YieldParts(1.0, "pie")) to RecipeScale.DOUBLE, yieldOf("2 pies", YieldParts(2.0, plural = "pies")) to RecipeScale.HALF)
+
+        val shown = yields.map { (recipe, scale) -> scaleYield(recipe, scale, FakeNumberFormat()) }
+
+        assertEquals(listOf("2 pie", "1 pies"), shown)
+    }
+
+    @Test
+    fun scaleYield_freeText_scalesItsNumberOrHidesIt() {
+        val yields = listOf("1 pie", "2-3 dozen").map { yieldOf(it, null) }
+
+        val shown = yields.map { scaleYield(it, RecipeScale.DOUBLE, FakeNumberFormat()) }
+
+        assertEquals(listOf("2 pie", null), shown)
     }
 }

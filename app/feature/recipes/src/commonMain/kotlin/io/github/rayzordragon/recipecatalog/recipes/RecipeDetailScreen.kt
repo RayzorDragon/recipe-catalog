@@ -182,7 +182,7 @@ private fun RecipeText(
             Spacer(Modifier.height(MaterialTheme.spacing.medium))
         }
         val servings = recipe.servings?.let { scaleQuantity(it.toDouble(), unit = null, scale) }
-        val yieldLabel = scaleYield(recipe.yieldLabel, scale, LocalNumberFormat.current)
+        val yieldLabel = scaleYield(recipe, scale, LocalNumberFormat.current)
         val servingsLine = servingsLine(servings, yieldLabel, spoken = false)
         if (servingsLine != null) {
             val spokenLine = servingsLine(servings, yieldLabel, spoken = true).orEmpty()

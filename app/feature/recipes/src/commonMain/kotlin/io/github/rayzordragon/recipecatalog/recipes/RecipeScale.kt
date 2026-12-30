@@ -1,6 +1,7 @@
 package io.github.rayzordragon.recipecatalog.recipes
 
 import io.github.rayzordragon.recipecatalog.IngredientUnit
+import io.github.rayzordragon.recipecatalog.Recipe
 import io.github.rayzordragon.recipecatalog.platform.NumberFormat
 import kotlin.math.abs
 import kotlin.math.roundToLong
@@ -35,6 +36,21 @@ fun scaleQuantity(quantity: Double, unit: String?, scale: RecipeScale): Double {
 }
 
 /**
+ * What [recipe] makes at [scale]. With an amount and an item (RC-118) the item
+ * takes the form that fits: "1 pie" at double is "2 pies", at half "½ pie". If
+ * that form is missing, the other one is shown. A yield that's only text has
+ * its number scaled ([scaleYieldText]). At [RecipeScale.ONE] it's the text as
+ * written.
+ */
+fun scaleYield(recipe: Recipe, scale: RecipeScale, numbers: NumberFormat): String? {
+    val parts = recipe.yieldParts
+    if (parts == null || scale == RecipeScale.ONE) return scaleYieldText(recipe.yieldLabel, scale, numbers)
+    val scaled = roundToCookingFraction(parts.amount * scale.factor)
+    val item = if (pluralCount(scaled) == 1) parts.singular ?: parts.plural else parts.plural ?: parts.singular
+    return listOfNotNull(displayQuantity(scaled).text(numbers), item).joinToString(" ")
+}
+
+/**
  * [yieldLabel] at [scale], with its leading number scaled: "24 cookies" at
  * double is "48 cookies", "1 pie" at half is "½ pie". The rest is free text,
  * so it isn't changed ("2 loaf"). Null when there's no label, or when the
@@ -42,7 +58,7 @@ fun scaleQuantity(quantity: Double, unit: String?, scale: RecipeScale): Double {
  * "one loaf") or starts with one that may have a thousands mark ("1,000
  * cookies"), so the screen never shows a yield that's wrong.
  */
-fun scaleYield(yieldLabel: String?, scale: RecipeScale, numbers: NumberFormat): String? {
+fun scaleYieldText(yieldLabel: String?, scale: RecipeScale, numbers: NumberFormat): String? {
     val label = yieldLabel?.trim()?.takeIf { it.isNotEmpty() } ?: return null
     if (scale == RecipeScale.ONE) return label
     val match = LEADING_NUMBER.matchEntire(label) ?: return null

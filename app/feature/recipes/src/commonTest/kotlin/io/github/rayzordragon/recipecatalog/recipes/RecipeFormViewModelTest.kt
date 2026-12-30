@@ -13,6 +13,7 @@ import io.github.rayzordragon.recipecatalog.RecipeReference
 import io.github.rayzordragon.recipecatalog.SaveKey
 import io.github.rayzordragon.recipecatalog.RecipeSource
 import io.github.rayzordragon.recipecatalog.TranslatedRecipe
+import io.github.rayzordragon.recipecatalog.YieldParts
 import io.github.rayzordragon.recipecatalog.data.DataError
 import io.github.rayzordragon.recipecatalog.data.DataException
 import io.github.rayzordragon.recipecatalog.testing.FakeDraftPhotoStore
@@ -2152,5 +2153,92 @@ class RecipeFormViewModelTest {
 
         assertEquals(3, viewModel.uiState.value.ingredients.single().recipeVersion)
         assertTrue(viewModel.uiState.value.onlyPhotosChanged)
+    }
+
+    // The yield's other form (RC-118).
+
+    private fun yieldForm(repository: FakeRepository = FakeRepository(), id: String? = null) =
+        RecipeFormViewModel(id, repository, FakeLanguageNames(), drafts, cook, FakeNumberFormat(), photos)
+
+    private fun RecipeFormViewModel.otherForm() = uiState.value.let { it.details.otherYieldFormText(it.languageTag) }
+
+    @Test
+    fun setYield_englishRecipe_suggestsTheOtherForm() {
+        val viewModel = yieldForm()
+        viewModel.setLanguage("en")
+
+        val suggested = listOf("1 pie", "24 cookies", "one loaf").map {
+            viewModel.setYield(it)
+            viewModel.otherForm()
+        }
+
+        assertEquals(listOf("pies", "cookie", ""), suggested)
+    }
+
+    @Test
+    fun setYield_otherLanguage_suggestsNothing() {
+        val viewModel = yieldForm()
+        viewModel.setLanguage("es")
+
+        viewModel.setYield("1 torta")
+
+        assertEquals("", viewModel.otherForm())
+    }
+
+    @Test
+    fun setYield_afterTheOtherFormWasChanged_keepsItOnlyForTheSameItem() {
+        val viewModel = yieldForm()
+        viewModel.setLanguage("en")
+        viewModel.setYield("1 pie")
+        viewModel.setOtherYieldForm("big pies")
+
+        val forms = listOf("", "½ pie", "1 pie", "1 tart").map {
+            viewModel.setYield(it)
+            viewModel.otherForm()
+        }
+
+        assertEquals(listOf("", "", "big pies", "tarts"), forms)
+    }
+
+    @Test
+    fun save_yieldWithASuggestedForm_sendsTextAndParts() = runTest(dispatcher) {
+        val repository = FakeRepository()
+        val viewModel = yieldForm(repository)
+        viewModel.fillIn()
+        viewModel.setLanguage("en")
+        viewModel.setYield("1 pie")
+
+        viewModel.save()
+        advanceUntilIdle()
+
+        val sent = repository.created.single()
+        assertEquals("1 pie" to YieldParts(1.0, "pie", "pies"), sent.yieldLabel to sent.yieldParts)
+    }
+
+    @Test
+    fun save_editingAYieldWithoutItsOtherForm_addsNoGuess() = runTest {
+        val recipe = stored.copy(yieldLabel = "1 pie", yieldParts = YieldParts(1.0, "pie"))
+        val repository = FakeRepository(stored = recipe)
+        val viewModel = yieldForm(repository, "soup")
+        advanceUntilIdle()
+        viewModel.setNotes("New notes.")
+
+        viewModel.save()
+        advanceUntilIdle()
+
+        assertEquals(listOf(recipe.copy(notes = "New notes.")), repository.updated)
+    }
+
+    @Test
+    fun save_editingYieldIntoFreeText_dropsTheParts() = runTest {
+        val repository = FakeRepository(stored = stored.copy(yieldLabel = "1 pie", yieldParts = YieldParts(1.0, "pie", "pies")))
+        val viewModel = yieldForm(repository, "soup")
+        advanceUntilIdle()
+        viewModel.setYield("2-3 pies")
+
+        viewModel.save()
+        advanceUntilIdle()
+
+        assertEquals(listOf(stored.copy(yieldLabel = "2-3 pies")), repository.updated)
     }
 }

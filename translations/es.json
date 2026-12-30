@@ -710,6 +710,21 @@
       "text": "Quitar el enlace a la receta del ingrediente %1$s",
       "status": "needs review"
     },
+    "recipes/new_recipe_keep_version": {
+      "english": "Keep this version",
+      "text": "Mantener esta versión",
+      "status": "needs review"
+    },
+    "recipes/new_recipe_keep_version_hint": {
+      "english": "Later changes to that recipe won’t show up here.",
+      "text": "Los cambios futuros a esa receta no aparecerán aquí.",
+      "status": "needs review"
+    },
+    "recipes/new_recipe_keep_version_spoken": {
+      "english": "Keep this version, ingredient %1$s. %2$s",
+      "text": "Mantener esta versión, ingrediente %1$s. %2$s",
+      "status": "needs review"
+    },
     "recipes/link_picker_title": {
       "english": "Choose a recipe",
       "text": "Elige una receta",
@@ -1080,6 +1095,11 @@
       "text": "La receta a la que enlaza este ingrediente usa esta misma receta, así que se formaría un ciclo",
       "status": "needs review"
     },
+    "recipes/new_recipe_error_linked_version": {
+      "english": "That version of the recipe doesn’t exist. Turn “Keep this version” off, then on again.",
+      "text": "Esa versión de la receta no existe. Desactiva “Mantener esta versión” y vuelve a activarlo.",
+      "status": "needs review"
+    },
     "recipes/new_recipe_error_allergen": {
       "english": "Choose allergens from the list",
       "text": "Elige los alérgenos de la lista",
@@ -1273,6 +1293,41 @@
     "recipes/open_recipe_action": {
       "english": "Open recipe",
       "text": "Abrir receta",
+      "status": "needs review"
+    },
+    "recipes/recipe_version_used": {
+      "english": "Uses version %1$s.",
+      "text": "Usa la versión %1$s.",
+      "status": "needs review"
+    },
+    "recipes/recipe_version_used_newer": {
+      "english": "Uses version %1$s. A newer version exists.",
+      "text": "Usa la versión %1$s. Hay una versión más reciente.",
+      "status": "needs review"
+    },
+    "recipes/recipe_version_open_newest": {
+      "english": "Open the newest version",
+      "text": "Abrir la versión más reciente",
+      "status": "needs review"
+    },
+    "recipes/recipe_version_open_newest_spoken": {
+      "english": "Open the newest version of %1$s",
+      "text": "Abrir la versión más reciente de %1$s",
+      "status": "needs review"
+    },
+    "recipes/recipe_version_older": {
+      "english": "This is version %1$s. A newer version exists.",
+      "text": "Esta es la versión %1$s. Hay una versión más reciente.",
+      "status": "needs review"
+    },
+    "recipes/recipe_versions_older": {
+      "english": "Older versions",
+      "text": "Versiones anteriores",
+      "status": "needs review"
+    },
+    "recipes/recipe_version_number": {
+      "english": "Version %1$s",
+      "text": "Versión %1$s",
       "status": "needs review"
     },
     "recipes/quantity_spoken_mixed": {
@@ -1720,59 +1775,24 @@
       "text": "Reintentar",
       "status": "needs review"
     },
-    "recipes/new_recipe_keep_version": {
-      "english": "Keep this version",
-      "text": "Mantener esta versión",
+    "recipes/new_recipe_yield_plural": {
+      "english": "Plural",
+      "text": "Plural",
       "status": "needs review"
     },
-    "recipes/new_recipe_keep_version_hint": {
-      "english": "Later changes to that recipe won’t show up here.",
-      "text": "Los cambios futuros a esa receta no aparecerán aquí.",
+    "recipes/new_recipe_yield_plural_hint": {
+      "english": "The word for more than one, shown for bigger batches",
+      "text": "La palabra para más de uno, que se muestra en recetas más grandes",
       "status": "needs review"
     },
-    "recipes/new_recipe_keep_version_spoken": {
-      "english": "Keep this version, ingredient %1$s. %2$s",
-      "text": "Mantener esta versión, ingrediente %1$s. %2$s",
+    "recipes/new_recipe_yield_singular": {
+      "english": "Singular",
+      "text": "Singular",
       "status": "needs review"
     },
-    "recipes/new_recipe_error_linked_version": {
-      "english": "That version of the recipe doesn’t exist. Turn “Keep this version” off, then on again.",
-      "text": "Esa versión de la receta no existe. Desactiva “Mantener esta versión” y vuelve a activarlo.",
-      "status": "needs review"
-    },
-    "recipes/recipe_version_used": {
-      "english": "Uses version %1$s.",
-      "text": "Usa la versión %1$s.",
-      "status": "needs review"
-    },
-    "recipes/recipe_version_used_newer": {
-      "english": "Uses version %1$s. A newer version exists.",
-      "text": "Usa la versión %1$s. Hay una versión más reciente.",
-      "status": "needs review"
-    },
-    "recipes/recipe_version_open_newest": {
-      "english": "Open the newest version",
-      "text": "Abrir la versión más reciente",
-      "status": "needs review"
-    },
-    "recipes/recipe_version_open_newest_spoken": {
-      "english": "Open the newest version of %1$s",
-      "text": "Abrir la versión más reciente de %1$s",
-      "status": "needs review"
-    },
-    "recipes/recipe_version_older": {
-      "english": "This is version %1$s. A newer version exists.",
-      "text": "Esta es la versión %1$s. Hay una versión más reciente.",
-      "status": "needs review"
-    },
-    "recipes/recipe_versions_older": {
-      "english": "Older versions",
-      "text": "Versiones anteriores",
-      "status": "needs review"
-    },
-    "recipes/recipe_version_number": {
-      "english": "Version %1$s",
-      "text": "Versión %1$s",
+    "recipes/new_recipe_yield_singular_hint": {
+      "english": "The word for just one, shown for smaller batches",
+      "text": "La palabra para uno solo, que se muestra en recetas más pequeñas",
       "status": "needs review"
     }
   }

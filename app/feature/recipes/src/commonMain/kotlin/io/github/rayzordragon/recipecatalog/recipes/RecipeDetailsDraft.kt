@@ -76,6 +76,8 @@ data class EquipmentDraft(val key: Long, val text: String = "")
  * The recipe's optional details as typed in the form (RC-49): notes, source,
  * yield, equipment, times and tags. Blank fields are saved as missing.
  *
+ * @param otherYieldForm the yield's plural or singular once the cook changed
+ * it; until then it's suggested ([otherYieldFormText], RC-118).
  * @param tags the tags added so far, normalized ([normalizeTag]).
  * @param tagInput a tag being typed; it's added when saving too.
  */
@@ -86,6 +88,7 @@ data class RecipeDetailsDraft(
     val sourceAuthor: String = "",
     val sourceUrl: String = "",
     val yieldLabel: String = "",
+    val otherYieldForm: OtherYieldForm? = null,
     val equipment: List<EquipmentDraft> = listOf(EquipmentDraft(0)),
     val prep: DurationDraft = DurationDraft(),
     val cook: DurationDraft = DurationDraft(),
@@ -103,6 +106,21 @@ data class RecipeDetailsDraft(
         TimeKind.Prep -> copy(prep = time)
         TimeKind.Cook -> copy(cook = time)
         TimeKind.Total -> copy(total = time)
+    }
+
+    /** The typed yield as an amount and an item, or null while it's only text (RC-118). */
+    val splitYield: SplitYield? get() = splitYield(yieldLabel)
+
+    /** The other form of the yield's item, as the cook left it or else suggested for a recipe in [language]. */
+    fun otherYieldFormText(language: String): String {
+        val split = splitYield ?: return ""
+        return otherYieldForm?.takeIf { it.fits(split) }?.text ?: split.suggestedOtherForm(language)
+    }
+
+    /** These details with [text] as the other form of the yield's item. */
+    fun withOtherYieldForm(text: String): RecipeDetailsDraft {
+        val split = splitYield ?: return this
+        return copy(otherYieldForm = OtherYieldForm(split.item, split.isPlural, text))
     }
 
     /** True when nothing is filled in. */
@@ -127,13 +145,14 @@ data class RecipeDetailsDraft(
     /** The equipment rows to send: the ones with text. */
     val sentEquipment: List<EquipmentDraft> get() = equipment.filter { it.text.isNotBlank() }
 
-    /** [recipe] with these details. Call only when there are no [problems]. */
-    fun applyTo(recipe: Recipe): Recipe {
+    /** [recipe], written in [language], with these details. Call only when there are no [problems]. */
+    fun applyTo(recipe: Recipe, language: String): Recipe {
         val source = RecipeSource(sourceName.orNull(), sourceAuthor.orNull(), sourceUrl.orNull())
         return recipe.copy(
             notes = notes.orNull(),
             source = source.takeUnless { it.name == null && it.author == null && it.url == null },
             yieldLabel = yieldLabel.orNull(),
+            yieldParts = splitYield?.withOtherForm(otherYieldFormText(language)),
             equipment = sentEquipment.map { it.text.trim() },
             prepMinutes = prep.totalMinutes,
             cookMinutes = cook.totalMinutes,
@@ -150,6 +169,7 @@ data class RecipeDetailsDraft(
             sourceAuthor = recipe.source?.author.orEmpty(),
             sourceUrl = recipe.source?.url.orEmpty(),
             yieldLabel = recipe.yieldLabel.orEmpty(),
+            otherYieldForm = storedOtherForm(recipe),
             equipment = recipe.equipment.mapIndexed { index, item -> EquipmentDraft(index.toLong(), item) }
                 .ifEmpty { listOf(EquipmentDraft(0)) },
             prep = DurationDraft.from(recipe.prepMinutes),
@@ -157,6 +177,17 @@ data class RecipeDetailsDraft(
             total = DurationDraft.from(recipe.totalMinutes),
             tags = recipe.tags,
         )
+
+        /**
+         * The other form as stored. A missing one starts empty instead of
+         * suggested, so saving another change doesn't add a guess the cook
+         * may not have seen.
+         */
+        private fun storedOtherForm(recipe: Recipe): OtherYieldForm? {
+            val split = splitYield(recipe.yieldLabel.orEmpty()) ?: return null
+            val stored = if (split.isPlural) recipe.yieldParts?.singular else recipe.yieldParts?.plural
+            return OtherYieldForm(split.item, split.isPlural, stored.orEmpty())
+        }
     }
 }
 
