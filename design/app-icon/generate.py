@@ -5,8 +5,8 @@ It writes the Android adaptive icon layers (vector drawables) and the SVG master
 design/app-icon/svg/. The PNGs (iOS 1024 px, Android legacy mipmaps) are rendered from those
 SVGs by design/app-icon/render.html; see README.md.
 
-To recolour the icon (for example when RC-109 picks brand colours), change the palettes below
-and run both steps again.
+To recolour the icon, change the palettes below and run both steps again. Their colours are tones
+of the brand palettes in design/colors/generate.py (RC-109): a basil box holding yellowed cards.
 """
 from pathlib import Path
 
@@ -16,10 +16,10 @@ SVG_DIR = ROOT / "design/app-icon/svg"
 IOS_LAUNCH_DIR = ROOT / "app/iosApp/iosApp/Assets.xcassets/LaunchIcon.imageset"
 
 # Palettes. "bg" is the icon background; the rest are the parts of the box.
-LIGHT = dict(bg="#EADDFF", lid="#9A82DB", inside="#21005D", card="#FFFFFF", card2="#F3EDF7", edge="#21005D",
-             header="#B3261E", lines="#7D5260", side="#4F378B", front="#6750A4", plate="#EADDFF")
-DARK = dict(bg="#1C1B1F", lid="#B69DF8", inside="#0F0A1F", card="#FFFFFF", card2="#E6E0E9", edge="#0F0A1F",
-            header="#E46962", lines="#7D5260", side="#9A82DB", front="#D0BCFF", plate="#381E72")
+LIGHT = dict(bg="#C0E8B0", lid="#7AA06E", inside="#022101", card="#FFF0C9", card2="#EAD9AC", edge="#022101",
+             header="#9E5833", lines="#746A4B", side="#2D4F25", front="#496C3F", plate="#C0E8B0")
+DARK = dict(bg="#201B0E", lid="#7AA06E", inside="#001600", card="#FFF0C9", card2="#EAD9AC", edge="#001600",
+            header="#BC714A", lines="#746A4B", side="#709564", front="#AAD19B", plate="#22431B")
 TINTED = dict(bg="#000000", lid="#9E9E9E", inside="#1A1A1A", card="#F0F0F0", card2="#D6D6D6", edge="#1A1A1A",
               header="#8A8A8A", lines="#9E9E9E", side="#6E6E6E", front="#888888", plate="#2E2E2E")
 

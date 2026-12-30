@@ -14,7 +14,8 @@ version:
 
 Android's launch screen shows the launcher icon itself, so it needs no file of its own.
 
-Colours are Material 3's baseline purple until brand colours are chosen (RC-109).
+Colours are tones of the brand palettes in [`design/colors/generate.py`](../colors/generate.py)
+(RC-109): a basil box holding yellowed index cards. The tinted iOS icon is grey, since iOS colours it.
 
 ## Changing the icon
 

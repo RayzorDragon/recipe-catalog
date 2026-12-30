@@ -12,8 +12,8 @@ import kotlin.test.assertTrue
 /**
  * WCAG AA contrast for both color schemes (RC-59): 4.5:1 for text, 3:1 for
  * large text, icons and the borders that show a control's shape. The pairs are
- * the ones Material components and our screens put together; brand colors
- * (RC-109) replace the schemes and must pass this too.
+ * the ones Material components and our screens put together. If one is too low
+ * after a color change, fix the palette in design/colors (RC-109).
  */
 class ColorContrastTest {
 
