@@ -52,6 +52,13 @@ data class Recipe(
     @SerialName("yield")
     val yieldLabel: String? = null,
     /**
+     * [yieldLabel] as an amount and an item, so a scaled recipe can say "2
+     * pies" (RC-118). Null when the yield is only free text, such as "2-3
+     * dozen". Apps from before RC-118 don't know it and show [yieldLabel],
+     * which [validate] therefore requires too.
+     */
+    val yieldParts: YieldParts? = null,
+    /**
      * Special equipment the recipe needs, such as "stand mixer" or "8-inch
      * springform pan", in the order listed. Only what a standard kitchen
      * doesn't have; empty when it needs nothing special. Saved recipes have
@@ -185,6 +192,19 @@ fun Recipe.withOrderedAllergensAndLabels(): Recipe = copy(
  * allergens and dietary labels in order ([withOrderedAllergensAndLabels]).
  */
 fun Recipe.normalized(): Recipe = withDistinctEquipment().withNormalizedTags().withOrderedAllergensAndLabels()
+
+/**
+ * What a recipe makes, as an amount and an item (RC-118): 1 and "pie", "pies".
+ * Either form can be missing when nobody gave it, but not both.
+ */
+@Serializable
+data class YieldParts(
+    val amount: Double,
+    /** The item's name for one or less: "pie". */
+    val singular: String? = null,
+    /** The item's name for more than one: "pies". */
+    val plural: String? = null,
+)
 
 /** Another recipe, named by its [id] and [title], e.g. in [Recipe.usedIn] or [Recipe.relatedRecipes]. */
 @Serializable

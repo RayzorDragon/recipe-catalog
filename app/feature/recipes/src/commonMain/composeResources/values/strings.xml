@@ -336,6 +336,14 @@
     <string name="new_recipe_field_yield">Makes</string>
     <!-- Recipe form: hint under the “Makes” field, with two examples of what to type. -->
     <string name="new_recipe_yield_example">For example, 1 loaf or 24 cookies</string>
+    <!-- Recipe form: label of the field under “Makes” when it says one of something, such as “1 pie”. The cook types that word's plural there: “pies”. Keep it to one or two short words. -->
+    <string name="new_recipe_yield_plural">Plural</string>
+    <!-- Recipe form: hint under the “Plural” field. The word shows when someone makes a bigger batch: “1 pie” becomes “2 pies”. -->
+    <string name="new_recipe_yield_plural_hint">The word for more than one, shown for bigger batches</string>
+    <!-- Recipe form: label of the field under “Makes” when it says more than one of something, such as “2 pies”. The cook types that word's singular there: “pie”. Keep it to one or two short words. -->
+    <string name="new_recipe_yield_singular">Singular</string>
+    <!-- Recipe form: hint under the “Singular” field. The word shows when someone makes a smaller batch: “2 pies” becomes “1 pie”. -->
+    <string name="new_recipe_yield_singular_hint">The word for just one, shown for smaller batches</string>
     <!-- Recipe form: heading above the preparation, cooking and total times. -->
     <string name="new_recipe_time_heading">Time</string>
     <!-- Recipe form: label of the preparation time, before cooking starts. -->

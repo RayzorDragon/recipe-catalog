@@ -71,6 +71,10 @@ import recipecatalog.app.feature.recipes.generated.resources.new_recipe_time_tot
 import recipecatalog.app.feature.recipes.generated.resources.new_recipe_time_total_hint
 import recipecatalog.app.feature.recipes.generated.resources.new_recipe_time_total_too_short
 import recipecatalog.app.feature.recipes.generated.resources.new_recipe_yield_example
+import recipecatalog.app.feature.recipes.generated.resources.new_recipe_yield_plural
+import recipecatalog.app.feature.recipes.generated.resources.new_recipe_yield_plural_hint
+import recipecatalog.app.feature.recipes.generated.resources.new_recipe_yield_singular
+import recipecatalog.app.feature.recipes.generated.resources.new_recipe_yield_singular_hint
 import recipecatalog.app.feature.recipes.generated.resources.recipe_equipment_heading
 import recipecatalog.app.feature.recipes.generated.resources.recipe_notes_heading
 import recipecatalog.app.feature.recipes.generated.resources.recipe_source_heading
@@ -80,6 +84,8 @@ class RecipeDetailsCallbacks(
     val onToggle: () -> Unit = {},
     val onNotesChange: (String) -> Unit = {},
     val onYieldChange: (String) -> Unit = {},
+    /** The yield's plural was typed, or its singular when the yield is more than one (RC-118). */
+    val onOtherYieldFormChange: (String) -> Unit = {},
     val onTimeChange: (TimeKind, DurationDraft) -> Unit = { _, _ -> },
     val onEquipmentChange: (key: Long, text: String) -> Unit = { _, _ -> },
     val onAddEquipment: () -> Unit = {},
@@ -97,11 +103,14 @@ class RecipeDetailsCallbacks(
  * The recipe form's optional details (RC-49): notes, yield, times, equipment,
  * source and tags, under a heading that opens and closes them so the basic
  * form stays short (AC4). Closed, it says what's inside, and warns when
- * something in it stops the recipe from saving.
+ * something in it stops the recipe from saving. A yield with an amount and an
+ * item also asks for the item's other form ("pies" for "1 pie"), suggested when
+ * the recipe's language, [languageTag], is English (RC-118).
  */
 @Composable
 internal fun RecipeDetailsSection(
     details: RecipeDetailsDraft,
+    languageTag: String,
     expanded: Boolean,
     tagSuggestions: List<String>,
     serverErrors: Map<FormField, FieldError>,
@@ -133,6 +142,16 @@ internal fun RecipeDetailsSection(
             hint = Res.string.new_recipe_yield_example,
             modifier = Modifier.formField(FormField.Yield),
         )
+        details.splitYield?.let { split ->
+            FormTextField(
+                value = details.otherYieldFormText(languageTag),
+                onValueChange = callbacks.onOtherYieldFormChange,
+                label = if (split.isPlural) Res.string.new_recipe_yield_singular else Res.string.new_recipe_yield_plural,
+                serverError = null,
+                hint = if (split.isPlural) Res.string.new_recipe_yield_singular_hint else Res.string.new_recipe_yield_plural_hint,
+                capitalization = KeyboardCapitalization.None,
+            )
+        }
 
         SubHeading(Res.string.new_recipe_time_heading)
         TimeKind.entries.forEach { kind ->

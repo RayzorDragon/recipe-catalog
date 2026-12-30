@@ -225,6 +225,7 @@ fun RecipeFormRoute(recipeId: String?, onSaved: (recipeId: String) -> Unit, onBa
                 onToggle = viewModel::toggleDetails,
                 onNotesChange = viewModel::setNotes,
                 onYieldChange = viewModel::setYield,
+                onOtherYieldFormChange = viewModel::setOtherYieldForm,
                 onTimeChange = viewModel::setTime,
                 onEquipmentChange = viewModel::setEquipment,
                 onAddEquipment = viewModel::addEquipment,

@@ -9,6 +9,7 @@ import io.github.rayzordragon.recipecatalog.RecipeImageArrangement
 import io.github.rayzordragon.recipecatalog.RecipeReference
 import io.github.rayzordragon.recipecatalog.RecipeSource
 import io.github.rayzordragon.recipecatalog.SaveKey
+import io.github.rayzordragon.recipecatalog.YieldParts
 import io.github.rayzordragon.recipecatalog.inAllergenOrder
 import io.github.rayzordragon.recipecatalog.normalizeTag
 import io.github.rayzordragon.recipecatalog.normalized
@@ -174,7 +175,7 @@ enum class UpdateResult { Saved, Stale, Missing }
 /** What [RecipeRepository.create] did: [stale] when recipe [id] is the form's, but something else saved it since. */
 data class CreateResult(val id: String, val stale: Boolean)
 
-/** The `recipes` table, created by V1; V5 added notes, language and source, V6 servings and yield, V8 times, V10 the owner, V14 the version, V15 the save keys, V16 the dietary labels. */
+/** The `recipes` table, created by V1; V5 added notes, language and source, V6 servings and yield, V8 times, V10 the owner, V14 the version, V15 the save keys, V16 the dietary labels, V27 the yield's amount and item. */
 private object RecipesTable : Table("recipes") {
     val id = text("id")
     val title = text("title")
@@ -185,6 +186,9 @@ private object RecipesTable : Table("recipes") {
     val sourceUrl = text("source_url").nullable()
     val servings = integer("servings").nullable()
     val yieldLabel = text("yield_label").nullable()
+    val yieldAmount = double("yield_amount").nullable()
+    val yieldSingular = text("yield_singular").nullable()
+    val yieldPlural = text("yield_plural").nullable()
     val prepMinutes = integer("prep_minutes").nullable()
     val cookMinutes = integer("cook_minutes").nullable()
     val totalMinutes = integer("total_minutes").nullable()
@@ -480,6 +484,7 @@ class PostgresRecipeRepository(dataSource: DataSource) : RecipeRepository {
     /** Adds or replaces [recipe] as [version], saved by the form [key]. Call it inside a transaction. */
     private fun write(recipe: Recipe, ownerId: String?, version: Int, key: SaveKey?) {
         val normalized = recipe.normalized()
+        val yieldParts = recipe.yieldParts ?: storedYieldParts(recipe.id, recipe.yieldLabel)
         if (version > 1) keepVersion(recipe.id)
         // The owner and the form that added it are set when the row is added and kept when it's replaced.
         RecipesTable.upsert(onUpdateExclude = listOf(RecipesTable.ownerId, RecipesTable.createdKey)) {
@@ -492,6 +497,9 @@ class PostgresRecipeRepository(dataSource: DataSource) : RecipeRepository {
             it[sourceUrl] = recipe.source?.url
             it[servings] = recipe.servings
             it[yieldLabel] = recipe.yieldLabel
+            it[yieldAmount] = yieldParts?.amount
+            it[yieldSingular] = yieldParts?.singular
+            it[yieldPlural] = yieldParts?.plural
             it[prepMinutes] = recipe.prepMinutes
             it[cookMinutes] = recipe.cookMinutes
             it[totalMinutes] = recipe.totalMinutes
@@ -538,6 +546,18 @@ class PostgresRecipeRepository(dataSource: DataSource) : RecipeRepository {
             this[RelatedRecipesTable.position] = index
             this[RelatedRecipesTable.relatedRecipeId] = related.id
         }
+    }
+
+    /**
+     * The stored amount and item of recipe [id]'s yield, if its text is still
+     * [label]: an app from before RC-118 sends only the text, and an edit there
+     * shouldn't lose the rest.
+     */
+    private fun storedYieldParts(id: String, label: String?): YieldParts? = label?.let {
+        RecipesTable.selectAll()
+            .where { (RecipesTable.id eq id) and (RecipesTable.yieldLabel eq label) }
+            .singleOrNull()
+            ?.yieldParts()
     }
 
     override suspend fun ownership(id: String): RecipeOwnership? = query {
@@ -796,6 +816,7 @@ class PostgresRecipeRepository(dataSource: DataSource) : RecipeRepository {
         ),
         servings = this[RecipesTable.servings],
         yieldLabel = this[RecipesTable.yieldLabel],
+        yieldParts = yieldParts(),
         equipment = equipment,
         prepMinutes = this[RecipesTable.prepMinutes],
         cookMinutes = this[RecipesTable.cookMinutes],
@@ -807,6 +828,11 @@ class PostgresRecipeRepository(dataSource: DataSource) : RecipeRepository {
         usedIn = usedIn,
         version = this[RecipesTable.version],
     )
+
+    /** The three yield columns as one value; null when the yield is only text. */
+    private fun ResultRow.yieldParts(): YieldParts? = this[RecipesTable.yieldAmount]?.let {
+        YieldParts(it, singular = this[RecipesTable.yieldSingular], plural = this[RecipesTable.yieldPlural])
+    }
 
     /** The three source columns as one value; null when they're all empty. */
     private fun recipeSource(name: String?, author: String?, url: String?): RecipeSource? =

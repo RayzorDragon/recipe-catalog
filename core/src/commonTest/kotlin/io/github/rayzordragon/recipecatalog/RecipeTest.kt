@@ -315,4 +315,14 @@ class RecipeTest {
 
         assertEquals(listOf("es"), languages)
     }
+
+    @Test
+    fun encodeToString_yieldWithParts_stillWritesTheTextForOlderApps() {
+        val pie = recipe.copy(yieldLabel = "1 pie", yieldParts = YieldParts(1.0, "pie", "pies"))
+
+        val fields = Json.parseToJsonElement(Json.encodeToString(pie)).jsonObject
+
+        assertEquals("1 pie", fields.getValue("yield").jsonPrimitive.content)
+        assertEquals(pie, Json.decodeFromString<Recipe>(fields.toString()))
+    }
 }

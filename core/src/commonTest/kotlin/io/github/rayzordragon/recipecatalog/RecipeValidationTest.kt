@@ -367,4 +367,27 @@ class RecipeValidationTest {
 
         assertEquals(listOf(FieldErrorCode.INVALID_UNIT, null), codes)
     }
+
+    @Test
+    fun validate_yieldPartsWithOneForm_returnsNoErrors() {
+        val recipe = valid.copy(yieldLabel = "24 cookies", yieldParts = YieldParts(24.0, plural = "cookies"))
+
+        val errors = recipe.validate()
+
+        assertEquals(emptyList(), errors)
+    }
+
+    @Test
+    fun validate_badYieldParts_namesEachField() {
+        val recipes = listOf(
+            valid.copy(yieldParts = YieldParts(1.0, "pie")),
+            valid.copy(yieldLabel = "0 pies", yieldParts = YieldParts(0.0, "pie")),
+            valid.copy(yieldLabel = "1", yieldParts = YieldParts(1.0)),
+            valid.copy(yieldLabel = "1 pie", yieldParts = YieldParts(1.0, "pie", " ")),
+        )
+
+        val fields = recipes.map { recipe -> recipe.validate().map { it.field } }
+
+        assertEquals(listOf(listOf("yield"), listOf("yieldParts.amount"), listOf("yieldParts.singular"), listOf("yieldParts.plural")), fields)
+    }
 }
