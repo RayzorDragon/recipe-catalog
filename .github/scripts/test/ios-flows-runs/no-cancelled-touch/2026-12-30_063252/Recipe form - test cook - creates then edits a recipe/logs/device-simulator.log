@@ -1,0 +1,6 @@
+2026-12-30 06:47:01.203802+0000  localhost backboardd[4699]: [com.apple.BackBoard:TouchEvents] Touch entered (insideExclusive) <BKSHitTestRegion: 0x60000292e1b0; {{0, 0}, {390, 844}}; exclusive: {{0, 0}, {390, 844}}>
+2026-12-30 06:47:01.324222+0000  localhost backboardd[4699]: [com.apple.BackBoard:TouchEvents] contact 2 presence: none
+2026-12-30 06:47:01.425513+0000  localhost backboardd[4699]: [com.apple.BackBoard:TouchEvents] digitizer detached (sender 102E17460005F) builtIn:1
+2026-12-30 06:47:01.425591+0000  localhost backboardd[4699]: [com.apple.BackBoard:TouchEvents] cancel -- digitizer did disappear:<BKDirectTouchState: 0x600003b17100; touchScreen; builtin; senderID: 0x102E17460005F; contacts: contacts: []; destinations: []; latentSystemGestureDestinations: ()>
+2026-12-30 06:47:01.425800+0000  localhost backboardd[4699]: [com.apple.BackBoard:TouchEvents] invalidate: <BKDirectTouchState: 0x600003b17100; touchScreen; builtin; senderID: 0x102E17460005F; contacts: contacts: []; destinations: []; latentSystemGestureDestinations: ()>
+2026-12-30 06:47:01.427112+0000  localhost backboardd[4699]: [com.apple.BackBoard:TouchEvents] touchstats 102E17460005F-<main> events starting 0.223427s ago: [

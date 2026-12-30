@@ -140,7 +140,8 @@ jobs:
   ios:
     name: iOS simulator
     runs-on: macos-latest
-    timeout-minutes: 60
+    # Room for a second run of the failed flows (RC-135).
+    timeout-minutes: 90
     steps:
       - uses: actions/checkout@v7
 
@@ -235,12 +236,13 @@ jobs:
       - name: Put the server ahead of the simulator
         run: .github/scripts/prioritize-server.sh
 
+      # Runs the failed flows once more if the simulator cancelled a touch in
+      # one of them (RC-135); the run's summary then says so.
       - name: Run the flows
         run: >-
-          maestro --device "$SIMULATOR_UDID" test
+          .github/scripts/run-ios-flows.py run maestro-output
+          --device "$SIMULATOR_UDID" test
           -e APP_ID=io.github.rayzordragon.recipecatalog.RecipeCatalog
-          app/maestro --test-output-dir maestro-output
-          --format junit --output maestro-output/report.xml
 
       - name: Upload Maestro report and screenshots
         if: always()

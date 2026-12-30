@@ -1,0 +1,26 @@
+# Removes the display name if one is set, with the Account screen open and the
+# name loaded. The server keeps the name, so a run that failed halfway leaves it
+# for the next one, where eraseText would delete only what's before the cursor
+# (RC-135). On a small screen the button is below the fold, so scroll first.
+appId: io.github.rayzordragon.recipecatalog
+---
+- scrollUntilVisible:
+    element: "Remove name"
+    direction: DOWN
+    timeout: 5000
+    optional: true
+    label: "Look for a name from an earlier run"
+- runFlow:
+    when:
+      visible: "Remove name"
+    commands:
+      - tapOn: "Remove name"
+      - scrollUntilVisible:
+          element: "Removed. Your recipes show no name."
+          direction: DOWN
+          timeout: 30000
+          label: "The earlier name is removed"
+- scrollUntilVisible:
+    element: "Display name"
+    direction: UP
+    label: "Back to the field"

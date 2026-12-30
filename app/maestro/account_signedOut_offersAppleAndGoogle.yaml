@@ -24,6 +24,17 @@ name: Account - signed out - offers Apple and Google
 - tapOn:
     text: "Account"
     label: "Open the Account screen"
+# On iOS a flow that failed before its end leaves its test cook signed in, since
+# Firebase keeps the session in the Keychain even through clearState (RC-135).
+# Optional, since a build with a real Firebase project signs the test cook out
+# by itself, maybe just before the tap; the next step checks the outcome.
+- runFlow:
+    when:
+      visible: "Sign out"
+    commands:
+      - tapOn:
+          text: "Sign out"
+          optional: true
 - assertVisible: "Sign in to add and manage your own recipes."
 - assertVisible: "Sign in with Apple"
 - assertVisible: "Sign in with Google"

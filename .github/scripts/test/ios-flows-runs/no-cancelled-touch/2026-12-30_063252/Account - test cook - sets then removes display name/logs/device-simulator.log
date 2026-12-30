@@ -1,0 +1,2 @@
+2026-12-30 06:34:34.553465+0000  localhost backboardd[4699]: [com.apple.BackBoard:TouchEvents] soft cancel on display:<main>
+2026-12-30 06:34:38.119676+0000  localhost backboardd[4699]: [com.apple.BackBoard:TouchEvents] new scene host settings: contextID:824E2365 <sceneID:io.github.rayzordragon.recipecatalog.RecipeCatalog-AF1CC634-590C-46B3-B40D-E5F2223FE9BB> unspecified -> foreground

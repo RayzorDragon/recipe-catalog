@@ -59,9 +59,7 @@ name: Recipe detail - other cook's recipe - copies it with credit
 - tapOn: "Servings"
 - eraseText: 3
 - inputText: "6"
-- tapOn:
-    text: "Save"
-    label: "Save the change"
+- runFlow: subflows/saveRecipeForm.yaml
 - extendedWaitUntil:
     visible: "Serves 6"
     timeout: 30000
