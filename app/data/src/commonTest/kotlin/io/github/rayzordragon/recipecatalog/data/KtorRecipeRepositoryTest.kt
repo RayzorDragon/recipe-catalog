@@ -3,6 +3,7 @@ package io.github.rayzordragon.recipecatalog.data
 import io.github.rayzordragon.recipecatalog.FieldError
 import io.github.rayzordragon.recipecatalog.FieldErrorCode
 import io.github.rayzordragon.recipecatalog.Ingredient
+import io.github.rayzordragon.recipecatalog.AdaptedFrom
 import io.github.rayzordragon.recipecatalog.Recipe
 import io.github.rayzordragon.recipecatalog.RecipeImageArrangement
 import io.github.rayzordragon.recipecatalog.RecipeImage
@@ -363,6 +364,35 @@ class KtorRecipeRepositoryTest {
         val error = assertFailsWith<DataException> { repository.createRecipe(soup, key) }.error
 
         assertEquals(DataError.Unauthorized, error)
+    }
+
+    @Test
+    fun copyRecipe_signedIn_postsTheKeyAndReturnsTheCopy() = runTest {
+        val body = """{"id":"mine","title":"Soup","adaptedFrom":{"title":"Soup","recipeId":"a/b","author":"Chef Ana"}}"""
+        val server = Server { respond(body, HttpStatusCode.Created, jsonHeaders) }
+        val repository = KtorRecipeRepository(createHttpClient(server.engine), "http://test-server", signedIn)
+        val changes = async(start = CoroutineStart.UNDISPATCHED) { repository.changes.first() }
+
+        val copy = repository.copyRecipe("a/b", key)
+
+        val request = server.requests.single()
+        assertEquals(Recipe("mine", "Soup", adaptedFrom = AdaptedFrom("Soup", "a/b", "Chef Ana")), copy)
+        assertEquals(HttpMethod.Post, request.method)
+        assertEquals("http://test-server/api/v1/recipes/a%2Fb/copy", request.url.toString())
+        assertEquals("Bearer fake-id-token", request.headers[HttpHeaders.Authorization])
+        assertEquals(key.id, request.headers[SaveKey.ID_HEADER])
+        assertEquals(Unit, changes.await())
+    }
+
+    @Test
+    fun copyRecipe_signedOut_failsWithUnauthorizedWithoutAsking() = runTest {
+        val server = Server { respond("", HttpStatusCode.Created) }
+        val repository = KtorRecipeRepository(createHttpClient(server.engine), "http://test-server", FakeAuthService())
+
+        val error = assertFailsWith<DataException> { repository.copyRecipe("a", key) }.error
+
+        assertEquals(DataError.Unauthorized, error)
+        assertEquals(0, server.requests.size)
     }
 
     @Test

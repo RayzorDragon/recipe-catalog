@@ -925,6 +925,26 @@
       "text": "Por ejemplo, 1 pan o 24 galletas",
       "status": "needs review"
     },
+    "recipes/new_recipe_yield_plural": {
+      "english": "Plural",
+      "text": "Plural",
+      "status": "needs review"
+    },
+    "recipes/new_recipe_yield_plural_hint": {
+      "english": "The word for more than one, shown for bigger batches",
+      "text": "La palabra para más de uno, que se muestra en recetas más grandes",
+      "status": "needs review"
+    },
+    "recipes/new_recipe_yield_singular": {
+      "english": "Singular",
+      "text": "Singular",
+      "status": "needs review"
+    },
+    "recipes/new_recipe_yield_singular_hint": {
+      "english": "The word for just one, shown for smaller batches",
+      "text": "La palabra para uno solo, que se muestra en recetas más pequeñas",
+      "status": "needs review"
+    },
     "recipes/new_recipe_time_heading": {
       "english": "Time",
       "text": "Tiempo",
@@ -1775,24 +1795,44 @@
       "text": "Reintentar",
       "status": "needs review"
     },
-    "recipes/new_recipe_yield_plural": {
-      "english": "Plural",
-      "text": "Plural",
+    "recipes/recipe_adapted_from_by": {
+      "english": "Adapted from %1$s by %2$s",
+      "text": "Adaptada de %1$s, de %2$s",
       "status": "needs review"
     },
-    "recipes/new_recipe_yield_plural_hint": {
-      "english": "The word for more than one, shown for bigger batches",
-      "text": "La palabra para más de uno, que se muestra en recetas más grandes",
+    "recipes/recipe_adapted_from": {
+      "english": "Adapted from %1$s",
+      "text": "Adaptada de %1$s",
       "status": "needs review"
     },
-    "recipes/new_recipe_yield_singular": {
-      "english": "Singular",
-      "text": "Singular",
+    "recipes/recipe_adapted_from_former_member": {
+      "english": "Adapted from %1$s by a former member",
+      "text": "Adaptada de %1$s, de un antiguo miembro",
       "status": "needs review"
     },
-    "recipes/new_recipe_yield_singular_hint": {
-      "english": "The word for just one, shown for smaller batches",
-      "text": "La palabra para uno solo, que se muestra en recetas más pequeñas",
+    "recipes/recipe_copy": {
+      "english": "Copy to my recipes",
+      "text": "Copiar a mis recetas",
+      "status": "needs review"
+    },
+    "recipes/recipe_copying": {
+      "english": "Copying…",
+      "text": "Copiando…",
+      "status": "needs review"
+    },
+    "recipes/recipe_copy_sign_in": {
+      "english": "Sign in to copy this recipe to your own.",
+      "text": "Inicia sesión para copiar esta receta a tus recetas.",
+      "status": "needs review"
+    },
+    "recipes/recipe_copy_error_network": {
+      "english": "Couldn’t reach the server to copy this recipe. Check your internet connection, then retry.",
+      "text": "No se pudo conectar con el servidor para copiar esta receta. Revisa tu conexión a internet y vuelve a intentarlo.",
+      "status": "needs review"
+    },
+    "recipes/recipe_copy_error_server": {
+      "english": "This recipe couldn’t be copied. Try again in a moment.",
+      "text": "No se pudo copiar esta receta. Vuelve a intentarlo en un momento.",
       "status": "needs review"
     }
   }

@@ -84,6 +84,8 @@ class RecipeFormViewModelTest {
 
         override suspend fun getTranslation(recipeId: String, language: String): TranslatedRecipe = error("The form doesn't translate recipes")
 
+        override suspend fun copyRecipe(id: String, key: SaveKey): Recipe = error("The form doesn't copy recipes")
+
         override suspend fun createRecipe(recipe: Recipe, key: SaveKey): Recipe {
             created += recipe
             keys += key

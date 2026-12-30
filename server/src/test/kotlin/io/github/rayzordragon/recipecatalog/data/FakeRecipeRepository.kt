@@ -1,10 +1,12 @@
 package io.github.rayzordragon.recipecatalog.data
 
+import io.github.rayzordragon.recipecatalog.AdaptedFrom
 import io.github.rayzordragon.recipecatalog.MAX_RECIPE_IMAGES
 import io.github.rayzordragon.recipecatalog.Recipe
 import io.github.rayzordragon.recipecatalog.RecipeImage
 import io.github.rayzordragon.recipecatalog.RecipeImageArrangement
 import io.github.rayzordragon.recipecatalog.SaveKey
+import java.util.UUID
 
 /** An in-memory [RecipeRepository] fake for route tests that don't need a database. */
 class FakeRecipeRepository(initial: List<Recipe> = emptyList()) : RecipeRepository {
@@ -77,6 +79,7 @@ class FakeRecipeRepository(initial: List<Recipe> = emptyList()) : RecipeReposito
             canEdit = false,
             ownerName = null,
             images = recipes[recipe.id]?.images.orEmpty(),
+            adaptedFrom = recipes[recipe.id]?.adaptedFrom,
         )
         saveKeys[recipe.id] = key
     }
@@ -91,6 +94,15 @@ class FakeRecipeRepository(initial: List<Recipe> = emptyList()) : RecipeReposito
             return CreateResult(recipe.id, stale = false)
         }
         return CreateResult(existing, stale = replace(recipe.copy(id = existing), from = null, key) == UpdateResult.Stale)
+    }
+
+    override suspend fun copy(id: String, ownerId: String, key: SaveKey?): String? {
+        key?.let { createdId(ownerId, it) }?.let { return it }
+        val original = recipes[id] ?: return null
+        val copyId = UUID.randomUUID().toString()
+        write(original.copy(id = copyId), ownerId, key)
+        recipes[copyId] = recipes.getValue(copyId).copy(adaptedFrom = AdaptedFrom(original.title, id))
+        return copyId
     }
 
     override suspend fun update(recipe: Recipe, key: SaveKey?) = replace(recipe, from = recipe.version, key)

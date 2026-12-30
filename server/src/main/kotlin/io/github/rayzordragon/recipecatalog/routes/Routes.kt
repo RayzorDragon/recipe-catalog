@@ -154,6 +154,16 @@ private fun Route.apiRoutes(
                 UpdateResult.Missing -> call.respond(HttpStatusCode.NotFound)
             }
         }
+        post("/recipes/{id}/copy") {
+            // RC-43: the signed-in user's own copy of any recipe, as it is now, crediting the original.
+            // Like POST /recipes, a retry with the same key gets the copy the first try made (RC-126).
+            val copyId = recipes.copy(call.parameters["id"]!!, call.firebaseUser.uid, call.saveKey())
+            if (copyId == null) {
+                call.respond(HttpStatusCode.NotFound)
+                return@post
+            }
+            call.respond(HttpStatusCode.Created, checkNotNull(recipes.byId(copyId)).copy(canEdit = true))
+        }
         translateRoute(translations)
         imageUploadRoute(recipes, images)
         imageArrangementRoute(recipes, images)

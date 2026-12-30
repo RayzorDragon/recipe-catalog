@@ -1,5 +1,6 @@
 package io.github.rayzordragon.recipecatalog.data
 
+import io.github.rayzordragon.recipecatalog.AdaptedFrom
 import io.github.rayzordragon.recipecatalog.DietaryLabel
 import io.github.rayzordragon.recipecatalog.Ingredient
 import io.github.rayzordragon.recipecatalog.MAX_RECIPE_IMAGES
@@ -41,6 +42,7 @@ import org.jetbrains.exposed.v1.jdbc.transactions.TransactionManager
 import org.jetbrains.exposed.v1.jdbc.transactions.transaction
 import org.jetbrains.exposed.v1.jdbc.upsert
 import org.jetbrains.exposed.v1.json.jsonb
+import java.util.UUID
 import javax.sql.DataSource
 
 /** Where the server keeps its recipes. */
@@ -88,7 +90,9 @@ interface RecipeRepository {
      *
      * A new recipe is version 1; replacing one adds 1 to its stored version,
      * whatever [Recipe.version] says, and keeps the version it replaces for
-     * [byId] (RC-120). [Recipe.canEdit] and [Recipe.ownerName] are ignored.
+     * [byId] (RC-120). [Recipe.canEdit], [Recipe.ownerName] and
+     * [Recipe.adaptedFrom] are ignored: only [copy] sets what a recipe is
+     * adapted from.
      */
     suspend fun save(recipe: Recipe, ownerId: String? = null)
 
@@ -99,6 +103,17 @@ interface RecipeRepository {
      * [Recipe.id] is ignored. Two calls with the same key wait in turn.
      */
     suspend fun create(recipe: Recipe, ownerId: String, key: SaveKey?): CreateResult
+
+    /**
+     * Adds a copy of recipe [id], as it is now, as [ownerId]'s own (RC-43),
+     * with [Recipe.adaptedFrom] crediting the original. Everything the cook
+     * wrote is copied, links to other recipes included, but not the photos,
+     * which show the other cook's own dish, nor the translations.
+     *
+     * Returns the copy's id, or null if there's no recipe [id]. When [key] has
+     * already added a recipe for [ownerId], this is a retry and returns that one.
+     */
+    suspend fun copy(id: String, ownerId: String, key: SaveKey?): String?
 
     /** The id of the recipe that the form [key] added for [ownerId], or null if it hasn't added one. */
     suspend fun createdId(ownerId: String, key: SaveKey): String?
@@ -175,7 +190,7 @@ enum class UpdateResult { Saved, Stale, Missing }
 /** What [RecipeRepository.create] did: [stale] when recipe [id] is the form's, but something else saved it since. */
 data class CreateResult(val id: String, val stale: Boolean)
 
-/** The `recipes` table, created by V1; V5 added notes, language and source, V6 servings and yield, V8 times, V10 the owner, V14 the version, V15 the save keys, V16 the dietary labels, V27 the yield's amount and item. */
+/** The `recipes` table, created by V1; V5 added notes, language and source, V6 servings and yield, V8 times, V10 the owner, V14 the version, V15 the save keys, V16 the dietary labels, V27 the yield's amount and item, V28 what it was copied from. */
 private object RecipesTable : Table("recipes") {
     val id = text("id")
     val title = text("title")
@@ -198,6 +213,10 @@ private object RecipesTable : Table("recipes") {
     val createdKey = text("created_key").nullable()
     val saveKey = text("save_key").nullable()
     val saveAttempt = integer("save_attempt").nullable()
+    val adaptedFromId = text("adapted_from_id").nullable()
+    val adaptedFromTitle = text("adapted_from_title").nullable()
+    val adaptedFromOwnerId = text("adapted_from_owner_id").nullable()
+    val adaptedFromFormerMember = bool("adapted_from_former_member")
     val addedOrder = long("added_order").databaseGenerated()
     override val primaryKey = PrimaryKey(id)
 }
@@ -378,6 +397,7 @@ class PostgresRecipeRepository(dataSource: DataSource) : RecipeRepository {
             usedIn = latest.usedIn,
             images = latest.images,
             ownerName = latest.ownerName,
+            adaptedFrom = latest.adaptedFrom,
             newerVersion = latest.version,
         )
     }
@@ -395,6 +415,7 @@ class PostgresRecipeRepository(dataSource: DataSource) : RecipeRepository {
                 images = emptyList(),
                 translationLanguages = emptyList(),
                 ownerName = null,
+                adaptedFrom = null,
             )
         }
     }
@@ -414,8 +435,18 @@ class PostgresRecipeRepository(dataSource: DataSource) : RecipeRepository {
                     usedInByRecipe(id)[id].orEmpty(),
                     translationLanguagesByRecipe(id)[id].orEmpty(),
                     imagesByRecipe(id)[id].orEmpty(),
-                ).copy(ownerName = row[RecipesTable.ownerId]?.let(::displayNameOf))
+                ).copy(ownerName = row[RecipesTable.ownerId]?.let(::displayNameOf), adaptedFrom = row.adaptedFrom())
             }
+
+    /** What this row's recipe was copied from, with the name its owner shows now. Call it inside a transaction. */
+    private fun ResultRow.adaptedFrom(): AdaptedFrom? = this[RecipesTable.adaptedFromTitle]?.let { title ->
+        AdaptedFrom(
+            title = title,
+            recipeId = this[RecipesTable.adaptedFromId],
+            author = this[RecipesTable.adaptedFromOwnerId]?.let(::displayNameOf),
+            formerMember = this[RecipesTable.adaptedFromFormerMember],
+        )
+    }
 
     override suspend fun save(recipe: Recipe, ownerId: String?) = query {
         write(recipe, ownerId, version = (lockedSave(recipe.id)?.version ?: 0) + 1, key = null)
@@ -434,6 +465,23 @@ class PostgresRecipeRepository(dataSource: DataSource) : RecipeRepository {
             CreateResult(existing, stale = result == UpdateResult.Stale)
         }
     }
+
+    override suspend fun copy(id: String, ownerId: String, key: SaveKey?): String? = query {
+        key?.let {
+            lockKey(ownerId, it)
+            createdBy(ownerId, it)
+        }?.let { return@query it }
+        // The row lock keeps an edit from changing the original halfway through reading it.
+        if (lockedSave(id) == null) return@query null
+        val original = checkNotNull(latest(id))
+        val originalOwner = RecipesTable.select(RecipesTable.ownerId).where { RecipesTable.id eq id }.single()[RecipesTable.ownerId]
+        val copyId = UUID.randomUUID().toString()
+        write(original.copy(id = copyId), ownerId, version = 1, key, Original(id, original.title, originalOwner))
+        copyId
+    }
+
+    /** What a copy is made from: recipe [id], its [title] and who owns it. */
+    private class Original(val id: String, val title: String, val ownerId: String?)
 
     override suspend fun createdId(ownerId: String, key: SaveKey): String? = query { createdBy(ownerId, key) }
 
@@ -481,13 +529,12 @@ class PostgresRecipeRepository(dataSource: DataSource) : RecipeRepository {
                 LastSave(row[RecipesTable.version], row[RecipesTable.saveKey]?.let { SaveKey(it, checkNotNull(attempt)) })
             }
 
-    /** Adds or replaces [recipe] as [version], saved by the form [key]. Call it inside a transaction. */
-    private fun write(recipe: Recipe, ownerId: String?, version: Int, key: SaveKey?) {
+    /** Adds or replaces [recipe] as [version], saved by the form [key]; a new copy says its [original]. Call it inside a transaction. */
+    private fun write(recipe: Recipe, ownerId: String?, version: Int, key: SaveKey?, original: Original? = null) {
         val normalized = recipe.normalized()
         val yieldParts = recipe.yieldParts ?: storedYieldParts(recipe.id, recipe.yieldLabel)
         if (version > 1) keepVersion(recipe.id)
-        // The owner and the form that added it are set when the row is added and kept when it's replaced.
-        RecipesTable.upsert(onUpdateExclude = listOf(RecipesTable.ownerId, RecipesTable.createdKey)) {
+        RecipesTable.upsert(onUpdateExclude = setWhenAdded) {
             it[id] = recipe.id
             it[title] = recipe.title
             it[notes] = recipe.notes
@@ -509,6 +556,10 @@ class PostgresRecipeRepository(dataSource: DataSource) : RecipeRepository {
             it[createdKey] = key?.id
             it[saveKey] = key?.id
             it[saveAttempt] = key?.attempt
+            it[adaptedFromId] = original?.id
+            it[adaptedFromTitle] = original?.title
+            it[adaptedFromOwnerId] = original?.ownerId
+            it[adaptedFromFormerMember] = false
         }
         // Replace the whole lists: simpler than diffing, and keeps positions 0..n-1.
         IngredientsTable.deleteWhere { recipeId eq recipe.id }
@@ -547,6 +598,16 @@ class PostgresRecipeRepository(dataSource: DataSource) : RecipeRepository {
             this[RelatedRecipesTable.relatedRecipeId] = related.id
         }
     }
+
+    /** What's stored when a recipe is added and kept when it's replaced: its owner, the form that added it and what it was copied from. */
+    private val setWhenAdded = listOf(
+        RecipesTable.ownerId,
+        RecipesTable.createdKey,
+        RecipesTable.adaptedFromId,
+        RecipesTable.adaptedFromTitle,
+        RecipesTable.adaptedFromOwnerId,
+        RecipesTable.adaptedFromFormerMember,
+    )
 
     /**
      * The stored amount and item of recipe [id]'s yield, if its text is still

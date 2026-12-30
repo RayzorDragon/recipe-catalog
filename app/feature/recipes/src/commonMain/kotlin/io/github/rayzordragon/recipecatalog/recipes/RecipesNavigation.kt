@@ -122,6 +122,14 @@ fun RecipeDetailRoute(
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     // The ViewModel outlives a change of the app's language; its language names don't.
     LaunchedEffect(Locale.current) { viewModel.refreshLanguageNames() }
+    val copiedId = ((uiState as? RecipeDetailUiState.Success)?.copy as? CopyState.Copied)?.recipeId
+    LaunchedEffect(copiedId) {
+        copiedId?.let { id ->
+            viewModel.copyOpened()
+            // On top of the original, so Back returns to it.
+            onOpenRecipe(id)
+        }
+    }
     RecipeDetailScreen(
         uiState = uiState,
         onBack = onBack,
@@ -135,6 +143,7 @@ fun RecipeDetailRoute(
             onShowOriginal = viewModel::showOriginal,
             onSignIn = onOpenAccount,
         ),
+        copy = CopyCallbacks(onCopy = viewModel::copyRecipe, onSignIn = onOpenAccount),
     )
 }
 
