@@ -65,7 +65,7 @@ import recipecatalog.app.feature.recipes.generated.resources.settings_open
  * empty list offers to add the first recipe, or to sign in first; a failed
  * load says whether the server was reached and offers Retry.
  * When recipes have dietary labels (RC-31) or tags, a row of chips above the
- * list filters by one of them;
+ * list filters by one of them, also while it loads or after it failed to;
  * a filter that matches nothing says so and offers to clear it. The top bar's
  * account button opens the Account screen. Forms left unsaved when the app
  * closed are listed above it all, to open or discard (RC-53).
@@ -127,31 +127,28 @@ fun RecipeListScreen(
                     onDiscardDraft,
                     Modifier.heightIn(max = halfHeight).verticalScroll(rememberScrollState()),
                 )
+                // Above every state, so a filter that fails to load can be turned off or changed (RC-134).
+                if (!uiState.filters.isEmpty) {
+                    FilterChips(uiState.filters, onLabelClick, onTagClick)
+                }
                 Box(Modifier.fillMaxSize()) {
                     when (uiState) {
                         is RecipeListUiState.Loading -> LoadingState(stringResource(Res.string.recipe_list_loading))
                         is RecipeListUiState.Error -> LoadError(uiState.error, LoadSubject.Recipes, onRetry)
-                        is RecipeListUiState.Success -> Column(Modifier.fillMaxSize()) {
-                            if (uiState.dietaryLabels.isNotEmpty() || uiState.tags.isNotEmpty()) {
-                                RecipeFilters(uiState, onLabelClick, onTagClick)
-                            }
-                            Box(Modifier.fillMaxSize()) {
-                                when {
-                                    uiState.isFiltering -> LoadingState(stringResource(Res.string.recipe_list_loading))
-                                    uiState.recipes.isNotEmpty() -> RecipeList(uiState.recipes, onRecipeClick)
-                                    uiState.selectedLabel != null -> NoMatches(
-                                        stringResource(Res.string.recipe_list_label_filter_empty, dietaryLabelText(uiState.selectedLabel)),
-                                        onClearFilter,
-                                        Modifier.align(Alignment.Center),
-                                    )
-                                    uiState.selectedTag != null -> NoMatches(
-                                        stringResource(Res.string.recipe_list_filter_empty, uiState.selectedTag),
-                                        onClearFilter,
-                                        Modifier.align(Alignment.Center),
-                                    )
-                                    else -> NoRecipes(uiState.canCreateRecipe, onNewRecipeClick, onAccountClick)
-                                }
-                            }
+                        is RecipeListUiState.Success -> when {
+                            uiState.isFiltering -> LoadingState(stringResource(Res.string.recipe_list_loading))
+                            uiState.recipes.isNotEmpty() -> RecipeList(uiState.recipes, onRecipeClick)
+                            uiState.selectedLabel != null -> NoMatches(
+                                stringResource(Res.string.recipe_list_label_filter_empty, dietaryLabelText(uiState.selectedLabel)),
+                                onClearFilter,
+                                Modifier.align(Alignment.Center),
+                            )
+                            uiState.selectedTag != null -> NoMatches(
+                                stringResource(Res.string.recipe_list_filter_empty, uiState.selectedTag),
+                                onClearFilter,
+                                Modifier.align(Alignment.Center),
+                            )
+                            else -> NoRecipes(uiState.canCreateRecipe, onNewRecipeClick, onAccountClick)
                         }
                     }
                 }
@@ -167,17 +164,17 @@ fun RecipeListScreen(
  * the filter off.
  */
 @Composable
-private fun RecipeFilters(uiState: RecipeListUiState.Success, onLabelClick: (code: String) -> Unit, onTagClick: (String) -> Unit) {
+private fun FilterChips(filters: RecipeFilters, onLabelClick: (code: String) -> Unit, onTagClick: (String) -> Unit) {
     LazyRow(
         contentPadding = PaddingValues(horizontal = MaterialTheme.spacing.medium),
         horizontalArrangement = Arrangement.spacedBy(MaterialTheme.spacing.small),
     ) {
         // Keys say which kind they are: a cook can add a tag that reads like a label's code.
-        items(uiState.dietaryLabels, key = { "label $it" }) { code -> // not translated: list key
-            RecipeFilterChip(dietaryLabelText(code), code == uiState.selectedLabel, Res.drawable.ic_dietary_label) { onLabelClick(code) }
+        items(filters.dietaryLabels, key = { "label $it" }) { code -> // not translated: list key
+            RecipeFilterChip(dietaryLabelText(code), code == filters.selectedLabel, Res.drawable.ic_dietary_label) { onLabelClick(code) }
         }
-        items(uiState.tags, key = { "tag $it" }) { tag -> // not translated: list key
-            RecipeFilterChip(tag, tag == uiState.selectedTag, icon = null) { onTagClick(tag) }
+        items(filters.tags, key = { "tag $it" }) { tag -> // not translated: list key
+            RecipeFilterChip(tag, tag == filters.selectedTag, icon = null) { onTagClick(tag) }
         }
     }
 }

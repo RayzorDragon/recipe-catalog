@@ -29,18 +29,41 @@ import kotlin.coroutines.cancellation.CancellationException
 data class UnsavedDraft(val recipeId: String?, val title: String)
 
 /**
+ * What the list can be filtered by, shown as chips above it.
+ *
+ * @param tags every tag in use, in alphabetical order.
+ * @param selectedTag the tag the list is filtered by, or null when it isn't.
+ *   At most one of this and [selectedLabel] is set.
+ * @param dietaryLabels every dietary label in use, as `DietaryLabel` codes in
+ *   their list's order (RC-31).
+ * @param selectedLabel the dietary label the list is filtered by, or null.
+ */
+data class RecipeFilters(
+    val tags: List<String> = emptyList(),
+    val selectedTag: String? = null,
+    val dietaryLabels: List<String> = emptyList(),
+    val selectedLabel: String? = null,
+) {
+    val isEmpty: Boolean get() = tags.isEmpty() && dietaryLabels.isEmpty()
+}
+
+/**
  * What the recipe list screen shows. [canCreateRecipe] is true while someone
  * is signed in: only then is "New recipe" offered (RC-45). [unsavedDrafts]
  * are the signed-in user's unsaved forms, offered to open or discard
- * whatever the list's own state (RC-53 AC2).
+ * whatever the list's own state (RC-53 AC2). [filters] stay on screen too, so
+ * a filter that fails to load can be turned off or changed (RC-134); they're
+ * empty until the unfiltered list has loaded once.
  */
 sealed interface RecipeListUiState {
     val canCreateRecipe: Boolean
     val unsavedDrafts: List<UnsavedDraft>
+    val filters: RecipeFilters
 
     data class Loading(
         override val canCreateRecipe: Boolean = false,
         override val unsavedDrafts: List<UnsavedDraft> = emptyList(),
+        override val filters: RecipeFilters = RecipeFilters(),
     ) : RecipeListUiState
 
     /**
@@ -64,7 +87,9 @@ sealed interface RecipeListUiState {
         override val unsavedDrafts: List<UnsavedDraft> = emptyList(),
         val dietaryLabels: List<String> = emptyList(),
         val selectedLabel: String? = null,
-    ) : RecipeListUiState
+    ) : RecipeListUiState {
+        override val filters: RecipeFilters get() = RecipeFilters(tags, selectedTag, dietaryLabels, selectedLabel)
+    }
 
     /**
      * Loading failed because of [error]. Carries no message on purpose: the
@@ -74,6 +99,7 @@ sealed interface RecipeListUiState {
         val error: DataError,
         override val canCreateRecipe: Boolean = false,
         override val unsavedDrafts: List<UnsavedDraft> = emptyList(),
+        override val filters: RecipeFilters = RecipeFilters(),
     ) : RecipeListUiState
 }
 
@@ -132,7 +158,7 @@ class RecipeListViewModel(
 
     /** Loads the recipes again with the current filter, for example from a retry button. */
     fun load() {
-        _uiState.value = RecipeListUiState.Loading(signedIn, unsaved)
+        _uiState.value = RecipeListUiState.Loading(signedIn, unsaved, currentFilters())
         fetch()
     }
 
@@ -153,10 +179,18 @@ class RecipeListViewModel(
         _uiState.value = if (current is RecipeListUiState.Success) {
             current.copy(selectedTag = tag, selectedLabel = label, isFiltering = true)
         } else {
-            RecipeListUiState.Loading(signedIn, unsaved)
+            RecipeListUiState.Loading(signedIn, unsaved, currentFilters())
         }
         fetch()
     }
+
+    /** The filters to offer. The selected one stays offered even if no recipe matches it any more, so it can be turned off. */
+    private fun currentFilters() = RecipeFilters(
+        tags = (allTags + listOfNotNull(selectedTag)).distinct().sorted(),
+        selectedTag = selectedTag,
+        dietaryLabels = (allLabels + listOfNotNull(selectedLabel)).inLabelOrder(),
+        selectedLabel = selectedLabel,
+    )
 
     /** Drops the unsaved changes for [recipeId] (null: the new recipe). */
     fun discardDraft(recipeId: String?) {
@@ -175,22 +209,22 @@ class RecipeListViewModel(
                     allTags = recipes.flatMap { it.tags }.distinct().sorted()
                     allLabels = recipes.flatMap { it.dietaryLabels }.inLabelOrder()
                 }
-                // The selected filter stays offered even if no recipe matches it any more, so it can be turned off.
+                val filters = currentFilters()
                 RecipeListUiState.Success(
                     recipes,
-                    (allTags + listOfNotNull(tag)).distinct().sorted(),
-                    tag,
+                    filters.tags,
+                    filters.selectedTag,
                     canCreateRecipe = signedIn,
                     unsavedDrafts = unsaved,
-                    dietaryLabels = (allLabels + listOfNotNull(label)).inLabelOrder(),
-                    selectedLabel = label,
+                    dietaryLabels = filters.dietaryLabels,
+                    selectedLabel = filters.selectedLabel,
                 )
             } catch (e: CancellationException) {
                 throw e
             } catch (e: DataException) {
                 // No automatic retry, also not after TooManyRequests: retrying
                 // right away would only hit the limit again. The user retries.
-                RecipeListUiState.Error(e.error, signedIn, unsaved)
+                RecipeListUiState.Error(e.error, signedIn, unsaved, currentFilters())
             }
         }
     }

@@ -369,6 +369,120 @@ class RecipeListViewModelTest {
         assertEquals(listOf(salad), (viewModel.uiState.value as RecipeListUiState.Success).recipes)
     }
 
+    // A filter that fails to load (RC-134).
+
+    private val saladFilters = RecipeFilters(tags = listOf("dinner"), dietaryLabels = listOf("vegan", "nut-free"))
+
+    /** A list that loaded [salad], and whose server can't be reached any more. */
+    private fun unreachableAfterLoading() = serverWith(salad).also { repository ->
+        val loaded = repository.result
+        repository.result = { tag -> if (repository.calls == 1) loaded(tag) else throw DataException(DataError.Network) }
+    }
+
+    @Test
+    fun selectLabel_failsToLoad_keepsTheFiltersWithItSelected() = runTest(dispatcher) {
+        val viewModel = RecipeListViewModel(unreachableAfterLoading(), FakeAuthService(), drafts)
+        advanceUntilIdle()
+
+        viewModel.selectLabel("vegan")
+        advanceUntilIdle()
+
+        assertEquals(
+            RecipeListUiState.Error(DataError.Network, filters = saladFilters.copy(selectedLabel = "vegan")),
+            viewModel.uiState.value,
+        )
+    }
+
+    @Test
+    fun selectTag_failsToLoad_keepsTheFiltersWithItSelected() = runTest(dispatcher) {
+        val viewModel = RecipeListViewModel(unreachableAfterLoading(), FakeAuthService(), drafts)
+        advanceUntilIdle()
+
+        viewModel.selectTag("dinner")
+        advanceUntilIdle()
+
+        assertEquals(
+            RecipeListUiState.Error(DataError.Network, filters = saladFilters.copy(selectedTag = "dinner")),
+            viewModel.uiState.value,
+        )
+    }
+
+    @Test
+    fun selectLabel_theFailedLabelAgain_requestsAllRecipes() = runTest(dispatcher) {
+        val repository = unreachableAfterLoading()
+        val viewModel = RecipeListViewModel(repository, FakeAuthService(), drafts)
+        advanceUntilIdle()
+        viewModel.selectLabel("vegan")
+        advanceUntilIdle()
+        repository.result = { listOf(salad) }
+
+        viewModel.selectLabel("vegan")
+        advanceUntilIdle()
+
+        assertEquals(listOf(null, "vegan", null), repository.requestedLabels)
+        assertEquals(
+            RecipeListUiState.Success(listOf(salad), tags = listOf("dinner"), dietaryLabels = listOf("vegan", "nut-free")),
+            viewModel.uiState.value,
+        )
+    }
+
+    @Test
+    fun selectTag_afterALabelFailed_requestsTheTagAndKeepsTheFiltersMeanwhile() = runTest(dispatcher) {
+        val repository = unreachableAfterLoading()
+        val viewModel = RecipeListViewModel(repository, FakeAuthService(), drafts)
+        advanceUntilIdle()
+        viewModel.selectLabel("vegan")
+        advanceUntilIdle()
+
+        viewModel.selectTag("dinner")
+
+        assertEquals(RecipeListUiState.Loading(filters = saladFilters.copy(selectedTag = "dinner")), viewModel.uiState.value)
+        advanceUntilIdle()
+        assertEquals("dinner" to null, repository.requestedTags.last() to repository.requestedLabels.last())
+    }
+
+    @Test
+    fun load_afterAFilterFailed_requestsItAgainAndShowsItsRecipes() = runTest(dispatcher) {
+        val repository = unreachableAfterLoading()
+        val viewModel = RecipeListViewModel(repository, FakeAuthService(), drafts)
+        advanceUntilIdle()
+        viewModel.selectLabel("vegan")
+        advanceUntilIdle()
+        repository.result = { listOf(salad) }
+
+        viewModel.load()
+
+        assertEquals(RecipeListUiState.Loading(filters = saladFilters.copy(selectedLabel = "vegan")), viewModel.uiState.value)
+        advanceUntilIdle()
+        assertEquals(listOf(null, "vegan", "vegan"), repository.requestedLabels)
+        assertEquals(
+            RecipeListUiState.Success(
+                listOf(salad),
+                tags = listOf("dinner"),
+                dietaryLabels = listOf("vegan", "nut-free"),
+                selectedLabel = "vegan",
+            ),
+            viewModel.uiState.value,
+        )
+    }
+
+    @Test
+    fun load_afterTurningTheFilterOffFailedToo_requestsAllRecipes() = runTest(dispatcher) {
+        val repository = unreachableAfterLoading()
+        val viewModel = RecipeListViewModel(repository, FakeAuthService(), drafts)
+        advanceUntilIdle()
+        viewModel.selectLabel("vegan")
+        advanceUntilIdle()
+        viewModel.selectLabel("vegan")
+        advanceUntilIdle()
+        assertEquals(RecipeListUiState.Error(DataError.Network, filters = saladFilters), viewModel.uiState.value)
+
+        viewModel.load()
+        advanceUntilIdle()
+
+        assertEquals(listOf(null, "vegan", null, null), repository.requestedLabels)
+    }
+
     // Unsaved drafts (RC-53).
 
     @Test
