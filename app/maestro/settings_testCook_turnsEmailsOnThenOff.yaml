@@ -37,6 +37,7 @@ name: Settings - test cook - turns emails on then off
     direction: DOWN
     timeout: 30000
     label: "Settings offers emails and names the address"
+- runFlow: subflows/turnEmailsOff.yaml
 - tapOn: "Email me recipe updates.*"
 - runFlow:
     file: subflows/assertSwitch.yaml

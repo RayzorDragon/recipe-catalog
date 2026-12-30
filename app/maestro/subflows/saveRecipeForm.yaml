@@ -1,0 +1,19 @@
+# Taps Save in the recipe form. On iOS it closes the keyboard first: while that's
+# open, iOS can report the whole form too high, so the tap lands on the status
+# bar and nothing is saved (RC-135, like RC-121 in scrollToFirstStep.yaml).
+# Tapping outside the fields closes it, and the form's left margin is empty at
+# any scroll position, so that tap needs no position from iOS.
+appId: io.github.rayzordragon.recipecatalog
+---
+- runFlow:
+    when:
+      platform: iOS
+    commands:
+      - tapOn:
+          point: "1%,40%"
+          label: "Close the keyboard"
+      - waitForAnimationToEnd:
+          timeout: 5000
+- tapOn:
+    text: "Save"
+    label: "Save the recipe"

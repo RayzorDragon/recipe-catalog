@@ -1,0 +1,9 @@
+<?xml version='1.0' encoding='UTF-8'?>
+<testsuites>
+  <testsuite name="Test Suite" device="iPhone 16e - iOS 26.2 - 9BCEBB3C-0C28-41F3-AB47-A863C2F4A483" tests="2" failures="1" time="1464.255" timestamp="2026-12-30T11:22:31">
+    <testcase id="Account - test cook - sets then removes display name" name="Account - test cook - sets then removes display name" classname="Account - test cook - sets then removes display name" file="app/maestro/account_testCook_setsThenRemovesDisplayName.yaml" time="103.948" timestamp="2026-12-30T11:22:31" status="SUCCESS" />
+    <testcase id="Recipe detail - ingredient links to recipe - opens it and lists used in" name="Recipe detail - ingredient links to recipe - opens it and lists used in" classname="Recipe detail - ingredient links to recipe - opens it and lists used in" file="app/maestro/recipeDetail_ingredientLinksToRecipe_opensItAndListsUsedIn.yaml" time="60.532" timestamp="2026-12-30T11:44:14" status="ERROR">
+      <failure>Assertion is false: "1 pie crust, linked recipe" is visible</failure>
+    </testcase>
+    </testsuite>
+</testsuites>

@@ -38,6 +38,7 @@ name: Account - test cook - sets then removes display name
     direction: DOWN
     timeout: 30000
     label: "The saved name has loaded"
+- runFlow: subflows/removeDisplayName.yaml
 - tapOn: "Display name"
 - eraseText
 - inputText: "Maestro Chef"

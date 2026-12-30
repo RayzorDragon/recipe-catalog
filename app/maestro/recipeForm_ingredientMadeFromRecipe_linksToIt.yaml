@@ -69,9 +69,7 @@ name: Recipe form - ingredient made from a recipe - links to it
 - assertVisible:
     text: "Fill the crust and bake."
     label: "The step is filled in"
-- tapOn:
-    text: "Save"
-    label: "Save the new recipe"
+- runFlow: subflows/saveRecipeForm.yaml
 # Longer than the app's own 15 s request timeout, for slow CI runners (RC-121).
 - extendedWaitUntil:
     visible: "Serves 8"

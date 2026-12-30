@@ -1,0 +1,12 @@
+<?xml version='1.0' encoding='UTF-8'?>
+<testsuites>
+  <testsuite name="Test Suite" device="iPhone 16e - iOS 26.2 - 9BCEBB3C-0C28-41F3-AB47-A863C2F4A483" tests="3" failures="2" time="1245.964" timestamp="2026-12-30T06:33:48">
+    <testcase id="Account - test cook - sets then removes display name" name="Account - test cook - sets then removes display name" classname="Account - test cook - sets then removes display name" file="app/maestro/account_testCook_setsThenRemovesDisplayName.yaml" time="152.445" timestamp="2026-12-30T06:33:48" status="ERROR">
+      <failure>Assertion is false: "Buttermilk Pancakes" is visible</failure>
+    </testcase>
+    <testcase id="Settings - test cook - turns emails on then off" name="Settings - test cook - turns emails on then off" classname="Settings - test cook - turns emails on then off" file="app/maestro/settings_testCook_turnsEmailsOnThenOff.yaml" time="86.243" timestamp="2026-12-30T06:36:21" status="SUCCESS" />
+    <testcase id="Recipe form - test cook - creates then edits a recipe" name="Recipe form - test cook - creates then edits a recipe" classname="Recipe form - test cook - creates then edits a recipe" file="app/maestro/recipeForm_testCook_createsThenEditsRecipe.yaml" time="109.904" timestamp="2026-12-30T06:45:50" status="ERROR">
+      <failure>Assertion is false: "Serves 2" is visible</failure>
+    </testcase>
+    </testsuite>
+</testsuites>

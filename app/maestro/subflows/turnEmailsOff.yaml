@@ -1,0 +1,28 @@
+# Turns "Email me recipe updates" off if it's on, with Settings open and the
+# switch in view. The server keeps the choice, so a run that failed halfway
+# leaves it on for the next one (RC-135). See assertSwitch.yaml for why the
+# platforms differ.
+appId: io.github.rayzordragon.recipecatalog
+---
+- runFlow:
+    when:
+      platform: Android
+      visible:
+        checked: true
+        containsDescendants:
+          - "Email me recipe updates"
+    commands:
+      - tapOn: "Email me recipe updates.*"
+- runFlow:
+    when:
+      platform: iOS
+      visible:
+        text: "Email me recipe updates.*"
+        checked: true
+    commands:
+      - tapOn: "Email me recipe updates.*"
+- runFlow:
+    file: assertSwitch.yaml
+    env:
+      SWITCH: "Email me recipe updates"
+      ON: "false"

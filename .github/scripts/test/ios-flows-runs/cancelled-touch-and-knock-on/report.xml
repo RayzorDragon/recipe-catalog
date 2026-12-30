@@ -1,0 +1,15 @@
+<?xml version='1.0' encoding='UTF-8'?>
+<testsuites>
+  <testsuite name="Test Suite" device="iPhone 16e - iOS 26.2 - 9BCEBB3C-0C28-41F3-AB47-A863C2F4A483" tests="4" failures="3" time="1389.884" timestamp="2026-12-30T12:20:44">
+    <testcase id="Account - test cook - sets then removes display name" name="Account - test cook - sets then removes display name" classname="Account - test cook - sets then removes display name" file="app/maestro/account_testCook_setsThenRemovesDisplayName.yaml" time="168.162" timestamp="2026-12-30T12:20:44" status="SUCCESS" />
+    <testcase id="Settings - test cook - turns emails on then off" name="Settings - test cook - turns emails on then off" classname="Settings - test cook - turns emails on then off" file="app/maestro/settings_testCook_turnsEmailsOnThenOff.yaml" time="79.448" timestamp="2026-12-30T12:23:32" status="ERROR">
+      <failure>Assertion is false: "Notifications" is not visible</failure>
+    </testcase>
+    <testcase id="Account - signed out - offers Apple and Google" name="Account - signed out - offers Apple and Google" classname="Account - signed out - offers Apple and Google" file="app/maestro/account_signedOut_offersAppleAndGoogle.yaml" time="62.056" timestamp="2026-12-30T12:24:52" status="ERROR">
+      <failure>Assertion is false: "Sign in to add and manage your own recipes." is visible</failure>
+    </testcase>
+    <testcase id="Recipe detail - other cook's recipe - offers no edit" name="Recipe detail - other cook's recipe - offers no edit" classname="Recipe detail - other cook's recipe - offers no edit" file="app/maestro/recipeDetail_otherCooksRecipe_offersNoEdit.yaml" time="85.142" timestamp="2026-12-30T12:32:05" status="ERROR">
+      <failure>No visible element found: "Green Salad"</failure>
+    </testcase>
+    </testsuite>
+</testsuites>

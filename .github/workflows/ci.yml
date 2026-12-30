@@ -26,6 +26,9 @@ jobs:
       - name: Test the restart scripts
         run: .github/scripts/test/restart-test.sh
 
+      - name: Test the script that runs the iOS flows
+        run: .github/scripts/test/ios-flows-test.sh
+
       # Matches gradle/gradle-daemon-jvm.properties (Azul 21), so Gradle
       # doesn't download its own JDK.
       - uses: actions/setup-java@v6

@@ -51,9 +51,7 @@ name: Recipe form - test cook - creates then edits a recipe
     text: "Toast the bread."
     label: "The step is filled in"
 - takeScreenshot: newRecipeFilledIn
-- tapOn:
-    text: "Save"
-    label: "Save the new recipe"
+- runFlow: subflows/saveRecipeForm.yaml
 # Longer than the app's own 15 s request timeout, for slow CI runners (RC-121).
 - extendedWaitUntil:
     visible: "Serves 2"
@@ -72,9 +70,7 @@ name: Recipe form - test cook - creates then edits a recipe
 - tapOn: "Servings"
 - eraseText: 3
 - inputText: "4"
-- tapOn:
-    text: "Save"
-    label: "Save the change"
+- runFlow: subflows/saveRecipeForm.yaml
 - extendedWaitUntil:
     visible: "Serves 4"
     timeout: 15000
