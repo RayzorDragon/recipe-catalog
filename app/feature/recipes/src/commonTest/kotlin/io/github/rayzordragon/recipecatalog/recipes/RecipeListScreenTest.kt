@@ -12,6 +12,7 @@ import androidx.compose.ui.test.getBoundsInRoot
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasProgressBarRangeInfo
 import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.isSelectable
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onLast
 import androidx.compose.ui.test.onNodeWithContentDescription
@@ -27,6 +28,7 @@ import io.github.rayzordragon.recipecatalog.data.DataError
 import io.github.rayzordragon.recipecatalog.testing.setContentInLongerText
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertTrue
 import org.jetbrains.compose.resources.getString
 import recipecatalog.app.feature.recipes.generated.resources.Res
 import recipecatalog.app.feature.recipes.generated.resources.account_open
@@ -338,6 +340,91 @@ class RecipeListScreenTest : ScreenTest() {
         val state = labeled.copy(recipes = emptyList(), selectedLabel = "vegan")
 
         val screen = setContentInLongerText { RecipeListScreen(state, onRetry = {}, onRecipeClick = {}) }
+
+        screen.assertTextFits()
+    }
+
+    // A filter that fails to load (RC-134).
+
+    private val veganFailed = RecipeListUiState.Error(DataError.Network, filters = labeled.copy(selectedLabel = "vegan").filters)
+
+    @Test
+    fun content_filterFailedToLoad_showsTheChipsAboveTheError() = runComposeUiTest {
+        setContent { RecipeListScreen(veganFailed, onRetry = {}, onRecipeClick = {}) }
+
+        val chip = onNodeWithText(getString(Res.string.dietary_label_vegan)).assertIsDisplayed().assertIsSelected()
+        onNodeWithText("breakfast").assertIsNotSelected()
+        val message = onNodeWithText(getString(Res.string.recipe_list_error_network)).assertIsDisplayed()
+        onNodeWithText(getString(Res.string.retry)).assertIsDisplayed()
+        assertTrue(chip.getBoundsInRoot().bottom <= message.getBoundsInRoot().top, "The chips should be above the error")
+    }
+
+    @Test
+    fun filterChips_tappedAfterAFailedLoad_raiseTheirFilter() = runComposeUiTest {
+        val clicked = mutableListOf<String>()
+        setContent {
+            RecipeListScreen(
+                veganFailed,
+                onRetry = {},
+                onRecipeClick = {},
+                onTagClick = { clicked += "tag $it" },
+                onLabelClick = { clicked += "label $it" },
+            )
+        }
+
+        onNodeWithText(getString(Res.string.dietary_label_vegan)).performClick()
+        onNodeWithText("breakfast").performClick()
+
+        assertEquals(listOf("label vegan", "tag breakfast"), clicked)
+    }
+
+    @Test
+    fun retryButton_tappedAfterAFilterFailed_callsOnRetry() = runComposeUiTest {
+        var retries = 0
+        setContent { RecipeListScreen(veganFailed, onRetry = { retries++ }, onRecipeClick = {}) }
+
+        onNodeWithText(getString(Res.string.retry)).performClick()
+
+        assertEquals(1, retries)
+    }
+
+    @Test
+    fun content_allRecipesFailedAfterAFilter_showsTheChipsWithNoneSelected() = runComposeUiTest {
+        val state = RecipeListUiState.Error(DataError.Network, filters = labeled.filters)
+
+        setContent { RecipeListScreen(state, onRetry = {}, onRecipeClick = {}) }
+
+        onNodeWithText(getString(Res.string.dietary_label_vegan)).assertIsNotSelected()
+        onNodeWithText("breakfast").assertIsNotSelected()
+        onNodeWithText(getString(Res.string.retry)).assertIsDisplayed()
+    }
+
+    @Test
+    fun content_firstLoadFailed_showsNoChips() = runComposeUiTest {
+        setContent { RecipeListScreen(RecipeListUiState.Error(DataError.Network), onRetry = {}, onRecipeClick = {}) }
+
+        onNodeWithText(getString(Res.string.retry)).assertIsDisplayed()
+        onNode(isSelectable()).assertDoesNotExist()
+    }
+
+    @Test
+    fun content_loadingAgainAfterAFilterFailed_keepsTheChips() = runComposeUiTest {
+        setContent { RecipeListScreen(RecipeListUiState.Loading(filters = veganFailed.filters), onRetry = {}, onRecipeClick = {}) }
+
+        onNodeWithText(getString(Res.string.dietary_label_vegan)).assertIsSelected()
+        onNode(hasProgressBarRangeInfo(ProgressBarRangeInfo.Indeterminate)).assertIsDisplayed()
+    }
+
+    @Test
+    fun content_filterFailedToLoadAt200Percent_cutsNoTextOff() = runComposeUiTest {
+        setContent { AtTextScale(LARGEST_SUPPORTED_TEXT_SCALE) { RecipeListScreen(veganFailed, onRetry = {}, onRecipeClick = {}) } }
+
+        assertNoTextCutOff()
+    }
+
+    @Test
+    fun content_filterFailedToLoadInLongerText_textFits() = runComposeUiTest {
+        val screen = setContentInLongerText { RecipeListScreen(veganFailed, onRetry = {}, onRecipeClick = {}) }
 
         screen.assertTextFits()
     }
