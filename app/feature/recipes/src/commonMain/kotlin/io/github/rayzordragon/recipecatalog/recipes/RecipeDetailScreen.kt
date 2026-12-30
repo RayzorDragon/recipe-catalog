@@ -74,7 +74,8 @@ import recipecatalog.app.feature.recipes.generated.resources.step_number
  * that uses this recipe (RC-30), or a related one (RC-117); [onOpenVersion]
  * does so at the version an ingredient stays on, or an older one of this recipe (RC-120). [onScale] picks the batch size (RC-26).
  * [onEdit] opens the form; its button shows only when [Recipe.canEdit] (RC-46).
- * [translation] is for reading it in one's own language (RC-76).
+ * [translation] is for reading it in one's own language (RC-76), and [copy]
+ * for making one's own copy of someone else's recipe (RC-43).
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -87,6 +88,7 @@ fun RecipeDetailScreen(
     onScale: (RecipeScale) -> Unit = {},
     onEdit: () -> Unit = {},
     translation: TranslationCallbacks = TranslationCallbacks(),
+    copy: CopyCallbacks = CopyCallbacks(),
 ) {
     Scaffold(
         topBar = {
@@ -108,7 +110,7 @@ fun RecipeDetailScreen(
             when (uiState) {
                 RecipeDetailUiState.Loading -> LoadingState(stringResource(Res.string.recipe_detail_loading))
                 is RecipeDetailUiState.Error -> LoadError(uiState.error, LoadSubject.Recipe, onRetry)
-                is RecipeDetailUiState.Success -> RecipeContent(uiState, maxPhotoHeight = halfHeight, onScale, onOpenRecipe, onOpenVersion, translation)
+                is RecipeDetailUiState.Success -> RecipeContent(uiState, maxPhotoHeight = halfHeight, onScale, onOpenRecipe, onOpenVersion, translation, copy)
             }
         }
     }
@@ -116,7 +118,7 @@ fun RecipeDetailScreen(
 
 /**
  * The recipe's content: its photos, if any (RC-29), a note when it's an older version (RC-120), the name its cook chose to
- * show, if any (RC-129), the languages it can be
+ * show, if any (RC-129), what it was copied from or the button to copy it (RC-43), the languages it can be
  * read in when there's more than one (RC-74), the way to read it in the reader's own (RC-76), how many it serves, how long it takes and the
  * language it's written in (by name, RC-108), its dietary labels and
  * allergens (RC-31), the special equipment it needs, its ingredient list and numbered steps, its text, and its
@@ -133,13 +135,14 @@ private fun RecipeContent(
     onOpenRecipe: (recipeId: String) -> Unit,
     onOpenVersion: (recipeId: String, version: Int) -> Unit,
     translation: TranslationCallbacks,
+    copy: CopyCallbacks,
 ) {
     val recipe = state.shown
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
         if (recipe.images.isNotEmpty()) {
             PhotoGallery(recipe.images, recipe.title, maxPhotoHeight, Modifier.padding(bottom = MaterialTheme.spacing.small))
         }
-        RecipeText(state, onScale, onOpenRecipe, onOpenVersion, translation)
+        RecipeText(state, onScale, onOpenRecipe, onOpenVersion, translation, copy)
     }
 }
 
@@ -151,6 +154,7 @@ private fun RecipeText(
     onOpenRecipe: (recipeId: String) -> Unit,
     onOpenVersion: (recipeId: String, version: Int) -> Unit,
     translation: TranslationCallbacks,
+    copy: CopyCallbacks,
 ) {
     val recipe = state.shown
     val language = state.shownLanguage
@@ -171,6 +175,14 @@ private fun RecipeText(
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
+            Spacer(Modifier.height(MaterialTheme.spacing.medium))
+        }
+        recipe.adaptedFrom?.let {
+            AdaptedFromCredit(it, onOpenRecipe)
+            Spacer(Modifier.height(MaterialTheme.spacing.medium))
+        }
+        if (recipe.canBeCopied()) {
+            CopyBar(state.copy, copy)
             Spacer(Modifier.height(MaterialTheme.spacing.medium))
         }
         if (state.availableLanguages.size > 1) {

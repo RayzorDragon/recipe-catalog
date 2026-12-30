@@ -441,6 +441,22 @@
     </plurals>
     <!-- Top of a recipe, the name its cook chose to show others, “By Chef Ana”. %1$s is that name. -->
     <string name="recipe_owner_name">By %1$s</string>
+    <!-- Top of a recipe that its cook copied from someone else’s, “Adapted from Apple Pie by Chef Ana”. It’s a link to that recipe. %1$s is that recipe’s title, %2$s the name its cook chose to show others. -->
+    <string name="recipe_adapted_from_by">Adapted from %1$s by %2$s</string>
+    <!-- The same, when that cook hasn’t chosen a name. %1$s is that recipe’s title. -->
+    <string name="recipe_adapted_from">Adapted from %1$s</string>
+    <!-- The same, when that cook has deleted their account. %1$s is that recipe’s title. -->
+    <string name="recipe_adapted_from_former_member">Adapted from %1$s by a former member</string>
+    <!-- Button on someone else’s recipe. It makes one’s own copy, which can then be changed. -->
+    <string name="recipe_copy">Copy to my recipes</string>
+    <!-- Shown beside a spinner after tapping “Copy to my recipes”. It takes about a second. -->
+    <string name="recipe_copying">Copying…</string>
+    <!-- Shown after tapping “Copy to my recipes” while signed out. A “Sign in” button is below it. -->
+    <string name="recipe_copy_sign_in">Sign in to copy this recipe to your own.</string>
+    <!-- Shown when a recipe couldn’t be copied because of the connection. A “Retry” button is below it. -->
+    <string name="recipe_copy_error_network">Couldn’t reach the server to copy this recipe. Check your internet connection, then retry.</string>
+    <!-- Shown when a recipe couldn’t be copied because of a problem on the server. A “Retry” button is below it. -->
+    <string name="recipe_copy_error_server">This recipe couldn’t be copied. Try again in a moment.</string>
     <!-- Under a recipe’s title, “Serves 8 · 1 pie”. %1$s is “Serves 8”, %2$s is what the recipe makes. Usually stays the same in every language. -->
     <string name="recipe_serves_and_yield">%1$s · %2$s</string>
 

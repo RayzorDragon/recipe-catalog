@@ -62,6 +62,8 @@ class RecipeListViewModelTest {
 
         override suspend fun getTranslation(recipeId: String, language: String): TranslatedRecipe = error("The list doesn't translate recipes")
 
+        override suspend fun copyRecipe(id: String, key: SaveKey): Recipe = error("The list doesn't copy recipes")
+
         override suspend fun createRecipe(recipe: Recipe, key: SaveKey): Recipe = error("The list doesn't create recipes")
 
         override suspend fun updateRecipe(recipe: Recipe, key: SaveKey): Recipe = error("The list doesn't edit recipes")

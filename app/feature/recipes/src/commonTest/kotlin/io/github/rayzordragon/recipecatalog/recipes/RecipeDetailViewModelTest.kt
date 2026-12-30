@@ -29,6 +29,7 @@ import kotlin.test.AfterTest
 import kotlin.test.BeforeTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertNotEquals
 import kotlin.test.assertNull
 
 @OptIn(ExperimentalCoroutinesApi::class)
@@ -56,6 +57,14 @@ class RecipeDetailViewModelTest {
         override suspend fun getTranslation(recipeId: String, language: String): TranslatedRecipe {
             requestedTranslations += language
             return translation(recipeId, language)
+        }
+
+        val copyKeys = mutableListOf<SaveKey>()
+        var copy: suspend (id: String) -> Recipe = { error("No copy set up") }
+
+        override suspend fun copyRecipe(id: String, key: SaveKey): Recipe {
+            copyKeys += key
+            return copy(id)
         }
 
         override suspend fun createRecipe(recipe: Recipe, key: SaveKey): Recipe = error("The detail doesn't create recipes")
@@ -445,5 +454,106 @@ class RecipeDetailViewModelTest {
         advanceUntilIdle()
 
         assertEquals(listOf<Int?>(null), repository.requestedVersions)
+    }
+
+    // Copying someone else's recipe (RC-43).
+
+    @Test
+    fun copyRecipe_serverAnswers_showsProgressThenReportsTheCopyOnce() = runTest(dispatcher) {
+        val answer = CompletableDeferred<Recipe>()
+        val repository = FakeRepository { pancakes }.apply { copy = { answer.await() } }
+        val viewModel = viewModel("a", repository)
+        advanceUntilIdle()
+
+        viewModel.copyRecipe()
+        advanceUntilIdle()
+        val meanwhile = viewModel.success().copy
+        answer.complete(pancakes.copy(id = "mine"))
+        advanceUntilIdle()
+        val done = viewModel.success().copy
+        viewModel.copyOpened()
+
+        assertEquals(CopyState.InProgress, meanwhile)
+        assertEquals(CopyState.Copied("mine"), done)
+        assertEquals(CopyState.Idle, viewModel.success().copy)
+    }
+
+    @Test
+    fun copyRecipe_tappedTwice_asksOnce() = runTest(dispatcher) {
+        val repository = FakeRepository { pancakes }.apply { copy = { pancakes.copy(id = "mine") } }
+        val viewModel = viewModel("a", repository)
+        advanceUntilIdle()
+
+        viewModel.copyRecipe()
+        viewModel.copyRecipe()
+        advanceUntilIdle()
+
+        assertEquals(1, repository.copyKeys.size)
+    }
+
+    @Test
+    fun copyRecipe_failsThenRetried_sendsTheSameKeyUntilACopyIsMade() = runTest(dispatcher) {
+        val repository = FakeRepository { pancakes }.apply { copy = { throw DataException(DataError.Network) } }
+        val viewModel = viewModel("a", repository)
+        advanceUntilIdle()
+        viewModel.copyRecipe()
+        advanceUntilIdle()
+        val failed = viewModel.success().copy
+        repository.copy = { pancakes.copy(id = "mine") }
+
+        viewModel.copyRecipe()
+        advanceUntilIdle()
+        viewModel.copyOpened()
+        viewModel.copyRecipe()
+        advanceUntilIdle()
+
+        val (first, retry, another) = repository.copyKeys
+        assertEquals(CopyState.Failed(DataError.Network), failed)
+        assertEquals(first, retry)
+        assertNotEquals(first, another)
+    }
+
+    @Test
+    fun copyRecipe_signedOut_asksToSignInAndCanCopyAfterwards() = runTest(dispatcher) {
+        authService.result = { SignInResult.SignedIn(AuthUser("ada", "Ada", null)) }
+        val repository = FakeRepository { pancakes }.apply { copy = { throw DataException(DataError.Unauthorized) } }
+        val viewModel = viewModel("a", repository)
+        advanceUntilIdle()
+        viewModel.copyRecipe()
+        advanceUntilIdle()
+        val signedOut = viewModel.success().copy
+
+        authService.signIn(AuthProvider.Google)
+
+        assertEquals(CopyState.NeedsSignIn, signedOut)
+        assertEquals(CopyState.Idle, viewModel.success().copy)
+    }
+
+    @Test
+    fun copyRecipe_ownRecipeOrOlderVersion_doesNothing() = runTest(dispatcher) {
+        val repository = FakeRepository { pancakes.copy(canEdit = it == "own", newerVersion = if (it == "old") 2 else null) }
+        val viewModels = listOf("own", "old").map { viewModel(it, repository) }
+        advanceUntilIdle()
+
+        viewModels.forEach { it.copyRecipe() }
+        advanceUntilIdle()
+
+        assertEquals(emptyList(), repository.copyKeys)
+    }
+
+    @Test
+    fun observeUser_ownerSignsInAndOut_loadsTheRecipeAgainForThem() = runTest(dispatcher) {
+        authService.result = { SignInResult.SignedIn(AuthUser("ada", "Ada", null)) }
+        val repository = FakeRepository { pancakes.copy(canEdit = authService.currentUser() != null) }
+        val viewModel = viewModel("a", repository)
+        advanceUntilIdle()
+
+        authService.signIn(AuthProvider.Google)
+        advanceUntilIdle()
+        val signedIn = viewModel.success().recipe.canEdit
+        authService.signOut()
+        advanceUntilIdle()
+
+        assertEquals(true to false, signedIn to viewModel.success().recipe.canEdit)
     }
 }

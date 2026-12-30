@@ -80,14 +80,7 @@ internal fun TranslationBar(state: TranslationState, callbacks: TranslationCallb
         is TranslationState.Offered -> OutlinedButton(onClick = callbacks.onTranslate, modifier) {
             Text(stringResource(Res.string.recipe_translate, language))
         }
-        is TranslationState.InProgress -> Row(
-            modifier.semantics(mergeDescendants = true) { liveRegion = LiveRegionMode.Polite },
-            horizontalArrangement = Arrangement.spacedBy(MaterialTheme.spacing.medium),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            CircularProgressIndicator()
-            Text(stringResource(Res.string.recipe_translating, language), Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium)
-        }
+        is TranslationState.InProgress -> ProgressMessage(stringResource(Res.string.recipe_translating, language), modifier)
         is TranslationState.NeedsSignIn -> MessageWithButton(
             stringResource(Res.string.recipe_translate_sign_in),
             stringResource(Res.string.recipe_list_sign_in),
@@ -127,8 +120,22 @@ internal fun TranslationBar(state: TranslationState, callbacks: TranslationCallb
     }
 }
 
+/** A spinner beside [message], read out as one item when it appears. */
 @Composable
-private fun MessageWithButton(message: String, button: String?, onClick: () -> Unit, modifier: Modifier) {
+internal fun ProgressMessage(message: String, modifier: Modifier = Modifier) {
+    Row(
+        modifier.semantics(mergeDescendants = true) { liveRegion = LiveRegionMode.Polite },
+        horizontalArrangement = Arrangement.spacedBy(MaterialTheme.spacing.medium),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        CircularProgressIndicator()
+        Text(message, Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium)
+    }
+}
+
+/** [message], read out when it appears, with [button] under it unless that's null. */
+@Composable
+internal fun MessageWithButton(message: String, button: String?, onClick: () -> Unit, modifier: Modifier) {
     Column(modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(MaterialTheme.spacing.small)) {
         Text(message, Modifier.semantics { liveRegion = LiveRegionMode.Polite }, style = MaterialTheme.typography.bodyMedium)
         if (button != null) OutlinedButton(onClick = onClick) { Text(button) }

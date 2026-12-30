@@ -3,6 +3,7 @@ package io.github.rayzordragon.recipecatalog.recipes
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import io.github.rayzordragon.recipecatalog.Recipe
+import io.github.rayzordragon.recipecatalog.SaveKey
 import io.github.rayzordragon.recipecatalog.TranslatedRecipe
 import io.github.rayzordragon.recipecatalog.availableLanguages
 import io.github.rayzordragon.recipecatalog.data.DataError
@@ -10,6 +11,7 @@ import io.github.rayzordragon.recipecatalog.data.DataException
 import io.github.rayzordragon.recipecatalog.data.RecipeRepository
 import io.github.rayzordragon.recipecatalog.platform.AppLanguage
 import io.github.rayzordragon.recipecatalog.platform.AuthService
+import io.github.rayzordragon.recipecatalog.platform.AuthUser
 import io.github.rayzordragon.recipecatalog.platform.LanguageLabel
 import io.github.rayzordragon.recipecatalog.platform.LanguageNames
 import io.github.rayzordragon.recipecatalog.platform.label
@@ -22,6 +24,7 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlin.coroutines.cancellation.CancellationException
+import kotlin.uuid.Uuid
 
 /** What the recipe detail screen shows. */
 sealed interface RecipeDetailUiState {
@@ -34,7 +37,7 @@ sealed interface RecipeDetailUiState {
      * [availableLanguages] are all the languages it can be read in, its own
      * first (RC-74), without any the phone can't name. [translation] is about
      * reading it in the reader's own language (RC-76), or null when there's
-     * nothing to offer. [shown] and [shownLanguage] are what the screen
+     * nothing to offer. [copy] is where making the reader's own copy is (RC-43). [shown] and [shownLanguage] are what the screen
      * shows: the translation once there is one, unless the reader chose the
      * original.
      */
@@ -44,6 +47,7 @@ sealed interface RecipeDetailUiState {
         val language: LanguageLabel? = null,
         val availableLanguages: List<LanguageLabel> = emptyList(),
         val translation: TranslationState? = null,
+        val copy: CopyState = CopyState.Idle,
     ) : RecipeDetailUiState {
         private val translated = (translation as? TranslationState.Ready)?.takeIf { !it.showingOriginal }?.text?.showIn(recipe)
         val shown: Recipe = translated ?: recipe
@@ -84,10 +88,11 @@ class RecipeDetailViewModel(
     private var loadJob: Job? = null
     private var translateJob: Job? = null
 
-    /** Back from signing in, the reader can ask for the translation again. */
-    private val userSubscription = authService.observeUser { user ->
-        if (user != null) updateTranslation { if (it is TranslationState.NeedsSignIn) TranslationState.Offered(it.language) else it }
-    }
+    /** The key of the next copy (RC-43): kept while tries fail, so a retry never makes a second copy. */
+    private var copyKey = newCopyKey()
+    private var userId = authService.currentUser()?.id
+
+    private val userSubscription = authService.observeUser(::userChanged)
 
     init {
         load()
@@ -132,6 +137,50 @@ class RecipeDetailViewModel(
                 }
             }
         }
+    }
+
+    /**
+     * Back from signing in, the reader can ask for the translation or the copy
+     * again. The recipe may turn out to be their own, so it's loaded again:
+     * only the server knows.
+     */
+    private fun userChanged(user: AuthUser?) {
+        if (user?.id == userId) return
+        userId = user?.id
+        if (user != null) {
+            updateTranslation { if (it is TranslationState.NeedsSignIn) TranslationState.Offered(it.language) else it }
+            updateCopy { if (it == CopyState.NeedsSignIn) CopyState.Idle else it }
+        }
+        viewModelScope.launch { refresh() }
+    }
+
+    /**
+     * Makes the reader's own copy of the recipe (RC-43). Once it's stored the
+     * state is [CopyState.Copied], and the app opens the copy.
+     */
+    fun copyRecipe() {
+        val state = _uiState.value as? RecipeDetailUiState.Success ?: return
+        if (!state.recipe.canBeCopied() || state.copy == CopyState.InProgress || state.copy is CopyState.Copied) return
+        updateCopy { CopyState.InProgress }
+        viewModelScope.launch {
+            try {
+                val copy = repository.copyRecipe(recipeId, copyKey)
+                copyKey = newCopyKey()
+                updateCopy { CopyState.Copied(copy.id) }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: DataException) {
+                val signedOut = e.error == DataError.Unauthorized && authService.currentUser() == null
+                updateCopy { if (signedOut) CopyState.NeedsSignIn else CopyState.Failed(e.error) }
+            }
+        }
+    }
+
+    /** The app has opened the copy; back here, the reader can make another. */
+    fun copyOpened() = updateCopy { if (it is CopyState.Copied) CopyState.Idle else it }
+
+    private fun updateCopy(change: (CopyState) -> CopyState) {
+        _uiState.update { state -> if (state is RecipeDetailUiState.Success) state.copy(copy = change(state.copy)) else state }
     }
 
     /** Switches between the original and the translation, once there is one (RC-79). */
@@ -226,3 +275,6 @@ class RecipeDetailViewModel(
         }
     }
 }
+
+/** Every try to make one copy sends the same attempt: there's no newer text that should win. */
+private fun newCopyKey() = SaveKey(Uuid.random().toString(), attempt = 1)

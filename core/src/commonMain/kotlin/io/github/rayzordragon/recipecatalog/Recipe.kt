@@ -147,6 +147,12 @@ data class Recipe(
      * who may be anyone.
      */
     val ownerName: String? = null,
+    /**
+     * The recipe this one was copied from (RC-43), or null when it isn't a
+     * copy. Set when the copy is made; the server fills it in where it does
+     * [ownerName] and ignores it when saving, so an edit can't remove it.
+     */
+    val adaptedFrom: AdaptedFrom? = null,
 ) {
     companion object {
         /** The language of recipes written before [language] existed. */
@@ -209,6 +215,22 @@ data class YieldParts(
 /** Another recipe, named by its [id] and [title], e.g. in [Recipe.usedIn] or [Recipe.relatedRecipes]. */
 @Serializable
 data class RecipeReference(val id: String, val title: String)
+
+/** Credit for the recipe another one was copied from ([Recipe.adaptedFrom], RC-43). */
+@Serializable
+data class AdaptedFrom(
+    /** The original's title when it was copied. */
+    val title: String,
+    /** The original, or null once it's deleted. */
+    val recipeId: String? = null,
+    /**
+     * The name the original's owner shows others now ([DisplayName]). Null
+     * when they show none, the original had no owner, or [formerMember].
+     */
+    val author: String? = null,
+    /** True once the original's owner has deleted their account. */
+    val formerMember: Boolean = false,
+)
 
 /** Credit for a recipe taken from elsewhere: a book, site or person. Any part may be missing. */
 @Serializable

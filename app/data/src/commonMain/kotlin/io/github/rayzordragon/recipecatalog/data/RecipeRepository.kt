@@ -86,6 +86,20 @@ interface RecipeRepository {
     suspend fun updateRecipe(recipe: Recipe, key: SaveKey): Recipe
 
     /**
+     * Adds a copy of recipe [id], as it is on the server now, as the signed-in
+     * user's own (RC-43). The copy credits the original ([Recipe.adaptedFrom])
+     * and has none of its photos. Returns the copy.
+     *
+     * Calling again with the same [key], after a failure that may have come too
+     * late to stop it, returns the copy that was made instead of making another.
+     *
+     * @throws DataException with [DataError.Unauthorized] when signed out,
+     *   [DataError.NotFound] if there's no such recipe any more, or another
+     *   [DataError] if the server can't be reached or fails.
+     */
+    suspend fun copyRecipe(id: String, key: SaveKey): Recipe
+
+    /**
      * Adds a photo to the signed-in user's recipe [recipeId], after the ones it
      * has (RC-50). [altText] describes it for screen readers. Returns the photo
      * as stored.
@@ -120,7 +134,7 @@ interface RecipeRepository {
     suspend fun getTranslation(recipeId: String, language: String): TranslatedRecipe
 
     /**
-     * Emits after this repository changed the recipes, such as [createRecipe] or [updateRecipe],
+     * Emits after this repository changed the recipes, such as [createRecipe], [copyRecipe] or [updateRecipe],
      * so screens showing them can load again.
      */
     val changes: Flow<Unit>
@@ -182,6 +196,17 @@ class KtorRecipeRepository(
         }.body()
         _changes.tryEmit(Unit)
         saved
+    }
+
+    override suspend fun copyRecipe(id: String, key: SaveKey): Recipe = runCatchingData {
+        val token = authService.idToken() ?: throw DataException(DataError.Unauthorized)
+        val copy: Recipe = client.post(apiUrl) {
+            url { appendEncodedPathSegments("recipes", id.encodeURLParameter(), "copy") }
+            bearerAuth(token)
+            saveKey(key)
+        }.body()
+        _changes.tryEmit(Unit)
+        copy
     }
 
     override suspend fun addPhoto(recipeId: String, jpeg: ByteArray, altText: String?, key: String): RecipeImage = runCatchingData {

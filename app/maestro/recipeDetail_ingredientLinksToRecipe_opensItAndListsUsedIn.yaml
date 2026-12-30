@@ -50,6 +50,7 @@ name: Recipe detail - ingredient links to recipe - opens it and lists used in
 - tapOn:
     text: "Back"
     label: "Go back"
+# The title, not a recipe: the list may still be scrolled down to Apple Pie.
 - assertVisible:
-    text: "Buttermilk Pancakes"
+    text: "Recipes"
     label: "Back went straight to the list"

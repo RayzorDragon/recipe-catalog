@@ -1,5 +1,6 @@
 package io.github.rayzordragon.recipecatalog.data
 
+import io.github.rayzordragon.recipecatalog.AdaptedFrom
 import io.github.rayzordragon.recipecatalog.Ingredient
 import io.github.rayzordragon.recipecatalog.MAX_RECIPE_IMAGES
 import io.github.rayzordragon.recipecatalog.Recipe
@@ -1295,5 +1296,129 @@ class PostgresRecipeRepositoryTest {
         val migrated = openDatabase(config).use { dataSource -> runBlocking { PostgresRecipeRepository(dataSource).all() } }
 
         assertEquals(expected, migrated.filter { it.id.startsWith("yield ") }.associate { it.yieldLabel to it.yieldParts })
+    }
+
+    // Copies (RC-43).
+
+    /** Like [withRepository], with the users' names and a way to run SQL for what no route does yet. */
+    private fun withCopies(block: suspend (RecipeRepository, UserRepository, sql: (String) -> Unit) -> Unit) {
+        val config = emptyDatabase()
+        openDatabase(config).use { dataSource ->
+            val sql = { statement: String ->
+                DriverManager.getConnection(config.url, config.user, config.password).use { it.createStatement().execute(statement) }
+                Unit
+            }
+            runBlocking { block(PostgresRecipeRepository(dataSource), PostgresUserRepository(dataSource), sql) }
+        }
+    }
+
+    private suspend fun RecipeRepository.copyOf(id: String, key: SaveKey? = null) =
+        checkNotNull(byId(checkNotNull(copy(id, ownerId = "bo", key))))
+
+    @Test
+    fun copy_everyField_isTheUsersOwnAndCreditsTheOriginal() = withCopies { recipes, users, _ ->
+        val related = RecipeReference(sampleRecipes.first().id, sampleRecipes.first().title)
+        val full = crust.copy(
+            ingredients = crust.ingredients + Ingredient("batter", recipeId = related.id, recipeVersion = 1),
+            yieldParts = YieldParts(1.0, "crust", "crusts"),
+            relatedRecipes = listOf(related),
+        )
+        users.saveDisplayName("ada", "Chef Ada")
+        recipes.save(full, ownerId = "ada")
+        recipes.addImage("crust", RecipeImage("photo"))
+        val before = recipes.byId("crust")
+
+        val copy = recipes.copyOf("crust")
+
+        assertEquals(full.copy(id = copy.id, adaptedFrom = AdaptedFrom("Pie Crust", "crust", "Chef Ada")), copy)
+        assertEquals(RecipeOwnership("bo"), recipes.ownership(copy.id))
+        assertEquals(before, recipes.byId("crust"))
+    }
+
+    @Test
+    fun copy_unknownRecipe_returnsNullAndAddsNothing() = withRepository { recipes ->
+        val id = recipes.copy("no-such-recipe", ownerId = "bo", key = null)
+
+        assertNull(id)
+        assertEquals(sampleRecipes.size, recipes.all().size)
+    }
+
+    @Test
+    fun copy_originalNeverHadAnOwner_creditsItsTitleOnly() = withRepository { recipes ->
+        val original = sampleRecipes.first()
+
+        val copy = recipes.copyOf(original.id)
+
+        assertEquals(AdaptedFrom(original.title, original.id), copy.adaptedFrom)
+    }
+
+    @Test
+    fun copy_sameKeyAtTheSameTime_addsOneCopy() = withRepository { recipes ->
+        val key = SaveKey("form", 1)
+
+        val ids = coroutineScope { List(4) { async { recipes.copy(sampleRecipes.first().id, "bo", key) } }.awaitAll() }
+
+        assertEquals(1, ids.distinct().size)
+        assertEquals(sampleRecipes.size + 1, recipes.all().size)
+        assertEquals(1, recipes.byId(ids.first()!!)?.version)
+    }
+
+    @Test
+    fun update_copyWithAnotherCredit_keepsTheRealOneInEveryVersion() = withRepository { recipes ->
+        recipes.save(crust, ownerId = "ada")
+        val copy = recipes.copyOf("crust")
+
+        recipes.update(copy.copy(title = "My Crust", adaptedFrom = AdaptedFrom("Made up")))
+
+        val credit = AdaptedFrom("Pie Crust", "crust")
+        assertEquals("My Crust" to credit, recipes.byId(copy.id)?.let { it.title to it.adaptedFrom })
+        assertEquals("Pie Crust" to credit, recipes.byId(copy.id, 1)?.let { it.title to it.adaptedFrom })
+    }
+
+    @Test
+    fun update_originalRenamedAfterTheCopy_leavesTheCopyAlone() = withRepository { recipes ->
+        recipes.save(crust, ownerId = "ada")
+        val copy = recipes.copyOf("crust")
+
+        recipes.update(butterCrust)
+
+        assertEquals(copy, recipes.byId(copy.id))
+    }
+
+    @Test
+    fun byId_authorChangesThenRemovesTheirName_showsTheNameTheyHaveNow() = withCopies { recipes, users, _ ->
+        users.saveDisplayName("ada", "Chef Ada")
+        recipes.save(crust, ownerId = "ada")
+        val copy = recipes.copyOf("crust")
+
+        users.saveDisplayName("ada", "Ada L.")
+        val renamed = recipes.byId(copy.id)?.adaptedFrom
+        users.saveDisplayName("ada", null)
+        val removed = recipes.byId(copy.id)?.adaptedFrom
+
+        assertEquals("Ada L.", renamed?.author)
+        assertEquals(AdaptedFrom("Pie Crust", "crust"), removed)
+    }
+
+    @Test
+    fun byId_originalDeleted_keepsTheTitleAndAuthorWithoutTheLink() = withCopies { recipes, users, sql ->
+        users.saveDisplayName("ada", "Chef Ada")
+        recipes.save(crust, ownerId = "ada")
+        val copy = recipes.copyOf("crust")
+
+        sql("DELETE FROM recipes WHERE id = 'crust'")
+
+        assertEquals(AdaptedFrom("Pie Crust", recipeId = null, author = "Chef Ada"), recipes.byId(copy.id)?.adaptedFrom)
+    }
+
+    @Test
+    fun byId_authorDeletedTheirAccount_saysFormerMember() = withCopies { recipes, users, sql ->
+        users.saveDisplayName("ada", "Chef Ada")
+        recipes.save(crust, ownerId = "ada")
+        val copy = recipes.copyOf("crust")
+
+        sql("UPDATE recipes SET adapted_from_owner_id = NULL, adapted_from_former_member = true WHERE adapted_from_owner_id = 'ada'")
+
+        assertEquals(AdaptedFrom("Pie Crust", "crust", author = null, formerMember = true), recipes.byId(copy.id)?.adaptedFrom)
     }
 }
