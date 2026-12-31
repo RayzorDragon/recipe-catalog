@@ -57,14 +57,20 @@ In [Apple Developer → Certificates, Identifiers & Profiles](https://developer.
    1. **Identifiers → Services IDs → +**, identifier
       `io.github.rayzordragon.recipecatalog.signin`. Tick **Sign in with Apple →
       Configure**: primary App ID as above; domain `<project-id>.firebaseapp.com`;
-      return URL `https://<project-id>.firebaseapp.com/__/auth/handler`
-      (`<project-id>` is in Firebase **Project settings**).
+      return URL `https://<project-id>.firebaseapp.com/__/auth/handler`.
+      `<project-id>` stands for the **Project ID** in Firebase **Project
+      settings → General**, not the project's name or number. The domain has no
+      `https://`; the return URL is also shown on Firebase's Apple provider
+      page. It's stored only after **Continue** and **Save** on the Services ID.
    2. **Keys → +**, tick **Sign in with Apple**, configure it with the App ID
       above, and download the `.p8` key. Note the Key ID. Apple lets you
       download it only once; keep it in your password manager, never in the repo.
+      This is a different key from the one for notifications (APNs).
 3. In Firebase, **Sign-in method → Add new provider → Apple**: turn it on, and
-   for Android fill in the Services ID, Team ID, Key ID and the contents of the
-   `.p8` key. **Save**.
+   for Android fill in the Services ID and, under **OAuth code flow**, the Team
+   ID, Key ID and the whole `.p8` file with its BEGIN and END lines. **Save**.
+   iPhones don't use these fields, so Apple sign-in can work there and still
+   fail on Android with "Code flow is not enabled for Apple".
 
 ## 5. CI
 
@@ -108,7 +114,16 @@ is missing". To build without the real project, run
   the simulator's **Settings**; otherwise Apple's sheet asks you to sign in
   there and the app shows "Couldn't sign in".
 - **Android emulator or phone:** Google shows the accounts on the device, or
-  offers to add one. Apple opens a Chrome tab and needs step 4.2.
+  offers to add one. Apple opens a Chrome tab and needs steps 4.2 and 4.3.
+  Changes to those need no new build. Both were checked on a real Samsung phone
+  with Android 17 (RC-115).
+- **Connecting an Android phone:** turn on **USB debugging** in **Developer
+  options** (tap **Build number** seven times to show them). On a Samsung,
+  **Auto Blocker** (**Security and privacy**) greys the switch out; turn it off
+  for the test and back on afterwards. A debug build looks for a local server,
+  so to use another one set `recipeCatalog.debugApiBaseUrl` in
+  `local.properties` (see
+  [push-notifications-setup.md](push-notifications-setup.md)).
 - **Offline:** turn off Wi-Fi and mobile data, then tap a sign-in button. The
   app says "No internet connection" (Google's own sheet may say so first).
 
