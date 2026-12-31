@@ -34,6 +34,25 @@ class RecipeCatalogThemeTest : ScreenTest() {
     }
 
     @Test
+    fun withFixedColorsOf_wallpaperScheme_changesOnlyErrorAndTertiary() {
+        val wallpaper = RecordedWallpaperSchemes.first().light
+
+        val colors = wallpaper.withFixedColorsOf(LightColors)
+
+        assertEquals(LightColors.error, colors.error)
+        assertEquals(LightColors.onError, colors.onError)
+        assertEquals(LightColors.errorContainer, colors.errorContainer)
+        assertEquals(LightColors.onErrorContainer, colors.onErrorContainer)
+        assertEquals(LightColors.tertiary, colors.tertiary)
+        assertEquals(LightColors.onTertiary, colors.onTertiary)
+        assertEquals(LightColors.tertiaryContainer, colors.tertiaryContainer)
+        assertEquals(LightColors.onTertiaryContainer, colors.onTertiaryContainer)
+        assertEquals(wallpaper.primary, colors.primary)
+        assertEquals(wallpaper.secondaryContainer, colors.secondaryContainer)
+        assertEquals(wallpaper.surface, colors.surface)
+    }
+
+    @Test
     fun recipeCatalogTheme_anyMode_providesSharedTypographyShapesAndSpacing() = runComposeUiTest {
         var typography: Typography? = null
         var shapes: Shapes? = null

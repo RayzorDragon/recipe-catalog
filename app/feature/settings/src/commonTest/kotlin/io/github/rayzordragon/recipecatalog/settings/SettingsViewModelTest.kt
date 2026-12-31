@@ -74,6 +74,30 @@ class SettingsViewModelTest {
     }
 
     @Test
+    fun setMatchWallpaper_on_savesAndShowsIt() = runTest {
+        val settings = FakeSettingsRepository()
+        val viewModel = settingsViewModel(settings)
+        val before = viewModel.uiState.first { it.themeMode != null }.matchWallpaper
+
+        viewModel.setMatchWallpaper(true)
+        advanceUntilIdle()
+
+        assertEquals(false, before)
+        assertEquals(true, settings.matchWallpaper.value)
+        assertEquals(true, viewModel.uiState.first { it.themeMode != null }.matchWallpaper)
+    }
+
+    @Test
+    fun setMatchWallpaper_saveFails_keepsTheSavedChoice() = runTest {
+        val viewModel = settingsViewModel(FakeSettingsRepository(failWrites = true, matchWallpaper = true))
+
+        viewModel.setMatchWallpaper(false)
+        advanceUntilIdle()
+
+        assertEquals(true, viewModel.uiState.first { it.themeMode != null }.matchWallpaper)
+    }
+
+    @Test
     fun uiState_oneLanguage_hidesTheLanguageSetting() = runTest {
         val viewModel = settingsViewModel(appLanguage = FakeAppLanguage(languages = listOf("en")))
 

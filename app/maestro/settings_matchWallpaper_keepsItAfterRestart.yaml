@@ -1,0 +1,79 @@
+# End-to-end flow (ADR 7): on Android, "Match my wallpaper" under Appearance is
+# off at first, changes the app's colors at once, in dark too, and is still on
+# after the app restarts (RC-63). The screenshots show the colors. iPhones have
+# no such colors, so there the flow checks that the switch isn't offered.
+# Needs dev Postgres and the server running; see README "End-to-end tests".
+# Android by default, iOS with -e APP_ID=io.github.rayzordragon.recipecatalog.RecipeCatalog
+appId: io.github.rayzordragon.recipecatalog
+name: Settings - match my wallpaper - keeps it after a restart
+---
+- launchApp:
+    appId: ${APP_ID || 'io.github.rayzordragon.recipecatalog'}
+    clearState: true
+    permissions:
+      all: allow
+
+# Up to 60 s: a cold launch on a busy CI runner can be slow (RC-119). The
+# wait ends as soon as the list appears.
+- extendedWaitUntil:
+    visible: "Buttermilk Pancakes"
+    timeout: 60000
+    label: "List shows the recipes from the server"
+
+- tapOn:
+    text: "Settings"
+    index: 0
+    label: "Open Settings"
+- assertVisible: "Appearance"
+
+- runFlow:
+    when:
+      platform: iOS
+    commands:
+      - assertNotVisible: "Match my wallpaper.*"
+
+- runFlow:
+    when:
+      platform: Android
+    commands:
+      - scrollUntilVisible:
+          element: "Match my wallpaper"
+      - runFlow:
+          file: subflows/assertSwitch.yaml
+          env:
+            SWITCH: "Match my wallpaper"
+            ON: "false"
+      - takeScreenshot: wallpaperOff
+      - tapOn:
+          text: "Match my wallpaper"
+          label: "Turn it on"
+      - runFlow:
+          file: subflows/assertSwitch.yaml
+          env:
+            SWITCH: "Match my wallpaper"
+            ON: "true"
+      - takeScreenshot: wallpaperOn
+      - tapOn:
+          text: "Dark"
+          label: "Choose Dark"
+      - takeScreenshot: wallpaperOnDark
+
+      # Restart without clearing data: the choice must have been saved.
+      - stopApp
+      - launchApp
+      - extendedWaitUntil:
+          visible: "Buttermilk Pancakes"
+          timeout: 60000
+          label: "List shows again after the restart"
+      - takeScreenshot: wallpaperListDark
+      - tapOn:
+          text: "Settings"
+          index: 0
+          label: "Open Settings again"
+      - scrollUntilVisible:
+          element: "Match my wallpaper"
+      - runFlow:
+          file: subflows/assertSwitch.yaml
+          env:
+            SWITCH: "Match my wallpaper"
+            ON: "true"

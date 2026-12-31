@@ -96,10 +96,12 @@ fun App(
         SyncPush()
         // The app root may read a repository directly: it knows every package (ADR 3).
         // Null until the settings file is read, a moment after launch.
-        val themeMode by koinInject<SettingsRepository>().themeMode.collectAsStateWithLifecycle(null)
+        val settings = koinInject<SettingsRepository>()
+        val themeMode by settings.themeMode.collectAsStateWithLifecycle(null)
+        val matchWallpaper by settings.matchWallpaper.collectAsStateWithLifecycle(null)
         val darkTheme = isDarkTheme(themeMode ?: ThemeMode.SYSTEM, systemDark = isSystemInDarkTheme())
         themeMode?.let { SystemBarsAppearance(darkTheme = darkTheme, followSystem = it == ThemeMode.SYSTEM) }
-        AppContent(darkTheme, themeKnown = themeMode != null) {
+        AppContent(darkTheme, themeKnown = themeMode != null && matchWallpaper != null, matchWallpaper = matchWallpaper == true) {
             CompositionLocalProvider(LocalNumberFormat provides numberFormat) { AppNavigation(push.recipeToOpen) }
         }
     }
@@ -126,13 +128,14 @@ private fun SyncPush() {
 }
 
 /**
- * [content] in the app's theme. Until the user's choice is known
+ * [content] in the app's theme. Until the user's choices are known
  * ([themeKnown]) it shows only the background, like the launch screen before
  * it, so the app never draws its first screen in the wrong theme (RC-61).
+ * [matchWallpaper] uses the wallpaper's colors where the phone has them (RC-63).
  */
 @Composable
-internal fun AppContent(darkTheme: Boolean, themeKnown: Boolean, content: @Composable () -> Unit) {
-    RecipeCatalogTheme(darkTheme = darkTheme) {
+internal fun AppContent(darkTheme: Boolean, themeKnown: Boolean, matchWallpaper: Boolean = false, content: @Composable () -> Unit) {
+    RecipeCatalogTheme(darkTheme = darkTheme, matchWallpaper = matchWallpaper) {
         if (themeKnown) {
             content()
         } else {

@@ -570,6 +570,11 @@
       "text": "I-edit ang recipe",
       "status": "needs review"
     },
+    "recipes/recipe_detail_share": {
+      "english": "Share recipe",
+      "text": "I-share ang recipe",
+      "status": "needs review"
+    },
     "recipes/new_recipe_save": {
       "english": "Save",
       "text": "I-save",
@@ -1875,9 +1880,14 @@
       "text": "Subukan ulit",
       "status": "needs review"
     },
-    "recipes/recipe_detail_share": {
-      "english": "Share recipe",
-      "text": "I-share ang recipe",
+    "settings/settings_match_wallpaper": {
+      "english": "Match my wallpaper",
+      "text": "Itugma sa wallpaper ko",
+      "status": "needs review"
+    },
+    "settings/settings_match_wallpaper_hint": {
+      "english": "Uses colors from your phone’s wallpaper instead of the app’s own",
+      "text": "Gagamitin ang mga kulay ng wallpaper ng phone mo sa halip na ang sariling kulay ng app",
       "status": "needs review"
     }
   }

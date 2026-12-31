@@ -18,6 +18,13 @@
     <!-- Settings: choice under “Appearance” for dark colors. -->
     <string name="settings_theme_dark">Dark</string>
 
+    <!-- Wallpaper colors (RC-63), only on Android 12 and later -->
+
+    <!-- Settings: name of a switch under “Appearance”, below the choice of light or dark. Only on Android. The hint below it says what it does. -->
+    <string name="settings_match_wallpaper">Match my wallpaper</string>
+    <!-- Settings: hint under the switch “Match my wallpaper”. While it’s off, the app shows its own colors. -->
+    <string name="settings_match_wallpaper_hint">Uses colors from your phone’s wallpaper instead of the app’s own</string>
+
     <!-- App language, shown once the app has a second one (RC-66); iOS and Android 13+ open the phone’s settings -->
 
     <!-- Settings: heading above the choice of the app’s language. -->

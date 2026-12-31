@@ -40,6 +40,8 @@ import recipecatalog.app.feature.settings.generated.resources.settings_language_
 import recipecatalog.app.feature.settings.generated.resources.settings_language_open_hint
 import recipecatalog.app.feature.settings.generated.resources.settings_language_open_steps
 import recipecatalog.app.feature.settings.generated.resources.settings_language_phone
+import recipecatalog.app.feature.settings.generated.resources.settings_match_wallpaper
+import recipecatalog.app.feature.settings.generated.resources.settings_match_wallpaper_hint
 import recipecatalog.app.feature.settings.generated.resources.settings_notifications_blocked
 import recipecatalog.app.feature.settings.generated.resources.settings_notifications_open_phone
 import recipecatalog.app.feature.settings.generated.resources.settings_notifications_signed_out
@@ -215,6 +217,64 @@ class SettingsScreenTest : ScreenTest() {
     fun languagePicker_longerText_textFits() = runComposeUiTest {
         val screen = setContentInLongerText {
             SettingsScreen(SettingsUiState(ThemeMode.SYSTEM, LanguageSetting.Picker(languages, "es")), onBack = {})
+        }
+
+        screen.assertTextFits()
+    }
+
+    // Wallpaper colors (RC-63).
+
+    @Test
+    fun wallpaperSwitch_phoneHasNoSuchColors_isNotShownEvenWhenOn() = runComposeUiTest {
+        setContent {
+            SettingsScreen(SettingsUiState(ThemeMode.SYSTEM, matchWallpaper = true), onBack = {}, offersWallpaperColors = false)
+        }
+
+        onNodeWithText(getString(Res.string.settings_match_wallpaper)).assertDoesNotExist()
+    }
+
+    @Test
+    fun wallpaperSwitch_tapped_reportsTheNewChoice() = runComposeUiTest {
+        val changes = mutableListOf<Boolean>()
+        setContent {
+            SettingsScreen(
+                SettingsUiState(ThemeMode.SYSTEM),
+                onBack = {},
+                offersWallpaperColors = true,
+                onMatchWallpaperChange = { changes += it },
+            )
+        }
+
+        onNodeWithText(getString(Res.string.settings_match_wallpaper)).performScrollTo().assertIsOff().performClick()
+
+        assertEquals(listOf(true), changes)
+        onNodeWithText(getString(Res.string.settings_match_wallpaper_hint)).assertExists()
+    }
+
+    @Test
+    fun wallpaperSwitch_savedAsOn_isOn() = runComposeUiTest {
+        setContent {
+            SettingsScreen(SettingsUiState(ThemeMode.SYSTEM, matchWallpaper = true), onBack = {}, offersWallpaperColors = true)
+        }
+
+        onNodeWithText(getString(Res.string.settings_match_wallpaper)).assertIsOn()
+    }
+
+    @Test
+    fun wallpaperSwitch_textAt200Percent_cutsNoTextOff() = runComposeUiTest {
+        setContent {
+            AtTextScale(LARGEST_SUPPORTED_TEXT_SCALE) {
+                SettingsScreen(SettingsUiState(ThemeMode.SYSTEM), onBack = {}, offersWallpaperColors = true)
+            }
+        }
+
+        assertNoTextCutOff()
+    }
+
+    @Test
+    fun wallpaperSwitch_longerText_textFits() = runComposeUiTest {
+        val screen = setContentInLongerText {
+            SettingsScreen(SettingsUiState(ThemeMode.SYSTEM), onBack = {}, offersWallpaperColors = true)
         }
 
         screen.assertTextFits()

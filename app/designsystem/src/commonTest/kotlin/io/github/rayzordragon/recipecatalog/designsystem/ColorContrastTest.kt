@@ -10,7 +10,7 @@ import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 
 /**
- * WCAG AA contrast for both color schemes (RC-59): 4.5:1 for text, 3:1 for
+ * WCAG AA contrast for both color schemes, and for wallpaper colors (RC-59): 4.5:1 for text, 3:1 for
  * large text, icons and the borders that show a control's shape. The pairs are
  * the ones Material components and our screens put together. If one is too low
  * after a color change, fix the palette in design/colors (RC-109).
@@ -45,12 +45,35 @@ class ColorContrastTest {
         assertEquals(emptyList(), tooLow)
     }
 
+    // Wallpaper colors with the brand's error and allergen colors laid over them (RC-63).
+
+    @Test
+    fun textColors_wallpaperSchemes_reachFourAndAHalfToOne() {
+        val tooLow = wallpaperSchemes().mapValues { (_, scheme) -> below(TEXT_MINIMUM, textPairs(scheme)) }
+
+        assertEquals(emptyMap(), tooLow.filterValues { it.isNotEmpty() })
+    }
+
+    @Test
+    fun iconAndBorderColors_wallpaperSchemes_reachThreeToOne() {
+        val tooLow = wallpaperSchemes().mapValues { (_, scheme) -> below(LARGE_MINIMUM, graphicPairs(scheme)) }
+
+        assertEquals(emptyMap(), tooLow.filterValues { it.isNotEmpty() })
+    }
+
     @Test
     fun contrastRatio_blackOnWhite_isTwentyOneToOne() {
         val ratio = contrastRatio(Color.Black, Color.White)
 
         assertTrue(ratio in 20.99..21.01, "was $ratio")
     }
+
+    private fun wallpaperSchemes(): Map<String, ColorScheme> = RecordedWallpaperSchemes.flatMap {
+        listOf(
+            "${it.name}, light" to it.light.withFixedColorsOf(LightColors),
+            "${it.name}, dark" to it.dark.withFixedColorsOf(DarkColors),
+        )
+    }.toMap()
 
     private class ColorPair(val name: String, val foreground: Color, val background: Color)
 
