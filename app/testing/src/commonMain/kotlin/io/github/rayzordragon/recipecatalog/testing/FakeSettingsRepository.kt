@@ -9,6 +9,7 @@ import kotlinx.coroutines.flow.StateFlow
 class FakeSettingsRepository(
     mode: ThemeMode = ThemeMode.SYSTEM,
     var failWrites: Boolean = false,
+    matchWallpaper: Boolean = false,
 ) : SettingsRepository {
 
     private val state = MutableStateFlow(mode)
@@ -17,5 +18,13 @@ class FakeSettingsRepository(
     override suspend fun setThemeMode(mode: ThemeMode) {
         if (failWrites) throw IllegalStateException("disk full")
         state.value = mode
+    }
+
+    private val wallpaperState = MutableStateFlow(matchWallpaper)
+    override val matchWallpaper: StateFlow<Boolean> = wallpaperState
+
+    override suspend fun setMatchWallpaper(on: Boolean) {
+        if (failWrites) throw IllegalStateException("disk full")
+        wallpaperState.value = on
     }
 }

@@ -47,6 +47,8 @@ import recipecatalog.app.feature.settings.generated.resources.settings_language_
 import recipecatalog.app.feature.settings.generated.resources.settings_language_open_hint
 import recipecatalog.app.feature.settings.generated.resources.settings_language_open_steps
 import recipecatalog.app.feature.settings.generated.resources.settings_language_phone
+import recipecatalog.app.feature.settings.generated.resources.settings_match_wallpaper
+import recipecatalog.app.feature.settings.generated.resources.settings_match_wallpaper_hint
 import recipecatalog.app.feature.settings.generated.resources.settings_notifications
 import recipecatalog.app.feature.settings.generated.resources.settings_notifications_blocked
 import recipecatalog.app.feature.settings.generated.resources.settings_notifications_open_phone
@@ -60,7 +62,8 @@ import recipecatalog.app.feature.settings.generated.resources.settings_title
 
 /**
  * App settings. Appearance: follow the phone, or always light or dark
- * (RC-57). Language, once the app has more than one: opens the phone's
+ * (RC-57), and with [offersWallpaperColors] whether to take the colors from
+ * the wallpaper (RC-63). Language, once the app has more than one: opens the phone's
  * setting, or offers the languages on older Android (RC-66). Notifications:
  * which ones the signed-in user gets on this phone (RC-41) and by email (RC-42).
  */
@@ -69,7 +72,9 @@ import recipecatalog.app.feature.settings.generated.resources.settings_title
 fun SettingsScreen(
     uiState: SettingsUiState,
     onBack: () -> Unit,
+    offersWallpaperColors: Boolean = false,
     onThemeModeSelect: (ThemeMode) -> Unit = {},
+    onMatchWallpaperChange: (Boolean) -> Unit = {},
     onLanguageSelect: (tag: String?) -> Unit = {},
     onOpenLanguageSettings: () -> Unit = {},
     onRecipeUpdatesChange: (Boolean) -> Unit = {},
@@ -101,6 +106,14 @@ fun SettingsScreen(
                         onClick = { onThemeModeSelect(mode) },
                     )
                 }
+            }
+            if (offersWallpaperColors) {
+                SwitchRow(
+                    stringResource(Res.string.settings_match_wallpaper),
+                    stringResource(Res.string.settings_match_wallpaper_hint),
+                    checked = uiState.matchWallpaper,
+                    onChange = onMatchWallpaperChange,
+                )
             }
             uiState.language?.let { language ->
                 Spacer(Modifier.height(MaterialTheme.spacing.medium))

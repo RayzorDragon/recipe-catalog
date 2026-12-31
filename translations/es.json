@@ -570,6 +570,11 @@
       "text": "Editar receta",
       "status": "needs review"
     },
+    "recipes/recipe_detail_share": {
+      "english": "Share recipe",
+      "text": "Compartir receta",
+      "status": "needs review"
+    },
     "recipes/new_recipe_save": {
       "english": "Save",
       "text": "Guardar",
@@ -1875,9 +1880,14 @@
       "text": "Reintentar",
       "status": "needs review"
     },
-    "recipes/recipe_detail_share": {
-      "english": "Share recipe",
-      "text": "Compartir receta",
+    "settings/settings_match_wallpaper": {
+      "english": "Match my wallpaper",
+      "text": "Combinar con mi fondo de pantalla",
+      "status": "needs review"
+    },
+    "settings/settings_match_wallpaper_hint": {
+      "english": "Uses colors from your phone’s wallpaper instead of the app’s own",
+      "text": "Usa los colores del fondo de pantalla de tu teléfono en lugar de los de la app",
       "status": "needs review"
     }
   }

@@ -6,6 +6,7 @@ import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation3.runtime.EntryProviderScope
 import androidx.navigation3.runtime.NavKey
+import io.github.rayzordragon.recipecatalog.designsystem.wallpaperColorsAvailable
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.modules.PolymorphicModuleBuilder
 import kotlinx.serialization.modules.subclass
@@ -47,7 +48,9 @@ fun SettingsRoute(onBack: () -> Unit) {
     SettingsScreen(
         uiState = uiState,
         onBack = onBack,
+        offersWallpaperColors = wallpaperColorsAvailable(),
         onThemeModeSelect = viewModel::selectThemeMode,
+        onMatchWallpaperChange = viewModel::setMatchWallpaper,
         onLanguageSelect = viewModel::selectLanguage,
         onOpenLanguageSettings = viewModel::openLanguageSettings,
         onRecipeUpdatesChange = viewModel::setRecipeUpdates,

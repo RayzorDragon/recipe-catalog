@@ -34,11 +34,13 @@ import kotlin.coroutines.cancellation.CancellationException
  * @property themeMode the saved theme, or null until it has been read.
  * @property language how the app's language is changed, or null while there's only one.
  * @property notifications the notification choices, or null until they have been read.
+ * @property matchWallpaper whether the wallpaper's colors are chosen (RC-63), which the screen shows only on phones that have them.
  */
 data class SettingsUiState(
     val themeMode: ThemeMode? = null,
     val language: LanguageSetting? = null,
     val notifications: NotificationSetting? = null,
+    val matchWallpaper: Boolean = false,
 )
 
 /** Which notifications the signed-in user gets on this phone (RC-41). */
@@ -126,8 +128,8 @@ class SettingsViewModel(
     }
 
     val uiState: StateFlow<SettingsUiState> =
-        combine(settings.themeMode, appLanguage.chosen, notificationSetting) { mode, chosen, notifications ->
-            SettingsUiState(mode, languageSetting(chosen), notifications)
+        combine(settings.themeMode, settings.matchWallpaper, appLanguage.chosen, notificationSetting) { mode, wallpaper, chosen, notifications ->
+            SettingsUiState(mode, languageSetting(chosen), notifications, wallpaper)
         }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MILLIS), SettingsUiState())
 
@@ -151,6 +153,19 @@ class SettingsViewModel(
             } catch (e: Exception) {
                 // The file couldn't be written: the old choice stays selected,
                 // so the screen already shows what's saved.
+            }
+        }
+    }
+
+    /** Saves whether the app takes its colors from the wallpaper; it changes as soon as it's stored. */
+    fun setMatchWallpaper(on: Boolean) {
+        viewModelScope.launch {
+            try {
+                settings.setMatchWallpaper(on)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                // The file couldn't be written: the switch keeps showing what's saved.
             }
         }
     }

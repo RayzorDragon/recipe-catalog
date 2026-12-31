@@ -22,14 +22,19 @@ import androidx.compose.ui.unit.dp
  *
  * @param darkTheme which scheme to use. The app root passes the user's
  * System/Light/Dark choice (RC-57); the default follows the phone.
+ * @param matchWallpaper whether the user wants the wallpaper's colors (RC-63).
+ * Without them ([wallpaperColorsAvailable]) the brand colors are used anyway.
  */
 @Composable
 fun RecipeCatalogTheme(
     darkTheme: Boolean = isSystemInDarkTheme(),
+    matchWallpaper: Boolean = false,
     content: @Composable () -> Unit,
 ) {
+    val brandColors = if (darkTheme) DarkColors else LightColors
+    val wallpaperColors = if (matchWallpaper) wallpaperColorScheme(darkTheme) else null
     MaterialTheme(
-        colorScheme = if (darkTheme) DarkColors else LightColors,
+        colorScheme = wallpaperColors?.withFixedColorsOf(brandColors) ?: brandColors,
         typography = AppTypography,
         shapes = AppShapes,
     ) {
