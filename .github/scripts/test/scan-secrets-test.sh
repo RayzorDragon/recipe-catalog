@@ -56,6 +56,13 @@ check resendKey fail "the key is $resend for now" "$resend"
 claude="sk-ant-api03-$(random 93)AA"
 check claudeKey fail "ANTHROPIC_API_KEY=$claude" "$claude"
 
+password=$(random 24)
+check releaseKeystoreProperty fail "recipeCatalog.releaseKeystorePassword=$password" "$password"
+check releaseKeystoreVariable fail "export RELEASE_KEYSTORE_PASSWORD='$password'" "$password"
+check releaseKeystoreYaml fail "RELEASE_KEYSTORE_PASSWORD: $password" "$password"
+check releaseKeystoreDeclaration pass "val releaseKeystorePassword: String? = null"
+check releaseKeystorePlaceholder pass "recipeCatalog.releaseKeystorePassword=<the password>"
+
 key=$(random 64)
 check privateKey fail "-----BEGIN PRIVATE KEY-----
 $key
