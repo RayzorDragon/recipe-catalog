@@ -18,6 +18,7 @@ import io.github.rayzordragon.recipecatalog.routes.FirebaseAuthConfig
 import io.github.rayzordragon.recipecatalog.routes.RateLimitConfig
 import io.github.rayzordragon.recipecatalog.routes.installErrorResponses
 import io.github.rayzordragon.recipecatalog.routes.installFirebaseAuth
+import io.github.rayzordragon.recipecatalog.routes.installHttpsOnly
 import io.github.rayzordragon.recipecatalog.routes.installRateLimits
 import io.github.rayzordragon.recipecatalog.routes.installRequestLogging
 import io.github.rayzordragon.recipecatalog.routes.serverRoutes
@@ -93,6 +94,7 @@ fun Application.module(
         json()
     }
     installRequestLogging()
+    installHttpsOnly()
     installErrorResponses()
     installRateLimits(rateLimits)
     installFirebaseAuth(auth)

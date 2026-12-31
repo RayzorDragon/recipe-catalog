@@ -21,6 +21,17 @@ jobs:
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@v7
+        with:
+          # The secret scan reads every commit.
+          fetch-depth: 0
+
+      # First, so nothing else runs once a secret is found (RC-38).
+      - name: Scan for secrets
+        run: |
+          .github/scripts/install-gitleaks.sh
+          PATH="$HOME/.gitleaks:$PATH"
+          .github/scripts/test/scan-secrets-test.sh
+          .github/scripts/scan-secrets.sh
 
       # restart-jobs.yml only runs from main, so its scripts are checked here.
       - name: Test the restart scripts

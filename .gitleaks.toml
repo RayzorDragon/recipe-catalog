@@ -1,0 +1,19 @@
+# Rules for the secret scan in CI (.github/scripts/scan-secrets.sh, RC-38):
+# gitleaks' own, plus this project's secrets that those miss.
+title = "Recipe Catalog"
+
+[extend]
+useDefault = true
+
+[[rules]]
+id = "cloudflare-tunnel-token"
+description = "Cloudflare Tunnel token: anyone who has it can answer for the API"
+# Base64 of {"a":"<account>…, however the token is written down.
+regex = '''\beyJhIjoi[A-Za-z0-9+/]{80,}={0,2}'''
+keywords = ["eyJhIjoi"]
+
+[[rules]]
+id = "resend-api-key"
+description = "Resend API key: can send email from our domain"
+regex = '''\bre_[A-Za-z0-9]{6,12}_[A-Za-z0-9]{20,}\b'''
+keywords = ["re_"]

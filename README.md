@@ -121,6 +121,8 @@ docker build -t recipe-catalog-server server
 
 For the MVP the server runs on a Synology NAS, reachable only through a Cloudflare Tunnel, next to its PostgreSQL database: no open ports, no mounted folders, and a Docker network with no route out. The NAS pulls new images from GHCR on a schedule. The database is dumped nightly and copied off site, encrypted, by Synology Hyper Backup. Setup steps, including backups and the quarterly restore test, are in [`deploy/nas/README.md`](./deploy/nas/README.md). Because the server is stateless and configured by environment variables, the same image can move to Google Cloud Run later.
 
+Everything public goes over HTTPS: Cloudflare and the server both turn plain HTTP away, and release builds of the apps can't send it. CI scans every commit for secrets with [gitleaks](https://github.com/gitleaks/gitleaks); keys and passwords come from environment variables and git-ignored files.
+
 Debug builds of the apps talk to the local dev server. Release builds use the public address set in `gradle.properties` (Android) and `app/iosApp/Configuration/Config.xcconfig` (iOS).
 
 ### Run the tests
