@@ -25,3 +25,6 @@ description = "Password of the key that signs Android releases"
 regex = '''(?i)release_?keystore_?password["']?\s*[=:]\s*["']?([^\s"'<$]{6,})'''
 secretGroup = 1
 keywords = ["releasekeystorepassword", "release_keystore_password"]
+[[rules.allowlists]]
+description = "The variable's type in app/androidApp/build.gradle.kts"
+regexes = ['''^String\?$''']
