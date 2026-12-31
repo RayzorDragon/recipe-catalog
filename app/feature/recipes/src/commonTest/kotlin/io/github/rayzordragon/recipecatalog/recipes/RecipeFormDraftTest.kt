@@ -18,6 +18,7 @@ class RecipeFormDraftTest {
         details = RecipeDetailsDraft(notes = "Spicy", cook = DurationDraft("1", "x"), tags = listOf("soup"), tagInput = "win"),
         base = Recipe(id = "soup", title = "Soup", version = 2),
         saveKey = SaveKey("7d0f4c3e-2f43-4f7a-9d3b-0f6a5a1c9e21", 2),
+        dietaryLabels = listOf("vegan"),
     )
 
     @Test

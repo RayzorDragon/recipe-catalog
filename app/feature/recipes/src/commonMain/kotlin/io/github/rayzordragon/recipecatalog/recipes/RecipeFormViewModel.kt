@@ -3,6 +3,7 @@ package io.github.rayzordragon.recipecatalog.recipes
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import io.github.rayzordragon.recipecatalog.FieldError
+import io.github.rayzordragon.recipecatalog.Ingredient
 import io.github.rayzordragon.recipecatalog.LabelConflict
 import io.github.rayzordragon.recipecatalog.MAX_ALT_TEXT_LENGTH
 import io.github.rayzordragon.recipecatalog.MAX_RECIPE_IMAGES
@@ -11,6 +12,7 @@ import io.github.rayzordragon.recipecatalog.RecipeImage
 import io.github.rayzordragon.recipecatalog.RecipeImageArrangement
 import io.github.rayzordragon.recipecatalog.SaveKey
 import io.github.rayzordragon.recipecatalog.containedAllergens
+import io.github.rayzordragon.recipecatalog.inLabelOrder
 import io.github.rayzordragon.recipecatalog.labelConflicts
 import io.github.rayzordragon.recipecatalog.normalizeTag
 import io.github.rayzordragon.recipecatalog.data.DataError
@@ -74,6 +76,7 @@ enum class MissingField { Title, Servings, ServingsNotANumber, Ingredient, Step 
  *   into: the screen offers to split it into one step per line
  *   ([RecipeFormViewModel.splitStep]) or keep it as one
  *   ([RecipeFormViewModel.keepStepAsOne]). Editing that step drops the offer.
+ * @param dietaryLabels the codes of the recipe's dietary labels (RC-52), in the list's order.
  * @param details the optional details as typed (RC-49).
  * @param detailsExpanded true when the details section is open.
  * @param knownTags the tags already on recipes, to suggest while typing a tag;
@@ -118,6 +121,7 @@ data class RecipeFormUiState(
     val ingredients: List<IngredientDraft> = listOf(IngredientDraft(key = 0)),
     val steps: List<StepDraft> = listOf(StepDraft(key = 0)),
     val splitOffer: Long? = null,
+    val dietaryLabels: List<String> = emptyList(),
     val details: RecipeDetailsDraft = RecipeDetailsDraft(),
     val detailsExpanded: Boolean = false,
     val knownTags: List<String> = emptyList(),
@@ -149,7 +153,7 @@ data class RecipeFormUiState(
 ) {
     /** The form as typed, to keep on the device until it's saved. */
     val draft: RecipeFormDraft
-        get() = RecipeFormDraft(title, servings, languageTag, ingredients, steps, details, photos = photos)
+        get() = RecipeFormDraft(title, servings, languageTag, ingredients, steps, details, photos = photos, dietaryLabels = dietaryLabels)
 
     /** True when something was changed since the form opened or loaded. */
     val hasChanges: Boolean
@@ -166,6 +170,18 @@ data class RecipeFormUiState(
     /** The rows that are saved: all but the blank ones. */
     internal val sentIngredients: List<IngredientDraft> get() = ingredients.filterNot { it.isBlank }
     internal val sentSteps: List<StepDraft> get() = steps.filterNot { it.text.isBlank() }
+
+    /**
+     * The dietary labels the ingredients contradict right now (RC-52): the form
+     * warns about them while typing, which doesn't stop the recipe from saving.
+     */
+    val currentLabelConflicts: List<LabelConflict>
+        get() = Recipe(
+            id = "",
+            title = "",
+            ingredients = sentIngredients.map { Ingredient(it.name, allergens = it.allergens, linkedAllergens = it.linkedAllergens) },
+            dietaryLabels = dietaryLabels,
+        ).labelConflicts()
 
     /** What still needs filling in before Save is allowed. */
     val missing: Set<MissingField>
@@ -190,7 +206,7 @@ data class RecipeFormUiState(
 }
 
 /** The fields of an ingredient row. */
-enum class IngredientPart { Name, Quantity, Unit, Note, Link }
+enum class IngredientPart { Name, Quantity, Unit, Note, Link, Allergens }
 
 /** A place on the form where a server error can show. */
 sealed interface FormField {
@@ -198,6 +214,7 @@ sealed interface FormField {
     data object Servings : FormField
     data object Language : FormField
     data object Ingredients : FormField
+    data object DietaryLabels : FormField
     data object Steps : FormField
 
     /** One field of the ingredient row with this [IngredientDraft.key]. */
@@ -359,6 +376,7 @@ class RecipeFormViewModel(
                 language = languageNames.label(draft.languageTag),
                 ingredients = draft.ingredients.ifEmpty { listOf(IngredientDraft(nextKey++)) },
                 steps = draft.steps.ifEmpty { listOf(StepDraft(nextStepKey++)) },
+                dietaryLabels = draft.dietaryLabels ?: it.dietaryLabels,
                 details = draft.details,
                 detailsExpanded = it.detailsExpanded || !draft.details.isEmpty,
                 photos = photos ?: it.photos,
@@ -467,6 +485,7 @@ class RecipeFormViewModel(
                 ingredients = ingredients.ifEmpty { listOf(IngredientDraft(0)) },
                 steps = steps.ifEmpty { listOf(StepDraft(0)) },
                 splitOffer = null,
+                dietaryLabels = recipe.dietaryLabels,
                 details = details,
                 detailsExpanded = !details.isEmpty,
                 serverErrors = emptyMap(),
@@ -510,6 +529,15 @@ class RecipeFormViewModel(
     fun setIngredientUnit(key: Long, unit: String?) = editIngredient(key, IngredientPart.Unit) { copy(unit = unit) }
 
     fun setIngredientNote(key: Long, note: String) = editIngredient(key, IngredientPart.Note) { copy(note = note) }
+
+    /** Flags the row with an allergen, an [io.github.rayzordragon.recipecatalog.Allergen.code], or takes the flag off (RC-52). */
+    fun toggleIngredientAllergen(key: Long, code: String) =
+        editIngredient(key, IngredientPart.Allergens) { withAllergenToggled(code) }
+
+    /** Gives the recipe a dietary label, a [io.github.rayzordragon.recipecatalog.DietaryLabel.code], or takes it off (RC-52). */
+    fun toggleDietaryLabel(code: String) = edit(FormField.DietaryLabels) {
+        copy(dietaryLabels = (if (code in dietaryLabels) dietaryLabels - code else dietaryLabels + code).inLabelOrder())
+    }
 
     /** Opens the picker for the recipe this row is made from (RC-121), and loads the recipes again: they may have changed. */
     fun openLinkPicker(key: Long) {
@@ -763,7 +791,7 @@ class RecipeFormViewModel(
     fun save() {
         val state = _uiState.value
         if (!state.canSave) return
-        val conflicts = state.toRecipe().labelConflicts()
+        val conflicts = state.currentLabelConflicts
         if (conflicts.isEmpty()) send() else _uiState.update { it.copy(labelConflicts = conflicts) }
     }
 
@@ -784,6 +812,7 @@ class RecipeFormViewModel(
             steps = sentSteps.map { it.text.trim() },
             servings = servings.trim().toInt(),
             language = languageTag,
+            dietaryLabels = dietaryLabels,
         )
 
     private fun send() {
@@ -1074,6 +1103,7 @@ private fun fieldOf(error: FieldError, keys: RowKeys): FormField? {
             "unit" -> IngredientPart.Unit
             "note" -> IngredientPart.Note
             "recipeId", "recipeVersion" -> IngredientPart.Link
+            "allergens" -> IngredientPart.Allergens
             else -> IngredientPart.Name
         }
         return FormField.Ingredient(key, part)
@@ -1090,6 +1120,7 @@ private fun fieldOf(error: FieldError, keys: RowKeys): FormField? {
         "servings" -> FormField.Servings
         "language" -> FormField.Language
         "ingredients" -> FormField.Ingredients
+        "dietaryLabels" -> FormField.DietaryLabels
         "steps" -> FormField.Steps
         "notes" -> FormField.Notes
         "source" -> FormField.Source

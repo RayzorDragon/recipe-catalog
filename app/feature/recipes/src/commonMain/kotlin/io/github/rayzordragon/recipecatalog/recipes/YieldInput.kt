@@ -46,7 +46,7 @@ fun SplitYield.withOtherForm(other: String): YieldParts {
 
 /** The other form suggested for this yield's item in a recipe in [language]: empty unless that's English. */
 fun SplitYield.suggestedOtherForm(language: String): String = when {
-    !language.substringBefore('-').equals("en", ignoreCase = true) -> ""
+    !isEnglish(language) -> ""
     isPlural -> englishSingular(item)
     else -> englishPlural(item)
 }

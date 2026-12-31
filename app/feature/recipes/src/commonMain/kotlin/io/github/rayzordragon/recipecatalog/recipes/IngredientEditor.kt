@@ -45,6 +45,7 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import io.github.rayzordragon.recipecatalog.FieldError
 import io.github.rayzordragon.recipecatalog.IngredientUnit
+import io.github.rayzordragon.recipecatalog.Recipe
 import io.github.rayzordragon.recipecatalog.designsystem.FieldPair
 import io.github.rayzordragon.recipecatalog.designsystem.PairedField
 import io.github.rayzordragon.recipecatalog.designsystem.spacing
@@ -93,6 +94,8 @@ class IngredientEditorCallbacks(
     val onLink: (key: Long) -> Unit = {},
     val onUnlink: (key: Long) -> Unit = {},
     val onKeepVersion: (key: Long, keep: Boolean) -> Unit = { _, _ -> },
+    /** An allergen, an `Allergen` code, was tapped: flags it, or takes the flag off (RC-52). */
+    val onAllergenClick: (key: Long, code: String) -> Unit = { _, _ -> },
     val onRemove: (key: Long) -> Unit = {},
     val onMove: (from: Int, to: Int) -> Unit = { _, _ -> },
 )
@@ -104,8 +107,10 @@ class IngredientEditorCallbacks(
  * "Move down" actions on the name field instead, and every field says which
  * ingredient it belongs to. An ingredient can be made from another recipe
  * (RC-121): a button picks it, and a linked row names it, with a button to
- * remove the link and a switch to stay on its version (RC-120).
+ * remove the link and a switch to stay on its version (RC-120). Each row can
+ * be flagged with allergens ([IngredientAllergens], RC-52).
  *
+ * @param languageTag the recipe's language: allergens are suggested when it's English.
  * @param linkedTitles the titles of recipes by id, to name the linked ones.
  * @param thousandsMark the phone's mark between thousands, to read typed amounts with (RC-123).
  * @param showRequired says the first row needs filling in: the form has no ingredient yet.
@@ -116,6 +121,7 @@ fun IngredientEditor(
     serverErrors: Map<FormField, FieldError>,
     showRequired: Boolean,
     callbacks: IngredientEditorCallbacks,
+    languageTag: String = Recipe.DEFAULT_LANGUAGE,
     linkedTitles: Map<String, String> = emptyMap(),
     thousandsMark: Char? = null,
 ) {
@@ -139,6 +145,7 @@ fun IngredientEditor(
                         }
                         IngredientFields(
                             draft = draft,
+                            suggestedAllergens = remember(draft, languageTag) { draft.suggestedAllergens(languageTag) },
                             problem = draft.problem(thousandsMark),
                             index = index,
                             count = ingredients.size,
@@ -159,6 +166,7 @@ fun IngredientEditor(
 @Composable
 private fun IngredientFields(
     draft: IngredientDraft,
+    suggestedAllergens: List<String>,
     problem: IngredientProblem?,
     index: Int,
     count: Int,
@@ -231,6 +239,13 @@ private fun IngredientFields(
             verticalArrangement = Arrangement.spacedBy(MaterialTheme.spacing.small),
         ) {
             IngredientLink(draft, number, linkedTitle, error(IngredientPart.Link), callbacks)
+        }
+        Column(
+            Modifier.formField(FormField.Ingredient(draft.key, IngredientPart.Allergens)),
+            verticalArrangement = Arrangement.spacedBy(MaterialTheme.spacing.small),
+        ) {
+            IngredientAllergens(draft, number, suggestedAllergens, onAllergenClick = { callbacks.onAllergenClick(draft.key, it) })
+            error(IngredientPart.Allergens)?.let { ErrorText(it) }
         }
     }
 }

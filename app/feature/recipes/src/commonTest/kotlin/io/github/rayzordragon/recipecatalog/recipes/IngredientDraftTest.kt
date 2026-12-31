@@ -80,4 +80,51 @@ class IngredientDraftTest {
 
         assertEquals(0.333, ingredient.quantity)
     }
+
+    // Allergens (RC-52).
+
+    @Test
+    fun suggestedAllergens_englishRecipe_suggestsWhatTheNameSays() {
+        val butter = IngredientDraft(key = 0, name = "butter")
+
+        val suggested = butter.suggestedAllergens("en-US")
+
+        assertEquals(listOf("milk"), suggested)
+    }
+
+    @Test
+    fun suggestedAllergens_otherLanguage_suggestsNothing() {
+        val butter = IngredientDraft(key = 0, name = "butter")
+
+        val suggested = butter.suggestedAllergens("de")
+
+        assertEquals(emptyList(), suggested)
+    }
+
+    @Test
+    fun suggestedAllergens_flaggedOrInTheLinkedRecipe_leavesThoseOut() {
+        val draft = IngredientDraft(key = 0, name = "egg noodles with butter", allergens = listOf("milk"), linkedAllergens = listOf("eggs"))
+
+        val suggested = draft.suggestedAllergens("en")
+
+        assertEquals(listOf("wheat"), suggested)
+    }
+
+    @Test
+    fun withAllergenToggled_secondAllergen_keepsTheListsOrder() {
+        val draft = IngredientDraft(key = 0, name = "pancake", allergens = listOf("wheat"))
+
+        val toggled = draft.withAllergenToggled("milk")
+
+        assertEquals(listOf("milk", "wheat"), toggled.allergens)
+    }
+
+    @Test
+    fun problem_onlyAnAllergen_isAMissingName() {
+        val draft = IngredientDraft(key = 0, allergens = listOf("milk"))
+
+        val problem = draft.problem(thousandsMark = ',')
+
+        assertEquals(IngredientProblem.NameMissing, problem)
+    }
 }

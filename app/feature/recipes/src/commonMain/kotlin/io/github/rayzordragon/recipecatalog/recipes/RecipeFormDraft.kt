@@ -18,6 +18,8 @@ import kotlinx.serialization.json.Json
  *   before it existed.
  * @param photos the photo rows (RC-50). Null in drafts from before the form
  *   had them, which leaves the recipe's photos as they are.
+ * @param dietaryLabels the labels' codes (RC-52). Null in drafts from before
+ *   the form had them, which leaves the recipe's labels as they are.
  */
 @Serializable
 data class RecipeFormDraft(
@@ -30,6 +32,7 @@ data class RecipeFormDraft(
     val base: Recipe? = null,
     val saveKey: SaveKey? = null,
     val photos: List<PhotoDraft>? = null,
+    val dietaryLabels: List<String>? = null,
 ) {
     /**
      * What the form would save, ignoring what doesn't change it: row keys and
@@ -44,6 +47,7 @@ data class RecipeFormDraft(
             steps = steps.map { it.text }.filter { it.isNotBlank() },
             details = details.copy(equipment = details.sentEquipment.map { it.copy(key = 0) }),
             photos = photos.orEmpty().map(PhotoDraft::content),
+            dietaryLabels = dietaryLabels.orEmpty(),
         )
 
     fun encode(): String = json.encodeToString(this)
@@ -71,4 +75,5 @@ data class FormContent(
     val steps: List<String>,
     val details: RecipeDetailsDraft,
     val photos: List<PhotoContent> = emptyList(),
+    val dietaryLabels: List<String> = emptyList(),
 )

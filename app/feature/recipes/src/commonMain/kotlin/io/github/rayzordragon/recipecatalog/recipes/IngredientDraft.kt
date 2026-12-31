@@ -1,12 +1,14 @@
 package io.github.rayzordragon.recipecatalog.recipes
 
+import io.github.rayzordragon.recipecatalog.Allergen
 import io.github.rayzordragon.recipecatalog.Ingredient
+import io.github.rayzordragon.recipecatalog.inAllergenOrder
 import io.github.rayzordragon.recipecatalog.platform.NumberFormat
 import kotlinx.serialization.Serializable
 
 /** Why an ingredient row can't be saved yet (RC-47). */
 enum class IngredientProblem {
-    /** It has an amount, unit, note or linked recipe but no name. */
+    /** It has an amount, unit, note, linked recipe or allergen but no name. */
     NameMissing,
 
     /** The amount isn't one, such as "a few" or "0". */
@@ -27,7 +29,7 @@ enum class IngredientProblem {
  * @param keepVersion true when the link stays on one version of that recipe, false when it follows the latest (RC-120).
  * @param recipeVersion the version it stays on; null with [keepVersion] until saving picks the latest one.
  * @param newerRecipeVersion that recipe's latest version when it was loaded, if [recipeVersion] is an older one.
- * @param allergens the ingredient's allergen codes (RC-31), kept as they were; the form can't change them yet (RC-52).
+ * @param allergens the ingredient's allergen codes (RC-31) that the cook flagged (RC-52), in the list's order.
  * @param linkedAllergens the linked recipe's, to warn about labels they contradict.
  * @param loaded the stored amount, when the row was loaded from a recipe ([from], RC-46).
  */
@@ -50,9 +52,21 @@ data class IngredientDraft(
     fun linkedTo(recipeId: String?, allergens: List<String>) =
         copy(recipeId = recipeId, keepVersion = false, recipeVersion = null, newerRecipeVersion = null, linkedAllergens = allergens)
 
-    /** Nothing typed or linked: the row is left out when saving. */
+    /** This row with the allergen [code] flagged, or no longer flagged if it was (RC-52). */
+    fun withAllergenToggled(code: String) =
+        copy(allergens = (if (code in allergens) allergens - code else allergens + code).inAllergenOrder())
+
+    /**
+     * Codes of allergens the name suggests, for a recipe in [language] (RC-52):
+     * none unless that's English, and none that the row or its linked recipe
+     * already has. They count for nothing until the cook flags them.
+     */
+    fun suggestedAllergens(language: String): List<String> =
+        if (isEnglish(language)) suggestAllergens(name).map(Allergen::code) - (allergens + linkedAllergens).toSet() else emptyList()
+
+    /** Nothing typed, linked or flagged: the row is left out when saving. */
     val isBlank: Boolean
-        get() = name.isBlank() && quantity.isBlank() && unit == null && note.isBlank() && recipeId == null
+        get() = name.isBlank() && quantity.isBlank() && unit == null && note.isBlank() && recipeId == null && allergens.isEmpty()
 
     /** Why the row can't be saved yet, on a phone with this [thousandsMark] ([parseQuantity]), or null. */
     fun problem(thousandsMark: Char?): IngredientProblem? = when {

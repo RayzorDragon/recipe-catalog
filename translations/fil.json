@@ -1170,6 +1170,46 @@
       "text": "Ni %1$s",
       "status": "needs review"
     },
+    "recipes/recipe_adapted_from_by": {
+      "english": "Adapted from %1$s by %2$s",
+      "text": "Hinango mula sa %1$s ni %2$s",
+      "status": "needs review"
+    },
+    "recipes/recipe_adapted_from": {
+      "english": "Adapted from %1$s",
+      "text": "Hinango mula sa %1$s",
+      "status": "needs review"
+    },
+    "recipes/recipe_adapted_from_former_member": {
+      "english": "Adapted from %1$s by a former member",
+      "text": "Hinango mula sa %1$s ng dating member",
+      "status": "needs review"
+    },
+    "recipes/recipe_copy": {
+      "english": "Copy to my recipes",
+      "text": "Kopyahin sa mga recipe ko",
+      "status": "needs review"
+    },
+    "recipes/recipe_copying": {
+      "english": "Copying…",
+      "text": "Kinokopya…",
+      "status": "needs review"
+    },
+    "recipes/recipe_copy_sign_in": {
+      "english": "Sign in to copy this recipe to your own.",
+      "text": "Mag-sign in para makopya ang recipe na ito sa sarili mong mga recipe.",
+      "status": "needs review"
+    },
+    "recipes/recipe_copy_error_network": {
+      "english": "Couldn’t reach the server to copy this recipe. Check your internet connection, then retry.",
+      "text": "Hindi maabot ang server para kopyahin ang recipe na ito. Tingnan ang internet connection mo, saka subukan ulit.",
+      "status": "needs review"
+    },
+    "recipes/recipe_copy_error_server": {
+      "english": "This recipe couldn’t be copied. Try again in a moment.",
+      "text": "Hindi makopya ang recipe na ito. Subukan ulit maya-maya.",
+      "status": "needs review"
+    },
     "recipes/recipe_serves_and_yield": {
       "english": "%1$s · %2$s",
       "text": "%1$s · %2$s",
@@ -1795,44 +1835,44 @@
       "text": "Subukan ulit",
       "status": "needs review"
     },
-    "recipes/recipe_adapted_from_by": {
-      "english": "Adapted from %1$s by %2$s",
-      "text": "Hinango mula sa %1$s ni %2$s",
+    "recipes/new_recipe_allergens_add": {
+      "english": "Flag allergens",
+      "text": "Markahan ang allergen",
       "status": "needs review"
     },
-    "recipes/recipe_adapted_from": {
-      "english": "Adapted from %1$s",
-      "text": "Hinango mula sa %1$s",
+    "recipes/new_recipe_allergens_add_spoken": {
+      "english": "Flag allergens, ingredient %1$s",
+      "text": "Markahan ang allergen, sangkap %1$s",
       "status": "needs review"
     },
-    "recipes/recipe_adapted_from_former_member": {
-      "english": "Adapted from %1$s by a former member",
-      "text": "Hinango mula sa %1$s ng dating member",
+    "recipes/new_recipe_allergens_flagged": {
+      "english": "Allergens: %1$s",
+      "text": "Allergen: %1$s",
       "status": "needs review"
     },
-    "recipes/recipe_copy": {
-      "english": "Copy to my recipes",
-      "text": "Kopyahin sa mga recipe ko",
+    "recipes/new_recipe_allergens_flagged_spoken": {
+      "english": "Allergens in ingredient %1$s: %2$s",
+      "text": "Mga allergen sa sangkap %1$s: %2$s",
       "status": "needs review"
     },
-    "recipes/recipe_copying": {
-      "english": "Copying…",
-      "text": "Kinokopya…",
+    "recipes/new_recipe_allergen_spoken": {
+      "english": "%2$s in ingredient %1$s",
+      "text": "%2$s sa sangkap %1$s",
       "status": "needs review"
     },
-    "recipes/recipe_copy_sign_in": {
-      "english": "Sign in to copy this recipe to your own.",
-      "text": "Mag-sign in para makopya ang recipe na ito sa sarili mong mga recipe.",
+    "recipes/new_recipe_allergen_suggestion": {
+      "english": "Contains %1$s?",
+      "text": "May %1$s ba?",
       "status": "needs review"
     },
-    "recipes/recipe_copy_error_network": {
-      "english": "Couldn’t reach the server to copy this recipe. Check your internet connection, then retry.",
-      "text": "Hindi maabot ang server para kopyahin ang recipe na ito. Tingnan ang internet connection mo, saka subukan ulit.",
+    "recipes/new_recipe_allergen_suggestion_spoken": {
+      "english": "Ingredient %1$s: contains %2$s?",
+      "text": "Sangkap %1$s: may %2$s ba?",
       "status": "needs review"
     },
-    "recipes/recipe_copy_error_server": {
-      "english": "This recipe couldn’t be copied. Try again in a moment.",
-      "text": "Hindi makopya ang recipe na ito. Subukan ulit maya-maya.",
+    "recipes/new_recipe_labels_heading": {
+      "english": "Dietary labels",
+      "text": "Mga dietary label",
       "status": "needs review"
     }
   }

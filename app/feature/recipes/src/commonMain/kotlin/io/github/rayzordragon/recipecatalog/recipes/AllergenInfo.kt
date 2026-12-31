@@ -105,7 +105,7 @@ internal fun AllergenInfo(recipe: Recipe, modifier: Modifier = Modifier) {
 
 /** An icon and [text] on a colored background. The icon is decorative: the text says it all. */
 @Composable
-private fun IconBadge(
+internal fun IconBadge(
     icon: DrawableResource,
     text: String,
     style: TextStyle,
@@ -171,7 +171,7 @@ internal fun dietaryLabelText(code: String): String = when (DietaryLabel.fromCod
 
 /** "milk, eggs, wheat". Joined two at a time, so a language can write its lists its own way. */
 @Composable
-private fun allergenListText(codes: List<String>): String {
+internal fun allergenListText(codes: List<String>): String {
     var text = allergenText(codes.first())
     codes.drop(1).forEach { code -> text = stringResource(Res.string.allergen_list_pair, text, allergenText(code)) }
     return text
@@ -179,7 +179,7 @@ private fun allergenListText(codes: List<String>): String {
 
 /** The allergen's name, or its [code] when it was added after this app was built. */
 @Composable
-private fun allergenText(code: String): String = when (Allergen.fromCode(code)) {
+internal fun allergenText(code: String): String = when (Allergen.fromCode(code)) {
     null -> code
     Allergen.MILK -> stringResource(Res.string.allergen_milk)
     Allergen.EGGS -> stringResource(Res.string.allergen_eggs)
