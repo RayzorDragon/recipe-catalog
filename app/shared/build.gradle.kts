@@ -12,6 +12,8 @@ kotlin {
         iosTarget.binaries.framework {
             baseName = "Shared"
             isStatic = true
+            // Its own id, so it isn't guessed from the modules' packages.
+            binaryOption("bundleId", "io.github.rayzordragon.recipecatalog.shared")
             // Swift implements and calls these, by their own names.
             export(project(":app:platform"))
         }

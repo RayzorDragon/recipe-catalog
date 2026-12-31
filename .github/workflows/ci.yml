@@ -68,6 +68,7 @@ jobs:
           :tools:translations:test
           testAndroidHostTest
           :app:androidApp:assembleDebug
+          :app:androidApp:assembleRelease
 
       # LocalizationTest lists strings each language lacks (they show in
       # English); put the list on the run's summary page.

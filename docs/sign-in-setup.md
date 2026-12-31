@@ -32,7 +32,7 @@ Values used below:
      ```bash
      keytool -list -v -keystore ~/.android/debug.keystore -alias androiddebugkey -storepass android | grep SHA
      ```
-   - Release key: added in RC-18.
+   - Release key: see [release-builds.md](release-builds.md), step 2.
 3. Download `google-services.json` and put it at
    `app/androidApp/google-services.json`. Download it again whenever you add a
    fingerprint or provider.

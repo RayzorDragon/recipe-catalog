@@ -38,10 +38,12 @@ Android opens links only in builds signed with a key the server lists.
    ```
 
 2. In `.env` on the NAS, set `ANDROID_CERT_SHA256` to it (`AB:CD:…`, without `SHA256:`).
-   Put a comma between several. A fingerprint isn't a secret. The release key's goes here
-   too once there is one (RC-18); then take the debug key's out.
+   Put a comma between several. A fingerprint isn't a secret. The live server needs the
+   release key's ([release-builds.md](release-builds.md), step 2) and not the debug key's.
 3. Upload the new `docker-compose.yml` and run the `recipe-catalog update` task.
-4. Install the app again. This should say `verified`:
+4. Install the app again. Phones ask Google, which can keep the old list for an hour after a
+   change, so wait that long if a fingerprint was just replaced. This should say `verified`
+   (`1024` means it failed):
 
    ```bash
    adb shell pm get-app-links io.github.rayzordragon.recipecatalog

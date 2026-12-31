@@ -17,3 +17,11 @@ id = "resend-api-key"
 description = "Resend API key: can send email from our domain"
 regex = '''\bre_[A-Za-z0-9]{6,12}_[A-Za-z0-9]{20,}\b'''
 keywords = ["re_"]
+
+[[rules]]
+id = "release-keystore-password"
+description = "Password of the key that signs Android releases"
+# As local.properties or the environment has it; <placeholders> and $variables are fine.
+regex = '''(?i)release_?keystore_?password["']?\s*[=:]\s*["']?([^\s"'<$]{6,})'''
+secretGroup = 1
+keywords = ["releasekeystorepassword", "release_keystore_password"]
