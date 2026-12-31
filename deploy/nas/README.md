@@ -69,6 +69,13 @@ has the current path.
    - Service URL `http://server:8080` (`server` is the compose service name).
 4. Select **Add route**. Cloudflare creates the DNS record and serves HTTPS on
    `api.rayzordragon.com`.
+5. Leave the tunnel's page and open the domain itself, then **SSL/TLS → Edge
+   Certificates** (RC-38). Both settings cover every address on the domain, not
+   only `api`:
+   - Turn on **Always Use HTTPS**, so plain HTTP is redirected before it
+     reaches the NAS. The server turns it away too, in case this is ever off.
+   - Set **Minimum TLS Version** to **TLS 1.2**. Every phone the apps support
+     has it; older versions are no longer safe.
 
 ## 2. Create the project (Synology DSM)
 
@@ -110,6 +117,14 @@ has the current path.
 
    ```bash
    curl https://api.rayzordragon.com/health
+   ```
+
+   Plain HTTP should answer 301 with an `https://` location, and TLS 1.1
+   should fail with a handshake error:
+
+   ```bash
+   curl -sI http://api.rayzordragon.com/health
+   curl --tlsv1.0 --tls-max 1.1 https://api.rayzordragon.com/health
    ```
 
 ### Adding the database to an existing project

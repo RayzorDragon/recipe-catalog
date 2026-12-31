@@ -22,6 +22,8 @@ tasks.test {
             include("app/androidApp/src/*/res/values*/*.xml")
             include("app/androidApp/src/main/res/xml/locales_config.xml")
             include("app/iosApp/iosApp/Info.plist")
+            include("app/androidApp/src/*/AndroidManifest.xml", "app/**/src/*/res/xml/*.xml")
+            include("app/iosApp/iosApp.xcodeproj/project.pbxproj", "app/iosApp/Configuration/Config.xcconfig", "gradle.properties")
             include("app/iosApp/**/*.swift")
             include("app/iosApp/**/*.colorset/Contents.json")
             exclude("**/build/**", "architecture-test/**")

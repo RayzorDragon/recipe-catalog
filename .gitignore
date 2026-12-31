@@ -50,3 +50,9 @@ ui-debug.log
 
 # Review sheets for friends, exported by :tools:translations
 translations/review/
+
+# Signing keys and key files, wherever they end up (RC-38)
+*.jks
+*.keystore
+*.p8
+*.p12
