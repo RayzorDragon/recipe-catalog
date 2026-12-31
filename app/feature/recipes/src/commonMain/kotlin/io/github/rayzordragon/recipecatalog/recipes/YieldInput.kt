@@ -1,5 +1,6 @@
 package io.github.rayzordragon.recipecatalog.recipes
 
+import io.github.rayzordragon.recipecatalog.pluralCount
 import io.github.rayzordragon.recipecatalog.YieldParts
 import kotlinx.serialization.Serializable
 

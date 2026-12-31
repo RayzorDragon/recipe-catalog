@@ -46,16 +46,16 @@ internal val navKeys = SavedStateConfiguration {
  * the user wants to go through callbacks; only this function changes the stack.
  * Each destination gets its own ViewModels, cleared when it's popped.
  *
- * @param recipeToOpen what a tapped notification asks for (RC-41). It opens on top, or returns to the
+ * @param recipeToOpen what a tapped notification (RC-41) or shared link (RC-44) asks for. It opens on top, or returns to the
  * recipe if it's already open; a recipe form left that way keeps its draft.
  */
 @Composable
 fun AppNavigation(recipeToOpen: RecipeToOpen) {
     val backStack = rememberNavBackStack(navKeys, RecipeList)
     val back: () -> Unit = { if (backStack.size > 1) backStack.removeAt(backStack.lastIndex) }
-    val notificationRecipeId by recipeToOpen.id.collectAsStateWithLifecycle()
-    LaunchedEffect(notificationRecipeId) {
-        notificationRecipeId?.let {
+    val askedRecipeId by recipeToOpen.id.collectAsStateWithLifecycle()
+    LaunchedEffect(askedRecipeId) {
+        askedRecipeId?.let {
             backStack.openOrReturnTo(RecipeDetail(it))
             recipeToOpen.opened()
         }

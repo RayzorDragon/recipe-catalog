@@ -43,7 +43,8 @@ Files in this folder:
 
 The server keeps nothing inside its container and reads its config from environment variables
 (`DATABASE_URL`, `DATABASE_USER`, `DATABASE_PASSWORD`, `PORT`, `LOG_LEVEL`,
-`CLIENT_IP_HEADER`, `FIREBASE_PROJECT_ID`, `IMAGES_DIR`, `FCM_CREDENTIALS`), so
+`CLIENT_IP_HEADER`, `FIREBASE_PROJECT_ID`, `IMAGES_DIR`, `FCM_CREDENTIALS`,
+`ANDROID_CERT_SHA256`), so
 the same image can move to Google Cloud Run with a managed Postgres later
 without changes. On start it creates or updates the database tables itself
 (Flyway migrations in `server/src/main/resources/db/migration`).
@@ -68,7 +69,8 @@ has the current path.
    - Subdomain `api`, domain `rayzordragon.com`.
    - Service URL `http://server:8080` (`server` is the compose service name).
 4. Select **Add route**. Cloudflare creates the DNS record and serves HTTPS on
-   `api.rayzordragon.com`.
+   `api.rayzordragon.com`. Add a second route the same way with subdomain
+   `recipes`, for the links people share (RC-44).
 5. Leave the tunnel's page and open the domain itself, then **SSL/TLS → Edge
    Certificates** (RC-38). Both settings cover every address on the domain, not
    only `api`:
@@ -202,6 +204,12 @@ the ones it has. What they cost and how that's limited is in
 5. Open a recipe in the app that isn't in your phone's language: it should offer
    to translate it.
 
+### Adding shared recipe links to an existing project
+
+Until this is done, links people share from the app lead nowhere. The steps are in
+[docs/shared-links-setup.md](../../docs/shared-links-setup.md): a second route in the
+tunnel for `recipes.rayzordragon.com`, and `ANDROID_CERT_SHA256` in `.env`.
+
 ## 3. Keep it updated (DSM Task Scheduler)
 
 In **Control Panel → Task Scheduler → Create → Scheduled Task → User-defined
@@ -331,6 +339,9 @@ Release builds read the server address from two places, both set to
 
 Debug builds keep using the local dev server (`10.0.2.2:8080` on the Android
 emulator, `localhost:8080` on the iOS simulator).
+
+Shared links have their own address, also in two places (`recipeCatalog.shareBaseUrl`
+and `SHARE_HOST`); see [docs/shared-links-setup.md](../../docs/shared-links-setup.md).
 
 ## The database
 

@@ -14,14 +14,17 @@ import io.github.rayzordragon.recipecatalog.data.PostgresUserRepository
 import io.github.rayzordragon.recipecatalog.data.RecipeRepository
 import io.github.rayzordragon.recipecatalog.data.UserRepository
 import io.github.rayzordragon.recipecatalog.data.openDatabase
+import io.github.rayzordragon.recipecatalog.routes.AppLinksConfig
 import io.github.rayzordragon.recipecatalog.routes.FirebaseAuthConfig
 import io.github.rayzordragon.recipecatalog.routes.RateLimitConfig
+import io.github.rayzordragon.recipecatalog.routes.appLinkRoutes
 import io.github.rayzordragon.recipecatalog.routes.installErrorResponses
 import io.github.rayzordragon.recipecatalog.routes.installFirebaseAuth
 import io.github.rayzordragon.recipecatalog.routes.installHttpsOnly
 import io.github.rayzordragon.recipecatalog.routes.installRateLimits
 import io.github.rayzordragon.recipecatalog.routes.installRequestLogging
 import io.github.rayzordragon.recipecatalog.routes.serverRoutes
+import io.github.rayzordragon.recipecatalog.routes.sharedRecipeRoute
 import io.github.rayzordragon.recipecatalog.routes.unsubscribeRoutes
 import io.github.rayzordragon.recipecatalog.service.AiBudget
 import io.github.rayzordragon.recipecatalog.service.AiBudgetConfig
@@ -61,6 +64,7 @@ fun main() {
             ClaudeRecipeTranslator.fromEnvironment(),
             PostgresAiUsageRepository(dataSource),
             AiBudgetConfig.fromEnvironment(),
+            AppLinksConfig.fromEnvironment(),
         )
     }.start(wait = true)
 }
@@ -89,6 +93,7 @@ fun Application.module(
     translator: RecipeTranslator? = null,
     aiUsage: AiUsageRepository? = null,
     aiBudget: AiBudgetConfig = AiBudgetConfig(),
+    appLinks: AppLinksConfig = AppLinksConfig(),
 ) {
     install(ContentNegotiation) {
         json()
@@ -105,6 +110,8 @@ fun Application.module(
     val translations = RecipeTranslationService(recipes, translator, budget, scope = this)
     routing {
         serverRoutes(recipes, users, devices, images, auth, notifier, emails.takeIf { outbox != null }, translations)
+        sharedRecipeRoute(recipes)
+        appLinkRoutes(appLinks)
         // Also while emails are off: links in the ones already sent keep working.
         if (emails != null) unsubscribeRoutes(emails)
     }

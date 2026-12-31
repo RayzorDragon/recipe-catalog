@@ -28,6 +28,7 @@ import io.github.rayzordragon.recipecatalog.platform.LanguageNames
 import io.github.rayzordragon.recipecatalog.platform.LocalNumberFormat
 import io.github.rayzordragon.recipecatalog.platform.NumberFormat
 import io.github.rayzordragon.recipecatalog.platform.PushNotifications
+import io.github.rayzordragon.recipecatalog.platform.ShareService
 import io.github.rayzordragon.recipecatalog.platform.platformModule
 import io.github.rayzordragon.recipecatalog.recipes.recipesModule
 import io.github.rayzordragon.recipecatalog.settings.settingsModule
@@ -48,10 +49,11 @@ fun appModules(
     appLanguage: AppLanguage,
     numberFormat: NumberFormat,
     push: PushNotifications,
+    shareService: ShareService,
 ): List<Module> =
     listOf(
         dataModule(apiBaseUrl, settingsPath, draftPhotosPath),
-        platformModule(authService, languageNames, appLanguage, numberFormat, push),
+        platformModule(authService, languageNames, appLanguage, numberFormat, push, shareService),
         recipesModule,
         accountModule,
         settingsModule,
@@ -73,6 +75,7 @@ fun appModules(
  * @param appLanguage the platform's setting for the app's language (RC-66), created once per process.
  * @param numberFormat how the phone writes decimals (RC-67).
  * @param push the phone's notifications (RC-41), created once per process.
+ * @param shareService the phone's share sheet, for links to recipes (RC-44).
  */
 @Composable
 fun App(
@@ -84,8 +87,9 @@ fun App(
     appLanguage: AppLanguage,
     numberFormat: NumberFormat,
     push: PushNotifications,
+    shareService: ShareService,
 ) {
-    KoinApplication(application = { modules(appModules(apiBaseUrl, authService, settingsPath, draftPhotosPath, languageNames, appLanguage, numberFormat, push)) }) {
+    KoinApplication(application = { modules(appModules(apiBaseUrl, authService, settingsPath, draftPhotosPath, languageNames, appLanguage, numberFormat, push, shareService)) }) {
         val photoLoader = koinInject<PhotoLoaderFactory>()
         setSingletonImageLoaderFactory(photoLoader::create)
         SyncPreferredLanguage()

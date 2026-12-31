@@ -63,6 +63,7 @@ import recipecatalog.app.feature.recipes.generated.resources.recipe_detail_error
 import recipecatalog.app.feature.recipes.generated.resources.recipe_detail_error_server
 import recipecatalog.app.feature.recipes.generated.resources.recipe_detail_loading
 import recipecatalog.app.feature.recipes.generated.resources.recipe_detail_not_found
+import recipecatalog.app.feature.recipes.generated.resources.recipe_detail_share
 import recipecatalog.app.feature.recipes.generated.resources.recipe_equipment_heading
 import recipecatalog.app.feature.recipes.generated.resources.recipe_ingredients_heading
 import recipecatalog.app.feature.recipes.generated.resources.recipe_notes_heading
@@ -747,6 +748,32 @@ class RecipeDetailScreenTest : ScreenTest() {
         setContent { RecipeDetailScreen(RecipeDetailUiState.Success(recipe), onBack = {}) }
 
         onNodeWithContentDescription(getString(Res.string.recipe_detail_edit)).assertDoesNotExist()
+    }
+
+    // Sharing a link (RC-44).
+
+    @Test
+    fun shareButton_tapped_reportsTheTap() = runComposeUiTest {
+        var shares = 0
+        setContent { RecipeDetailScreen(RecipeDetailUiState.Success(recipe), onBack = {}, onShare = { shares++ }) }
+
+        onNodeWithContentDescription(getString(Res.string.recipe_detail_share)).performClick()
+
+        assertEquals(1, shares)
+    }
+
+    @Test
+    fun content_olderVersion_offersNoShare() = runComposeUiTest {
+        setContent { RecipeDetailScreen(RecipeDetailUiState.Success(recipe.copy(newerVersion = 2)), onBack = {}) }
+
+        onNodeWithContentDescription(getString(Res.string.recipe_detail_share)).assertDoesNotExist()
+    }
+
+    @Test
+    fun content_notFound_offersNoShare() = runComposeUiTest {
+        setContent { RecipeDetailScreen(RecipeDetailUiState.Error(DataError.NotFound), onBack = {}) }
+
+        onNodeWithContentDescription(getString(Res.string.recipe_detail_share)).assertDoesNotExist()
     }
 
     // Allergens and dietary labels (RC-31).

@@ -22,12 +22,13 @@ compose.resources {
     publicResClass = true
 }
 
-// LaunchBackgroundTest reads the apps' launch screen colors, which Gradle doesn't see as inputs.
+// LaunchBackgroundTest reads the apps' launch screen colors and SharedPageColorsTest the web page's, which Gradle doesn't see as inputs.
 tasks.withType<Test>().configureEach {
     inputs.files(
         rootProject.fileTree("app") {
             include("androidApp/src/main/res/values*/launch_colors.xml")
             include("iosApp/iosApp/Assets.xcassets/LaunchBackground.colorset/Contents.json")
         },
+        rootProject.file("server/src/main/resources/web/shared-recipe.css"),
     ).withPropertyName("launchColors").withPathSensitivity(PathSensitivity.RELATIVE)
 }

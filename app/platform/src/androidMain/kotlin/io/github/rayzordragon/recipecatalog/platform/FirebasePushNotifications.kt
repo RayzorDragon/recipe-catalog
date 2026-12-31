@@ -20,7 +20,7 @@ import kotlin.coroutines.cancellation.CancellationException
 /** The channel of the "Recipe updates" notifications; the server names it in each message. */
 const val RECIPE_UPDATES_CHANNEL = "recipe_updates"
 
-/** The intent extra with the recipe a notification opens: the server's data key, which Firebase copies there. */
+/** The intent extra with the recipe a notification or link opens: the server's data key, which Firebase copies there. */
 const val NOTIFICATION_RECIPE_ID_EXTRA = "recipeId"
 
 /**

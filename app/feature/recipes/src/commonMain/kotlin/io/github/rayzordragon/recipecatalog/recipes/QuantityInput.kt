@@ -1,5 +1,7 @@
 package io.github.rayzordragon.recipecatalog.recipes
 
+import io.github.rayzordragon.recipecatalog.Fraction
+
 /** "1.5", "1,5", ".5" or "2". */
 private val DECIMAL = Regex("""\d+(?:[.,]\d+)?|[.,]\d+""")
 

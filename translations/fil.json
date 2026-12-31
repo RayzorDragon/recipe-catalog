@@ -725,6 +725,46 @@
       "text": "Panatilihin ang bersyong ito, sangkap %1$s. %2$s",
       "status": "needs review"
     },
+    "recipes/new_recipe_allergens_add": {
+      "english": "Flag allergens",
+      "text": "Markahan ang allergen",
+      "status": "needs review"
+    },
+    "recipes/new_recipe_allergens_add_spoken": {
+      "english": "Flag allergens, ingredient %1$s",
+      "text": "Markahan ang allergen, sangkap %1$s",
+      "status": "needs review"
+    },
+    "recipes/new_recipe_allergens_flagged": {
+      "english": "Allergens: %1$s",
+      "text": "Allergen: %1$s",
+      "status": "needs review"
+    },
+    "recipes/new_recipe_allergens_flagged_spoken": {
+      "english": "Allergens in ingredient %1$s: %2$s",
+      "text": "Mga allergen sa sangkap %1$s: %2$s",
+      "status": "needs review"
+    },
+    "recipes/new_recipe_allergen_spoken": {
+      "english": "%2$s in ingredient %1$s",
+      "text": "%2$s sa sangkap %1$s",
+      "status": "needs review"
+    },
+    "recipes/new_recipe_allergen_suggestion": {
+      "english": "Contains %1$s?",
+      "text": "May %1$s ba?",
+      "status": "needs review"
+    },
+    "recipes/new_recipe_allergen_suggestion_spoken": {
+      "english": "Ingredient %1$s: contains %2$s?",
+      "text": "Sangkap %1$s: may %2$s ba?",
+      "status": "needs review"
+    },
+    "recipes/new_recipe_labels_heading": {
+      "english": "Dietary labels",
+      "text": "Mga dietary label",
+      "status": "needs review"
+    },
     "recipes/link_picker_title": {
       "english": "Choose a recipe",
       "text": "Pumili ng recipe",
@@ -1835,44 +1875,9 @@
       "text": "Subukan ulit",
       "status": "needs review"
     },
-    "recipes/new_recipe_allergens_add": {
-      "english": "Flag allergens",
-      "text": "Markahan ang allergen",
-      "status": "needs review"
-    },
-    "recipes/new_recipe_allergens_add_spoken": {
-      "english": "Flag allergens, ingredient %1$s",
-      "text": "Markahan ang allergen, sangkap %1$s",
-      "status": "needs review"
-    },
-    "recipes/new_recipe_allergens_flagged": {
-      "english": "Allergens: %1$s",
-      "text": "Allergen: %1$s",
-      "status": "needs review"
-    },
-    "recipes/new_recipe_allergens_flagged_spoken": {
-      "english": "Allergens in ingredient %1$s: %2$s",
-      "text": "Mga allergen sa sangkap %1$s: %2$s",
-      "status": "needs review"
-    },
-    "recipes/new_recipe_allergen_spoken": {
-      "english": "%2$s in ingredient %1$s",
-      "text": "%2$s sa sangkap %1$s",
-      "status": "needs review"
-    },
-    "recipes/new_recipe_allergen_suggestion": {
-      "english": "Contains %1$s?",
-      "text": "May %1$s ba?",
-      "status": "needs review"
-    },
-    "recipes/new_recipe_allergen_suggestion_spoken": {
-      "english": "Ingredient %1$s: contains %2$s?",
-      "text": "Sangkap %1$s: may %2$s ba?",
-      "status": "needs review"
-    },
-    "recipes/new_recipe_labels_heading": {
-      "english": "Dietary labels",
-      "text": "Mga dietary label",
+    "recipes/recipe_detail_share": {
+      "english": "Share recipe",
+      "text": "I-share ang recipe",
       "status": "needs review"
     }
   }

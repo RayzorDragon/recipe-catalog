@@ -1,5 +1,6 @@
 package io.github.rayzordragon.recipecatalog.recipes
 
+import io.github.rayzordragon.recipecatalog.displayQuantity
 import io.github.rayzordragon.recipecatalog.testing.FakeNumberFormat
 import kotlin.test.Test
 import kotlin.test.assertEquals

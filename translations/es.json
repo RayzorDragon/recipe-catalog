@@ -725,6 +725,46 @@
       "text": "Mantener esta versión, ingrediente %1$s. %2$s",
       "status": "needs review"
     },
+    "recipes/new_recipe_allergens_add": {
+      "english": "Flag allergens",
+      "text": "Marcar alérgenos",
+      "status": "needs review"
+    },
+    "recipes/new_recipe_allergens_add_spoken": {
+      "english": "Flag allergens, ingredient %1$s",
+      "text": "Marcar alérgenos, ingrediente %1$s",
+      "status": "needs review"
+    },
+    "recipes/new_recipe_allergens_flagged": {
+      "english": "Allergens: %1$s",
+      "text": "Alérgenos: %1$s",
+      "status": "needs review"
+    },
+    "recipes/new_recipe_allergens_flagged_spoken": {
+      "english": "Allergens in ingredient %1$s: %2$s",
+      "text": "Alérgenos del ingrediente %1$s: %2$s",
+      "status": "needs review"
+    },
+    "recipes/new_recipe_allergen_spoken": {
+      "english": "%2$s in ingredient %1$s",
+      "text": "%2$s en el ingrediente %1$s",
+      "status": "needs review"
+    },
+    "recipes/new_recipe_allergen_suggestion": {
+      "english": "Contains %1$s?",
+      "text": "¿Contiene %1$s?",
+      "status": "needs review"
+    },
+    "recipes/new_recipe_allergen_suggestion_spoken": {
+      "english": "Ingredient %1$s: contains %2$s?",
+      "text": "Ingrediente %1$s: ¿contiene %2$s?",
+      "status": "needs review"
+    },
+    "recipes/new_recipe_labels_heading": {
+      "english": "Dietary labels",
+      "text": "Indicaciones alimentarias",
+      "status": "needs review"
+    },
     "recipes/link_picker_title": {
       "english": "Choose a recipe",
       "text": "Elige una receta",
@@ -1835,44 +1875,9 @@
       "text": "Reintentar",
       "status": "needs review"
     },
-    "recipes/new_recipe_allergens_add": {
-      "english": "Flag allergens",
-      "text": "Marcar alérgenos",
-      "status": "needs review"
-    },
-    "recipes/new_recipe_allergens_add_spoken": {
-      "english": "Flag allergens, ingredient %1$s",
-      "text": "Marcar alérgenos, ingrediente %1$s",
-      "status": "needs review"
-    },
-    "recipes/new_recipe_allergens_flagged": {
-      "english": "Allergens: %1$s",
-      "text": "Alérgenos: %1$s",
-      "status": "needs review"
-    },
-    "recipes/new_recipe_allergens_flagged_spoken": {
-      "english": "Allergens in ingredient %1$s: %2$s",
-      "text": "Alérgenos del ingrediente %1$s: %2$s",
-      "status": "needs review"
-    },
-    "recipes/new_recipe_allergen_spoken": {
-      "english": "%2$s in ingredient %1$s",
-      "text": "%2$s en el ingrediente %1$s",
-      "status": "needs review"
-    },
-    "recipes/new_recipe_allergen_suggestion": {
-      "english": "Contains %1$s?",
-      "text": "¿Contiene %1$s?",
-      "status": "needs review"
-    },
-    "recipes/new_recipe_allergen_suggestion_spoken": {
-      "english": "Ingredient %1$s: contains %2$s?",
-      "text": "Ingrediente %1$s: ¿contiene %2$s?",
-      "status": "needs review"
-    },
-    "recipes/new_recipe_labels_heading": {
-      "english": "Dietary labels",
-      "text": "Indicaciones alimentarias",
+    "recipes/recipe_detail_share": {
+      "english": "Share recipe",
+      "text": "Compartir receta",
       "status": "needs review"
     }
   }

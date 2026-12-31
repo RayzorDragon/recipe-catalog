@@ -73,7 +73,7 @@ fun EntryProviderScope<NavKey>.recipesEntries(
 val recipesModule = module {
     viewModelOf(::RecipeListViewModel)
     // The recipe id and version come from the destination: no version for the latest.
-    viewModel { (recipeId: String, version: Int?) -> RecipeDetailViewModel(recipeId, version, get(), get(), get(), get()) }
+    viewModel { (recipeId: String, version: Int?) -> RecipeDetailViewModel(recipeId, version, get(), get(), get(), get(), get()) }
     // The recipe id comes from the destination: null for a new recipe.
     viewModel { (recipeId: String?) -> RecipeFormViewModel(recipeId, get(), get(), get(), get(), get(), get()) }
 }
@@ -138,6 +138,7 @@ fun RecipeDetailRoute(
         onOpenVersion = onOpenVersion,
         onScale = viewModel::scaleTo,
         onEdit = { onEditRecipe(recipeId) },
+        onShare = viewModel::share,
         translation = TranslationCallbacks(
             onTranslate = viewModel::translate,
             onShowOriginal = viewModel::showOriginal,

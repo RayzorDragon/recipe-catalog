@@ -1,4 +1,5 @@
 import org.jetbrains.kotlin.gradle.dsl.JvmTarget
+import java.net.URI
 import java.util.Properties
 
 plugins {
@@ -34,6 +35,9 @@ dependencies {
 // Public HTTPS address of the deployed server (gradle.properties).
 val releaseApiBaseUrl = providers.gradleProperty("recipeCatalog.releaseApiBaseUrl").get()
 
+// Where shared recipe links lead (RC-44). The app opens links to this host itself.
+val shareBaseUrl = providers.gradleProperty("recipeCatalog.shareBaseUrl").get()
+
 // A developer's own server for debug builds, such as this computer as a real phone reaches it
 // (docs/push-notifications-setup.md). From local.properties, which is git-ignored.
 val debugServer: String? = providers.fileContents(rootProject.layout.projectDirectory.file("local.properties")).asText.orNull
@@ -54,6 +58,7 @@ android {
         targetSdk = libs.versions.android.targetSdk.get().toInt()
         versionCode = 1
         versionName = "1.0"
+        manifestPlaceholders["shareHost"] = URI(shareBaseUrl).host
     }
     packaging {
         resources {
@@ -64,12 +69,15 @@ android {
         debug {
             // The emulator reaches the host machine's dev server at 10.0.2.2.
             buildConfigField("String", "API_BASE_URL", "\"${debugServer ?: "http://10.0.2.2:8080"}\"")
+            // The local server has the web pages of its own recipes.
+            buildConfigField("String", "SHARE_BASE_URL", "\"${debugServer ?: "http://10.0.2.2:8080"}\"")
             // Plain HTTP only to the emulator's host, unless a developer named their own server.
             manifestPlaceholders["networkSecurityConfig"] =
                 if (debugServer == null) "@xml/network_security_config" else "@xml/network_security_config_own_server"
         }
         release {
             buildConfigField("String", "API_BASE_URL", "\"$releaseApiBaseUrl\"")
+            buildConfigField("String", "SHARE_BASE_URL", "\"$shareBaseUrl\"")
             isMinifyEnabled = false
             proguardFiles(
                 getDefaultProguardFile("proguard-android-optimize.txt"),

@@ -1,5 +1,9 @@
 package io.github.rayzordragon.recipecatalog.recipes
 
+import io.github.rayzordragon.recipecatalog.displayQuantity
+import io.github.rayzordragon.recipecatalog.DisplayQuantity
+import io.github.rayzordragon.recipecatalog.Fraction
+import io.github.rayzordragon.recipecatalog.pluralCount
 import androidx.compose.foundation.clickable
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.minimumInteractiveComponentSize
@@ -82,8 +86,9 @@ private fun ingredientText(ingredient: Ingredient, spoken: Boolean): String {
 @Composable
 internal fun quantityText(quantity: Double, unit: String?, spoken: Boolean): String {
     val shown = displayQuantity(quantity, unit)
-    if (!spoken || shown !is DisplayQuantity.Mixed || shown.fraction == null) return shown.text(LocalNumberFormat.current)
-    val words = stringResource(shown.fraction.words())
+    val fraction = (shown as? DisplayQuantity.Mixed)?.fraction
+    if (!spoken || fraction == null) return shown.text(LocalNumberFormat.current)
+    val words = stringResource(fraction.words())
     return if (shown.whole == 0) words else stringResource(Res.string.quantity_spoken_mixed, shown.whole.toString(), words)
 }
 
