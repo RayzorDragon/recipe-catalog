@@ -1,5 +1,6 @@
 package io.github.rayzordragon.recipecatalog.recipes
 
+import io.github.rayzordragon.recipecatalog.displayQuantity
 import io.github.rayzordragon.recipecatalog.Allergen
 import io.github.rayzordragon.recipecatalog.Ingredient
 import io.github.rayzordragon.recipecatalog.inAllergenOrder

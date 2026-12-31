@@ -10,7 +10,7 @@ import kotlinx.coroutines.flow.asStateFlow
  * Create one per process.
  */
 interface PushNotifications {
-    /** The recipe a tapped notification asks for. */
+    /** The recipe a tapped notification or link asks for. */
     val recipeToOpen: RecipeToOpen
 
     /** Whether the phone lets the app show notifications now. */
@@ -36,8 +36,9 @@ interface PushNotifications {
 }
 
 /**
- * Holds the recipe a tapped notification asks for until the app shows it: the
- * tap can come before the app has started. Main thread only.
+ * Holds the recipe a tapped notification, or a tapped link to one (RC-44),
+ * asks for until the app shows it: the tap can come before the app has
+ * started. Main thread only.
  */
 class RecipeToOpen {
     private val _id = MutableStateFlow<String?>(null)

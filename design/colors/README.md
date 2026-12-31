@@ -29,7 +29,8 @@ than Material's near-white (`LIGHT_SHIFT`).
    ```
 
    It writes `LightColors` and `DarkColors` in `designsystem/Theme.kt` and the launch screens' copies
-   of the background (Android's `launch_colors.xml`, iOS's `LaunchBackground` color set). It first
+   of the background (Android's `launch_colors.xml`, iOS's `LaunchBackground` color set), and the
+   colors of a shared recipe's web page (`server/src/main/resources/web/shared-recipe.css`). It first
    checks its color math against known Material 3 colors.
 
 2. Update the palette numbers in the comment in `Theme.kt` and in the table above.

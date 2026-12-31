@@ -1,5 +1,6 @@
 package io.github.rayzordragon.recipecatalog.recipes
 
+import io.github.rayzordragon.recipecatalog.pluralCount
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -45,10 +46,12 @@ import org.jetbrains.compose.resources.pluralStringResource
 import org.jetbrains.compose.resources.stringResource
 import recipecatalog.app.feature.recipes.generated.resources.Res
 import recipecatalog.app.feature.recipes.generated.resources.ic_edit
+import recipecatalog.app.feature.recipes.generated.resources.ic_share
 import recipecatalog.app.feature.recipes.generated.resources.ingredient_linked_spoken
 import recipecatalog.app.feature.recipes.generated.resources.list_bullet_item
 import recipecatalog.app.feature.recipes.generated.resources.recipe_detail_edit
 import recipecatalog.app.feature.recipes.generated.resources.recipe_detail_loading
+import recipecatalog.app.feature.recipes.generated.resources.recipe_detail_share
 import recipecatalog.app.feature.recipes.generated.resources.recipe_equipment_heading
 import recipecatalog.app.feature.recipes.generated.resources.recipe_ingredients_heading
 import recipecatalog.app.feature.recipes.generated.resources.recipe_language
@@ -74,6 +77,7 @@ import recipecatalog.app.feature.recipes.generated.resources.step_number
  * that uses this recipe (RC-30), or a related one (RC-117); [onOpenVersion]
  * does so at the version an ingredient stays on, or an older one of this recipe (RC-120). [onScale] picks the batch size (RC-26).
  * [onEdit] opens the form; its button shows only when [Recipe.canEdit] (RC-46).
+ * [onShare] opens the share sheet with a link to it; its button shows for the latest version (RC-44).
  * [translation] is for reading it in one's own language (RC-76), and [copy]
  * for making one's own copy of someone else's recipe (RC-43).
  */
@@ -87,6 +91,7 @@ fun RecipeDetailScreen(
     onOpenVersion: (recipeId: String, version: Int) -> Unit = { _, _ -> },
     onScale: (RecipeScale) -> Unit = {},
     onEdit: () -> Unit = {},
+    onShare: () -> Unit = {},
     translation: TranslationCallbacks = TranslationCallbacks(),
     copy: CopyCallbacks = CopyCallbacks(),
 ) {
@@ -96,6 +101,11 @@ fun RecipeDetailScreen(
                 title = { if (uiState is RecipeDetailUiState.Success) Text(uiState.shown.title) },
                 navigationIcon = { BackButton(onBack) },
                 actions = {
+                    if (uiState is RecipeDetailUiState.Success && uiState.canBeShared) {
+                        IconButton(onClick = onShare) {
+                            Icon(painterResource(Res.drawable.ic_share), contentDescription = stringResource(Res.string.recipe_detail_share))
+                        }
+                    }
                     if (uiState is RecipeDetailUiState.Success && uiState.recipe.canEdit) {
                         IconButton(onClick = onEdit) {
                             Icon(painterResource(Res.drawable.ic_edit), contentDescription = stringResource(Res.string.recipe_detail_edit))

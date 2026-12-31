@@ -10,10 +10,12 @@ fun platformModule(
     appLanguage: AppLanguage,
     numberFormat: NumberFormat,
     push: PushNotifications,
+    shareService: ShareService,
 ): Module = module {
     single { authService }
     single { languageNames }
     single { appLanguage }
     single { numberFormat }
     single { push }
+    single { shareService }
 }

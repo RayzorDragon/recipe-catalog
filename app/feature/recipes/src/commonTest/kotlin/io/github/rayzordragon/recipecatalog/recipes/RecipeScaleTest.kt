@@ -1,5 +1,6 @@
 package io.github.rayzordragon.recipecatalog.recipes
 
+import io.github.rayzordragon.recipecatalog.displayQuantity
 import io.github.rayzordragon.recipecatalog.Recipe
 import io.github.rayzordragon.recipecatalog.YieldParts
 import io.github.rayzordragon.recipecatalog.testing.FakeNumberFormat

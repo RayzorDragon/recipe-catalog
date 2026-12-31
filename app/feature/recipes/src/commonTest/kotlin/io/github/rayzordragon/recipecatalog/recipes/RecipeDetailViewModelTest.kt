@@ -15,6 +15,7 @@ import io.github.rayzordragon.recipecatalog.platform.SignInResult
 import io.github.rayzordragon.recipecatalog.testing.FakeAppLanguage
 import io.github.rayzordragon.recipecatalog.testing.FakeAuthService
 import io.github.rayzordragon.recipecatalog.testing.FakeLanguageNames
+import io.github.rayzordragon.recipecatalog.testing.FakeShareService
 import io.github.rayzordragon.recipecatalog.platform.LanguageLabel
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
@@ -38,6 +39,7 @@ class RecipeDetailViewModelTest {
     private val dispatcher = StandardTestDispatcher()
     private val pancakes = Recipe("a", "Pancakes", "Mix and fry.")
     private val english = LanguageLabel("en", "English")
+    private val shareService = FakeShareService()
 
     /** Returns whatever [result] produces for the requested id, and remembers the ids asked for. */
     private class FakeRepository(var result: (id: String) -> Recipe) : RecipeRepository {
@@ -84,7 +86,7 @@ class RecipeDetailViewModelTest {
     private val authService = FakeAuthService()
 
     private fun viewModel(id: String, repository: RecipeRepository, names: FakeLanguageNames = FakeLanguageNames(), version: Int? = null) =
-        RecipeDetailViewModel(id, version, repository, names, appLanguage, authService)
+        RecipeDetailViewModel(id, version, repository, names, appLanguage, authService, shareService)
 
     @BeforeTest
     fun setUp() {
@@ -555,5 +557,34 @@ class RecipeDetailViewModelTest {
         advanceUntilIdle()
 
         assertEquals(true to false, signedIn to viewModel.success().recipe.canEdit)
+    }
+
+    @Test
+    fun share_recipeShown_opensTheShareSheetForIt() = runTest(dispatcher) {
+        val viewModel = viewModel("a", FakeRepository { pancakes })
+        advanceUntilIdle()
+
+        viewModel.share()
+
+        assertEquals(listOf("a" to "Pancakes"), shareService.shared)
+    }
+
+    @Test
+    fun share_olderVersion_sharesNothing() = runTest(dispatcher) {
+        val viewModel = viewModel("a", FakeRepository { pancakes.copy(newerVersion = 2) }, version = 1)
+        advanceUntilIdle()
+
+        viewModel.share()
+
+        assertEquals(emptyList(), shareService.shared)
+    }
+
+    @Test
+    fun share_stillLoading_sharesNothing() = runTest(dispatcher) {
+        val viewModel = viewModel("a", FakeRepository { pancakes })
+
+        viewModel.share()
+
+        assertEquals(emptyList(), shareService.shared)
     }
 }

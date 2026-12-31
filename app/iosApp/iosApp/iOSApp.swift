@@ -1,5 +1,6 @@
 import FirebaseCore
 import GoogleSignIn
+import Shared
 import SwiftUI
 
 @main
@@ -24,8 +25,13 @@ struct iOSApp: App {
     var body: some Scene {
         WindowGroup {
             ContentView(authService: authService, push: push)
-                // Google's sign-in sheet returns through the app's URL scheme.
-                .onOpenURL { url in GIDSignIn.sharedInstance.handle(url) }
+                // Google's sign-in sheet returns through the app's URL scheme;
+                // anything else is a tapped link to a recipe (RC-44).
+                .onOpenURL { url in
+                    if !GIDSignIn.sharedInstance.handle(url) {
+                        RecipeLinkParserKt.openRecipeLink(link: url.absoluteString, recipeToOpen: push.recipeToOpen)
+                    }
+                }
         }
     }
 }

@@ -63,6 +63,8 @@ services:
       # What they may cost in a month, in US dollars, and who's told when that's reached (RC-81).
       AI_MONTHLY_LIMIT_USD: ${AI_MONTHLY_LIMIT_USD:-5}
       ALERT_EMAIL: ${ALERT_EMAIL:-}
+      # Which builds of the Android app open shared recipe links (RC-44), from .env. Without it they open in the browser.
+      ANDROID_CERT_SHA256: ${ANDROID_CERT_SHA256:-}
       DATABASE_URL: jdbc:postgresql://db:5432/recipe_catalog
       DATABASE_USER: recipe_catalog
       DATABASE_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env (see README.md)}

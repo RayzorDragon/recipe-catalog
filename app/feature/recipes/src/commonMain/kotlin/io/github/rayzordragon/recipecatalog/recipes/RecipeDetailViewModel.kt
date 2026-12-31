@@ -14,6 +14,7 @@ import io.github.rayzordragon.recipecatalog.platform.AuthService
 import io.github.rayzordragon.recipecatalog.platform.AuthUser
 import io.github.rayzordragon.recipecatalog.platform.LanguageLabel
 import io.github.rayzordragon.recipecatalog.platform.LanguageNames
+import io.github.rayzordragon.recipecatalog.platform.ShareService
 import io.github.rayzordragon.recipecatalog.platform.label
 import io.github.rayzordragon.recipecatalog.platform.recipeLanguageFor
 import io.github.rayzordragon.recipecatalog.showIn
@@ -52,6 +53,9 @@ sealed interface RecipeDetailUiState {
         private val translated = (translation as? TranslationState.Ready)?.takeIf { !it.showingOriginal }?.text?.showIn(recipe)
         val shown: Recipe = translated ?: recipe
         val shownLanguage: LanguageLabel? = if (translated != null) translation?.language else language
+
+        /** False for an older version (RC-120): a link always opens the latest, not what's on screen. */
+        val canBeShared: Boolean get() = recipe.newerVersion == null
     }
 
     /**
@@ -80,6 +84,7 @@ class RecipeDetailViewModel(
     private val languageNames: LanguageNames,
     private val appLanguage: AppLanguage,
     private val authService: AuthService,
+    private val shareService: ShareService,
 ) : ViewModel() {
 
     private val _uiState = MutableStateFlow<RecipeDetailUiState>(RecipeDetailUiState.Loading)
@@ -102,6 +107,12 @@ class RecipeDetailViewModel(
     /** Shows the loaded recipe at [scale]. Does nothing until the recipe has loaded. */
     fun scaleTo(scale: RecipeScale) {
         _uiState.update { state -> if (state is RecipeDetailUiState.Success) state.copy(scale = scale) else state }
+    }
+
+    /** Opens the phone's share sheet with a link to the recipe, under the title on screen (RC-44). */
+    fun share() {
+        val state = _uiState.value as? RecipeDetailUiState.Success ?: return
+        if (state.canBeShared) shareService.shareRecipe(recipeId, state.shown.title)
     }
 
     /** Names the recipe's language again, after the app's language changed while this was open (RC-66). */

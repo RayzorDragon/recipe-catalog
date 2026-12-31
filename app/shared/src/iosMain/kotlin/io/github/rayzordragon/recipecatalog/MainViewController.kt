@@ -5,6 +5,7 @@ import io.github.rayzordragon.recipecatalog.platform.AuthService
 import io.github.rayzordragon.recipecatalog.platform.IosAppLanguage
 import io.github.rayzordragon.recipecatalog.platform.IosLanguageNames
 import io.github.rayzordragon.recipecatalog.platform.IosNumberFormat
+import io.github.rayzordragon.recipecatalog.platform.IosShareService
 import io.github.rayzordragon.recipecatalog.platform.PushNotifications
 import kotlinx.cinterop.ExperimentalForeignApi
 import platform.Foundation.NSApplicationSupportDirectory
@@ -14,8 +15,9 @@ import platform.Foundation.NSURL
 import platform.Foundation.NSUserDomainMask
 
 /**
- * Entry point for the iOS app. The server address comes from the app's
- * Info.plist key `ApiBaseUrl`, which Config.xcconfig sets per build configuration.
+ * Entry point for the iOS app. The server address and the one for shared links
+ * (RC-44) come from the app's Info.plist keys `ApiBaseUrl` and `ShareBaseUrl`,
+ * which Config.xcconfig sets per build configuration.
  *
  * @param authService the Swift sign-in service, created once when the app starts.
  * @param push the Swift notifications service, likewise.
@@ -23,7 +25,7 @@ import platform.Foundation.NSUserDomainMask
 fun MainViewController(authService: AuthService, push: PushNotifications) =
     ComposeUIViewController {
         App(
-            apiBaseUrl = infoPlistApiBaseUrl(),
+            apiBaseUrl = infoPlistText("ApiBaseUrl"),
             authService = authService,
             settingsPath = "${applicationSupportPath()}/settings.preferences_pb",
             draftPhotosPath = "${applicationSupportPath()}/draft-photos",
@@ -31,13 +33,12 @@ fun MainViewController(authService: AuthService, push: PushNotifications) =
             appLanguage = IosAppLanguage(),
             numberFormat = IosNumberFormat(),
             push = push,
+            shareService = IosShareService(baseUrl = infoPlistText("ShareBaseUrl")),
         )
     }
 
-private fun infoPlistApiBaseUrl(): String =
-    checkNotNull(NSBundle.mainBundle.objectForInfoDictionaryKey("ApiBaseUrl") as? String) {
-        "ApiBaseUrl is missing from Info.plist"
-    }
+private fun infoPlistText(key: String): String =
+    checkNotNull(NSBundle.mainBundle.objectForInfoDictionaryKey(key) as? String) { "$key is missing from Info.plist" }
 
 /** Application Support, which iOS backs up but never shows the user. */
 @OptIn(ExperimentalForeignApi::class)

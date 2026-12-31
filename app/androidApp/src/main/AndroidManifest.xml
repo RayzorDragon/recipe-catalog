@@ -28,6 +28,24 @@
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
         </activity>
+        <!-- Opens shared recipe links in the app (RC-44). Android checks the site's assetlinks.json first. -->
+        <activity
+            android:name=".OpenLinkActivity"
+            android:excludeFromRecents="true"
+            android:exported="true"
+            android:taskAffinity=""
+            android:theme="@android:style/Theme.NoDisplay">
+            <intent-filter android:autoVerify="true">
+                <action android:name="android.intent.action.VIEW" />
+
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+
+                <data android:scheme="https" />
+                <data android:host="${shareHost}" />
+                <data android:pathPrefix="/r/" />
+            </intent-filter>
+        </activity>
         <!-- Shows notifications that arrive while the app is open (RC-41); Firebase shows the others. -->
         <service
             android:name=".NotificationService"

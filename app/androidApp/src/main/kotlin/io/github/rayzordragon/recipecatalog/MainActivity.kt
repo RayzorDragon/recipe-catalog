@@ -12,6 +12,7 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.lifecycle.lifecycleScope
 import io.github.rayzordragon.recipecatalog.platform.AndroidLanguageNames
 import io.github.rayzordragon.recipecatalog.platform.AndroidNumberFormat
+import io.github.rayzordragon.recipecatalog.platform.AndroidShareService
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 
@@ -40,7 +41,7 @@ class MainActivity : ComponentActivity() {
             recreate()
         }
 
-        // From a tapped notification (RC-41); an activity created again has opened it already.
+        // From a tapped notification (RC-41) or link (OpenLinkActivity); an activity created again has opened it already.
         if (savedInstanceState == null) push.handleIntent(intent)
 
         // Ask once, before the first request goes out. On recreation (rotation
@@ -52,7 +53,7 @@ class MainActivity : ComponentActivity() {
         }
     }
 
-    /** A notification tapped while the app is open. */
+    /** A notification or link tapped while the app is open. */
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         push.handleIntent(intent)
@@ -78,6 +79,7 @@ class MainActivity : ComponentActivity() {
                 appLanguage = (application as RecipeCatalogApplication).appLanguage,
                 numberFormat = AndroidNumberFormat(applicationContext),
                 push = push,
+                shareService = AndroidShareService(applicationContext, BuildConfig.SHARE_BASE_URL),
             )
         }
     }

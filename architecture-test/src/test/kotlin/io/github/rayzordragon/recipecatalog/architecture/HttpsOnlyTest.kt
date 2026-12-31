@@ -54,4 +54,17 @@ class HttpsOnlyTest {
         // "//" starts a comment in xcconfig files, so the address splits it with $().
         assertTrue(ios.substringAfter('=').trim().startsWith("https:/$()/"), ios)
     }
+
+    @Test
+    fun sharedLinkAddress_bothPlatforms_isTheSameHttpsHost() {
+        val android = read("gradle.properties").lines().first { it.startsWith("recipeCatalog.shareBaseUrl=") }
+        val ios = read("app/iosApp/Configuration/Config.xcconfig").lines()
+
+        val iosHost = ios.first { it.startsWith("SHARE_HOST =") }.substringAfter('=').trim()
+
+        // Links are opened by the app only on the host named on each side (RC-44).
+        assertEquals("https://$iosHost", android.substringAfter('=').trim())
+        assertContains(ios, "SHARE_BASE_URL = https:/$()/$(SHARE_HOST)")
+        assertContains(read("app/iosApp/iosApp/iosApp.entitlements"), "applinks:$(SHARE_HOST)")
+    }
 }

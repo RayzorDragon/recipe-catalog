@@ -177,6 +177,8 @@
     <string name="edit_recipe_conflict_load_saved">Load saved version</string>
     <!-- Screen readers say this for the pencil icon on a recipe, which opens the form to change it. -->
     <string name="recipe_detail_edit">Edit recipe</string>
+    <!-- Screen readers say this for the share icon on a recipe, which offers ways to send someone a link to it. -->
+    <string name="recipe_detail_share">Share recipe</string>
     <!-- Button at the top of the recipe form. One word if possible. -->
     <string name="new_recipe_save">Save</string>
     <!-- Replaces the “Save” button’s text while the recipe is being saved. One word if possible. -->
