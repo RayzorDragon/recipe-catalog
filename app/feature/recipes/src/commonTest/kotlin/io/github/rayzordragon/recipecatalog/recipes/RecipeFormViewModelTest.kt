@@ -1609,6 +1609,131 @@ class RecipeFormViewModelTest {
         assertEquals(milkAndEggs, reopened.uiState.value.labelConflicts)
     }
 
+    // Flagging allergens and picking dietary labels (RC-52).
+
+    @Test
+    fun setIngredientName_butter_suggestsMilkWithoutFlaggingIt() = runTest(dispatcher) {
+        val repository = FakeRepository()
+        val viewModel = newForm(repository)
+        viewModel.fillIn()
+
+        viewModel.setIngredientName(0, "butter")
+        viewModel.save()
+        advanceUntilIdle()
+
+        assertEquals(listOf("milk"), viewModel.uiState.value.ingredients.single().suggestedAllergens("en"))
+        assertEquals(emptyList(), repository.created.single().ingredients.single().allergens)
+    }
+
+    @Test
+    fun toggleIngredientAllergen_notFlagged_savesItWithThatIngredient() = runTest(dispatcher) {
+        val repository = FakeRepository()
+        val viewModel = newForm(repository)
+        viewModel.fillIn()
+        viewModel.addIngredient()
+        viewModel.setIngredientName(1, "butter")
+
+        viewModel.toggleIngredientAllergen(1, "milk")
+        viewModel.save()
+        advanceUntilIdle()
+
+        assertEquals(listOf(emptyList(), listOf("milk")), repository.created.single().ingredients.map { it.allergens })
+    }
+
+    @Test
+    fun toggleIngredientAllergen_flagged_takesTheFlagOff() = runTest(dispatcher) {
+        val viewModel = newForm(FakeRepository(stored = veganCake), "cake")
+        advanceUntilIdle()
+
+        viewModel.toggleIngredientAllergen(1, "milk")
+
+        assertEquals(emptyList(), viewModel.uiState.value.ingredients[1].allergens)
+    }
+
+    @Test
+    fun toggleDietaryLabel_twoPicked_savesThemInTheListsOrder() = runTest(dispatcher) {
+        val repository = FakeRepository()
+        val viewModel = newForm(repository)
+        viewModel.fillIn()
+
+        viewModel.toggleDietaryLabel("nut-free")
+        viewModel.toggleDietaryLabel("vegan")
+        viewModel.save()
+        advanceUntilIdle()
+
+        assertEquals(listOf("vegan", "nut-free"), repository.created.single().dietaryLabels)
+    }
+
+    @Test
+    fun toggleDietaryLabel_contradictedOneTakenOff_endsTheWarningAndSavesWithoutIt() = runTest(dispatcher) {
+        val repository = FakeRepository(stored = veganCake)
+        val viewModel = newForm(repository, "cake")
+        advanceUntilIdle()
+
+        viewModel.toggleDietaryLabel("vegan")
+        viewModel.save()
+        advanceUntilIdle()
+
+        assertEquals(emptyList(), viewModel.uiState.value.currentLabelConflicts)
+        assertEquals(listOf(veganCake.copy(dietaryLabels = emptyList())), repository.updated)
+    }
+
+    @Test
+    fun toggleDietaryLabel_veganWithEggsInAnUnfinishedForm_warnsAtOnce() {
+        val viewModel = newForm(FakeRepository())
+        viewModel.setIngredientName(0, "eggs")
+        viewModel.toggleIngredientAllergen(0, "eggs")
+
+        viewModel.toggleDietaryLabel("vegan")
+
+        val state = viewModel.uiState.value
+        assertEquals(listOf(LabelConflict(DietaryLabel.VEGAN, listOf(Allergen.EGGS))), state.currentLabelConflicts)
+        assertEquals(emptyList(), state.labelConflicts)
+    }
+
+    @Test
+    fun init_draftWithLabelsAndAllergens_bringsThemBack() = runTest(dispatcher) {
+        val first = newForm(FakeRepository())
+        first.setIngredientName(0, "butter")
+        first.toggleIngredientAllergen(0, "milk")
+        first.toggleDietaryLabel("vegetarian")
+        advanceUntilIdle()
+
+        val reopened = newForm(FakeRepository())
+        advanceUntilIdle()
+
+        val state = reopened.uiState.value
+        assertEquals(listOf("vegetarian"), state.dietaryLabels)
+        assertEquals(listOf("milk"), state.ingredients.single().allergens)
+        assertTrue(state.restored)
+    }
+
+    @Test
+    fun init_editDraftFromBeforeLabels_keepsTheRecipesLabels() = runTest(dispatcher) {
+        val old = RecipeFormDraft("Birthday Cake", "8", "en", emptyList(), emptyList(), RecipeDetailsDraft(), base = veganCake)
+        drafts.saveDraft("cook-1", RecipeDraft("cake", "Birthday Cake", old.encode()))
+
+        val viewModel = newForm(FakeRepository(stored = veganCake), "cake")
+        advanceUntilIdle()
+
+        assertEquals("Birthday Cake", viewModel.uiState.value.title)
+        assertEquals(listOf("vegan"), viewModel.uiState.value.dietaryLabels)
+    }
+
+    @Test
+    fun save_serverRejectsAllergenAndLabel_showsEachOnItsField() = runTest(dispatcher) {
+        val allergen = FieldError("ingredients[0].allergens", FieldErrorCode.INVALID_ALLERGEN, "Unknown allergen.")
+        val label = FieldError("dietaryLabels", FieldErrorCode.INVALID_DIETARY_LABEL, "Unknown dietary label.")
+        val viewModel = newForm(failingWith(DataError.Invalid(listOf(allergen, label))))
+        viewModel.fillIn()
+
+        viewModel.save()
+        advanceUntilIdle()
+
+        val expected = mapOf(FormField.Ingredient(0, IngredientPart.Allergens) to allergen, FormField.DietaryLabels to label)
+        assertEquals(expected, viewModel.uiState.value.serverErrors)
+    }
+
     // Photos (RC-50).
 
     private val photographed get() = stored.copy(images = listOf(RecipeImage("a", "Whole"), RecipeImage("b"), RecipeImage("c")))

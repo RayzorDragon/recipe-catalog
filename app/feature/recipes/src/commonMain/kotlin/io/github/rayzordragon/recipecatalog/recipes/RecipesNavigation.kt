@@ -197,11 +197,13 @@ fun RecipeFormRoute(recipeId: String?, onSaved: (recipeId: String) -> Unit, onBa
                 onLink = viewModel::openLinkPicker,
                 onUnlink = viewModel::unlinkIngredient,
                 onKeepVersion = viewModel::keepIngredientVersion,
+                onAllergenClick = viewModel::toggleIngredientAllergen,
                 onRemove = viewModel::removeIngredient,
                 onMove = viewModel::moveIngredient,
             )
         },
         onAddIngredient = viewModel::addIngredient,
+        onDietaryLabelClick = viewModel::toggleDietaryLabel,
         linkPickerCallbacks = remember(viewModel) {
             LinkPickerCallbacks(
                 onPick = viewModel::linkIngredient,

@@ -65,6 +65,7 @@ import recipecatalog.app.feature.recipes.generated.resources.new_recipe_error_ne
 import recipecatalog.app.feature.recipes.generated.resources.new_recipe_error_signed_out
 import recipecatalog.app.feature.recipes.generated.resources.new_recipe_field_servings
 import recipecatalog.app.feature.recipes.generated.resources.new_recipe_field_title
+import recipecatalog.app.feature.recipes.generated.resources.new_recipe_labels_heading
 import recipecatalog.app.feature.recipes.generated.resources.new_recipe_required
 import recipecatalog.app.feature.recipes.generated.resources.new_recipe_save
 import recipecatalog.app.feature.recipes.generated.resources.new_recipe_saving
@@ -78,7 +79,8 @@ import recipecatalog.app.feature.recipes.generated.resources.recipe_steps_headin
  * The recipe form, for a new recipe (RC-45) or an edit (RC-46): title,
  * servings, language by name, ingredient rows with amounts and units
  * ([IngredientEditor], RC-47) and a sheet to pick the recipe one is made from
- * ([LinkPickerSheet], RC-121), step rows ([StepEditor], RC-48), photos
+ * ([LinkPickerSheet], RC-121), dietary labels with a warning while the
+ * ingredients contradict them ([DietaryLabelEditor], RC-52), step rows ([StepEditor], RC-48), photos
  * ([PhotoEditor], RC-50), and the
  * optional details ([RecipeDetailsSection], RC-49). Save stays off until everything
  * required is filled in; each field says what it still needs. Server errors
@@ -100,6 +102,7 @@ fun RecipeFormScreen(
     onLanguageChange: (tag: String) -> Unit = {},
     ingredientCallbacks: IngredientEditorCallbacks = IngredientEditorCallbacks(),
     onAddIngredient: () -> Unit = {},
+    onDietaryLabelClick: (code: String) -> Unit = {},
     linkPickerCallbacks: LinkPickerCallbacks = LinkPickerCallbacks(),
     stepCallbacks: StepEditorCallbacks = StepEditorCallbacks(),
     onAddStep: () -> Unit = {},
@@ -149,7 +152,7 @@ fun RecipeFormScreen(
             loadError != null -> LoadError(loadError, LoadSubject.Recipe, onRetryLoad, Modifier.padding(padding))
             else -> FormContent(
                 uiState, padding, onTitleChange, onServingsChange, onLanguageChange,
-                ingredientCallbacks, onAddIngredient, stepCallbacks, onAddStep, hasCamera, photoCallbacks,
+                ingredientCallbacks, onAddIngredient, onDietaryLabelClick, stepCallbacks, onAddStep, hasCamera, photoCallbacks,
                 detailsCallbacks, onScrolledToRejected, unsavedChangesCallbacks,
             )
         }
@@ -166,6 +169,7 @@ private fun FormContent(
     onLanguageChange: (tag: String) -> Unit,
     ingredientCallbacks: IngredientEditorCallbacks,
     onAddIngredient: () -> Unit,
+    onDietaryLabelClick: (code: String) -> Unit,
     stepCallbacks: StepEditorCallbacks,
     onAddStep: () -> Unit,
     hasCamera: Boolean,
@@ -199,7 +203,7 @@ private fun FormContent(
             ) {
                 FormFields(
                     uiState, onTitleChange, onServingsChange, onLanguageChange,
-                    ingredientCallbacks, onAddIngredient, stepCallbacks, onAddStep, hasCamera, photoCallbacks,
+                    ingredientCallbacks, onAddIngredient, onDietaryLabelClick, stepCallbacks, onAddStep, hasCamera, photoCallbacks,
                     detailsCallbacks, unsavedChangesCallbacks,
                 )
             }
@@ -232,6 +236,7 @@ private fun FormFields(
     onLanguageChange: (tag: String) -> Unit,
     ingredientCallbacks: IngredientEditorCallbacks,
     onAddIngredient: () -> Unit,
+    onDietaryLabelClick: (code: String) -> Unit,
     stepCallbacks: StepEditorCallbacks,
     onAddStep: () -> Unit,
     hasCamera: Boolean,
@@ -279,10 +284,17 @@ private fun FormFields(
         serverErrors = uiState.serverErrors,
         showRequired = MissingField.Ingredient in missing,
         callbacks = ingredientCallbacks,
+        languageTag = uiState.languageTag,
         linkedTitles = remember(uiState.recipes) { uiState.recipes.orEmpty().associate { it.id to it.title } },
         thousandsMark = uiState.thousandsMark,
     )
     AddRowButton(Res.string.new_recipe_add_ingredient, onAddIngredient)
+
+    SectionHeading(Res.string.new_recipe_labels_heading)
+    Column(Modifier.formField(FormField.DietaryLabels), verticalArrangement = Arrangement.spacedBy(MaterialTheme.spacing.small)) {
+        DietaryLabelEditor(uiState.dietaryLabels, uiState.currentLabelConflicts, onDietaryLabelClick)
+        uiState.serverErrors[FormField.DietaryLabels]?.let { ErrorText(it.text()) }
+    }
 
     SectionHeading(Res.string.recipe_steps_heading)
     uiState.serverErrors[FormField.Steps]?.let { ErrorText(it.text(), Modifier.formField(FormField.Steps)) }

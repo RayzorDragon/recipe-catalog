@@ -27,6 +27,9 @@ import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isDialog
 import androidx.compose.ui.test.isPopup
+import androidx.compose.ui.test.isSelectable
+import androidx.compose.ui.test.assertIsSelected
+import androidx.compose.ui.test.assertIsNotSelected
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
@@ -59,7 +62,9 @@ import kotlin.test.assertEquals
 import org.jetbrains.compose.resources.getPluralString
 import org.jetbrains.compose.resources.getString
 import recipecatalog.app.feature.recipes.generated.resources.Res
+import recipecatalog.app.feature.recipes.generated.resources.dietary_label_gluten_free
 import recipecatalog.app.feature.recipes.generated.resources.dietary_label_vegan
+import recipecatalog.app.feature.recipes.generated.resources.dietary_label_vegetarian
 import recipecatalog.app.feature.recipes.generated.resources.edit_recipe_conflict_keep_mine
 import recipecatalog.app.feature.recipes.generated.resources.edit_recipe_conflict_load_saved
 import recipecatalog.app.feature.recipes.generated.resources.edit_recipe_conflict_text
@@ -71,6 +76,10 @@ import recipecatalog.app.feature.recipes.generated.resources.label_conflict_save
 import recipecatalog.app.feature.recipes.generated.resources.label_conflict_title
 import recipecatalog.app.feature.recipes.generated.resources.new_recipe_add_ingredient
 import recipecatalog.app.feature.recipes.generated.resources.new_recipe_add_step
+import recipecatalog.app.feature.recipes.generated.resources.new_recipe_allergen_spoken
+import recipecatalog.app.feature.recipes.generated.resources.new_recipe_allergen_suggestion_spoken
+import recipecatalog.app.feature.recipes.generated.resources.new_recipe_allergens_add_spoken
+import recipecatalog.app.feature.recipes.generated.resources.new_recipe_allergens_flagged_spoken
 import recipecatalog.app.feature.recipes.generated.resources.new_recipe_amount_invalid
 import recipecatalog.app.feature.recipes.generated.resources.new_recipe_details_heading
 import recipecatalog.app.feature.recipes.generated.resources.new_recipe_details_problem
@@ -984,6 +993,112 @@ class RecipeFormScreenTest : ScreenTest() {
     @Test
     fun content_labelsContradictedInLongerText_textFits() = runComposeUiTest {
         val screen = setContentInLongerText { RecipeFormScreen(contradicted, onBack = {}) }
+
+        screen.assertTextFits()
+    }
+
+    // Flagging allergens and picking dietary labels (RC-52).
+
+    /** A chip: its label's content description may be on the chip itself or on the text in it. */
+    private fun isOrContains(description: String) =
+        hasContentDescription(description) or hasAnyDescendant(hasContentDescription(description))
+
+    private val veganWithButter = filled.copy(
+        ingredients = listOf(
+            IngredientDraft(key = 0, name = "egg noodles", allergens = listOf("eggs")),
+            IngredientDraft(key = 1, name = "butter"),
+        ),
+        dietaryLabels = listOf("vegan"),
+    )
+
+    @Test
+    fun content_allergensOpened_offersEveryOneAndReportsTheTap() = runComposeUiTest {
+        val taps = mutableListOf<Pair<Long, String>>()
+        val callbacks = IngredientEditorCallbacks(onAllergenClick = { key, code -> taps += key to code })
+        setContent { RecipeFormScreen(veganWithButter, onBack = {}, ingredientCallbacks = callbacks) }
+
+        onNodeWithContentDescription(getString(Res.string.new_recipe_allergens_add_spoken, "2")).performScrollTo().performClick()
+        val names = listOf("milk", "eggs", "fish", "shellfish", "tree nuts", "peanuts", "wheat", "soy", "sesame")
+        names.forEach { onNodeWithContentDescription(getString(Res.string.new_recipe_allergen_spoken, "2", it)).performScrollTo().assertIsDisplayed() }
+        onNodeWithContentDescription(getString(Res.string.new_recipe_allergen_spoken, "2", "tree nuts")).performClick()
+
+        assertEquals(listOf(1L to "tree-nuts"), taps)
+    }
+
+    @Test
+    fun content_ingredientWithAllergens_namesThemAndMarksThemInTheList() = runComposeUiTest {
+        setContent { RecipeFormScreen(veganWithButter, onBack = {}) }
+
+        onNodeWithContentDescription(getString(Res.string.new_recipe_allergens_flagged_spoken, "1", "eggs")).performScrollTo().performClick()
+
+        onNode(isSelectable() and isOrContains(getString(Res.string.new_recipe_allergen_spoken, "1", "eggs"))).assertIsSelected()
+        onNode(isSelectable() and isOrContains(getString(Res.string.new_recipe_allergen_spoken, "1", "milk"))).assertIsNotSelected()
+    }
+
+    @Test
+    fun content_butter_suggestsMilkAndReportsTheTap() = runComposeUiTest {
+        val taps = mutableListOf<Pair<Long, String>>()
+        val callbacks = IngredientEditorCallbacks(onAllergenClick = { key, code -> taps += key to code })
+        setContent { RecipeFormScreen(veganWithButter, onBack = {}, ingredientCallbacks = callbacks) }
+
+        onNodeWithContentDescription(getString(Res.string.new_recipe_allergen_suggestion_spoken, "2", "milk")).performScrollTo().performClick()
+
+        assertEquals(listOf(1L to "milk"), taps)
+    }
+
+    @Test
+    fun content_butterInAnotherLanguage_suggestsNothing() = runComposeUiTest {
+        setContent { RecipeFormScreen(veganWithButter.copy(languageTag = "de"), onBack = {}) }
+
+        onNodeWithContentDescription(getString(Res.string.new_recipe_allergen_suggestion_spoken, "2", "milk")).assertDoesNotExist()
+    }
+
+    @Test
+    fun content_dietaryLabelTapped_reportsItsCode() = runComposeUiTest {
+        val taps = mutableListOf<String>()
+        setContent { RecipeFormScreen(veganWithButter, onBack = {}, onDietaryLabelClick = { taps += it }) }
+
+        onNodeWithText(getString(Res.string.dietary_label_vegan)).performScrollTo().assertIsSelected()
+        onNodeWithText(getString(Res.string.dietary_label_gluten_free)).performScrollTo().assertIsNotSelected().performClick()
+
+        assertEquals(listOf("gluten-free"), taps)
+    }
+
+    @Test
+    fun content_veganWithEggs_warnsInTheFormAndCanStillSave() = runComposeUiTest {
+        setContent { RecipeFormScreen(veganWithButter, onBack = {}) }
+
+        val warning = getString(Res.string.label_conflict_line, getString(Res.string.dietary_label_vegan), "eggs")
+        onNodeWithText(warning).performScrollTo().assertIsDisplayed()
+        onNodeWithText(getString(Res.string.new_recipe_save)).assertIsEnabled()
+    }
+
+    @Test
+    fun content_labelTheIngredientsFit_showsNoWarning() = runComposeUiTest {
+        setContent { RecipeFormScreen(veganWithButter.copy(dietaryLabels = listOf("vegetarian")), onBack = {}) }
+
+        val warning = getString(Res.string.label_conflict_line, getString(Res.string.dietary_label_vegetarian), "eggs")
+        onNodeWithText(warning).assertDoesNotExist()
+    }
+
+    @Test
+    fun content_allergensOpenAt200Percent_cutsNoTextOff() = runComposeUiTest {
+        setContent { AtTextScale(LARGEST_SUPPORTED_TEXT_SCALE) { RecipeFormScreen(veganWithButter, onBack = {}) } }
+
+        onNodeWithContentDescription(getString(Res.string.new_recipe_allergens_flagged_spoken, "1", "eggs")).performScrollTo().performClick()
+
+        assertNoTextCutOff()
+    }
+
+    @Test
+    fun content_allergensAndLabelsInLongerText_textFits() = runComposeUiTest {
+        val every = Allergen.entries.map { it.code }
+        val state = veganWithButter.copy(
+            ingredients = listOf(IngredientDraft(key = 0, name = "trail mix", allergens = every), IngredientDraft(key = 1, name = "egg noodles in butter")),
+            dietaryLabels = DietaryLabel.entries.map { it.code },
+        )
+
+        val screen = setContentInLongerText { RecipeFormScreen(state, onBack = {}) }
 
         screen.assertTextFits()
     }

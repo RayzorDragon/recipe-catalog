@@ -1170,6 +1170,46 @@
       "text": "Por %1$s",
       "status": "needs review"
     },
+    "recipes/recipe_adapted_from_by": {
+      "english": "Adapted from %1$s by %2$s",
+      "text": "Adaptada de %1$s, de %2$s",
+      "status": "needs review"
+    },
+    "recipes/recipe_adapted_from": {
+      "english": "Adapted from %1$s",
+      "text": "Adaptada de %1$s",
+      "status": "needs review"
+    },
+    "recipes/recipe_adapted_from_former_member": {
+      "english": "Adapted from %1$s by a former member",
+      "text": "Adaptada de %1$s, de un antiguo miembro",
+      "status": "needs review"
+    },
+    "recipes/recipe_copy": {
+      "english": "Copy to my recipes",
+      "text": "Copiar a mis recetas",
+      "status": "needs review"
+    },
+    "recipes/recipe_copying": {
+      "english": "Copying…",
+      "text": "Copiando…",
+      "status": "needs review"
+    },
+    "recipes/recipe_copy_sign_in": {
+      "english": "Sign in to copy this recipe to your own.",
+      "text": "Inicia sesión para copiar esta receta a tus recetas.",
+      "status": "needs review"
+    },
+    "recipes/recipe_copy_error_network": {
+      "english": "Couldn’t reach the server to copy this recipe. Check your internet connection, then retry.",
+      "text": "No se pudo conectar con el servidor para copiar esta receta. Revisa tu conexión a internet y vuelve a intentarlo.",
+      "status": "needs review"
+    },
+    "recipes/recipe_copy_error_server": {
+      "english": "This recipe couldn’t be copied. Try again in a moment.",
+      "text": "No se pudo copiar esta receta. Vuelve a intentarlo en un momento.",
+      "status": "needs review"
+    },
     "recipes/recipe_serves_and_yield": {
       "english": "%1$s · %2$s",
       "text": "%1$s · %2$s",
@@ -1795,44 +1835,44 @@
       "text": "Reintentar",
       "status": "needs review"
     },
-    "recipes/recipe_adapted_from_by": {
-      "english": "Adapted from %1$s by %2$s",
-      "text": "Adaptada de %1$s, de %2$s",
+    "recipes/new_recipe_allergens_add": {
+      "english": "Flag allergens",
+      "text": "Marcar alérgenos",
       "status": "needs review"
     },
-    "recipes/recipe_adapted_from": {
-      "english": "Adapted from %1$s",
-      "text": "Adaptada de %1$s",
+    "recipes/new_recipe_allergens_add_spoken": {
+      "english": "Flag allergens, ingredient %1$s",
+      "text": "Marcar alérgenos, ingrediente %1$s",
       "status": "needs review"
     },
-    "recipes/recipe_adapted_from_former_member": {
-      "english": "Adapted from %1$s by a former member",
-      "text": "Adaptada de %1$s, de un antiguo miembro",
+    "recipes/new_recipe_allergens_flagged": {
+      "english": "Allergens: %1$s",
+      "text": "Alérgenos: %1$s",
       "status": "needs review"
     },
-    "recipes/recipe_copy": {
-      "english": "Copy to my recipes",
-      "text": "Copiar a mis recetas",
+    "recipes/new_recipe_allergens_flagged_spoken": {
+      "english": "Allergens in ingredient %1$s: %2$s",
+      "text": "Alérgenos del ingrediente %1$s: %2$s",
       "status": "needs review"
     },
-    "recipes/recipe_copying": {
-      "english": "Copying…",
-      "text": "Copiando…",
+    "recipes/new_recipe_allergen_spoken": {
+      "english": "%2$s in ingredient %1$s",
+      "text": "%2$s en el ingrediente %1$s",
       "status": "needs review"
     },
-    "recipes/recipe_copy_sign_in": {
-      "english": "Sign in to copy this recipe to your own.",
-      "text": "Inicia sesión para copiar esta receta a tus recetas.",
+    "recipes/new_recipe_allergen_suggestion": {
+      "english": "Contains %1$s?",
+      "text": "¿Contiene %1$s?",
       "status": "needs review"
     },
-    "recipes/recipe_copy_error_network": {
-      "english": "Couldn’t reach the server to copy this recipe. Check your internet connection, then retry.",
-      "text": "No se pudo conectar con el servidor para copiar esta receta. Revisa tu conexión a internet y vuelve a intentarlo.",
+    "recipes/new_recipe_allergen_suggestion_spoken": {
+      "english": "Ingredient %1$s: contains %2$s?",
+      "text": "Ingrediente %1$s: ¿contiene %2$s?",
       "status": "needs review"
     },
-    "recipes/recipe_copy_error_server": {
-      "english": "This recipe couldn’t be copied. Try again in a moment.",
-      "text": "No se pudo copiar esta receta. Vuelve a intentarlo en un momento.",
+    "recipes/new_recipe_labels_heading": {
+      "english": "Dietary labels",
+      "text": "Indicaciones alimentarias",
       "status": "needs review"
     }
   }
