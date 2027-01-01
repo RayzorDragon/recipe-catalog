@@ -18,8 +18,10 @@ import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.joinAll
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withTimeout
 import kotlinx.coroutines.yield
 import kotlin.test.*
+import kotlin.time.Duration.Companion.seconds
 
 class RecipeTranslationServiceTest {
 
@@ -399,6 +401,45 @@ class RecipeTranslationServiceTest {
 
         assertIs<TranslateResult.Done>(again)
         assertEquals(listOf<Pair<String?, Int>>("ada" to 1), credits())
+    }
+
+    /**
+     * Asks twice for the same translation so that both are being made at the
+     * same moment, with [between] in between, and gives the credits they cost.
+     */
+    private fun creditsForARetryBesideTheFirst(oneServer: Boolean, between: suspend () -> Unit = {}) = runBlocking {
+        val mayAnswer = CompletableDeferred<Unit>()
+        var requests = 0
+        val slow = RecipeTranslator { _, _, _ ->
+            requests++
+            mayAnswer.await()
+            TranslatorAnswer.Translated(spanish, 400)
+        }
+        val first = service(slow, this)
+        val second = if (oneServer) first else service(slow, this)
+        val asked = async { first.translate("beans", "es", "ada") }
+        while (requests < 1) yield()
+        between()
+        val askedAgain = async { second.translate("beans", "es", "ada") }
+        // Until both are being made: a retry that only joined the first would hang here.
+        withTimeout(10.seconds) { while (requests < 2) yield() }
+        mayAnswer.complete(Unit)
+        listOf(asked, askedAgain).awaitAll().forEach { assertIs<TranslateResult.Done>(it) }
+        credits().sumOf { it.second }
+    }
+
+    @Test
+    fun translate_retriedOnAnotherInstance_costsOneCredit() {
+        val credits = creditsForARetryBesideTheFirst(oneServer = false)
+
+        assertEquals(1, credits)
+    }
+
+    @Test
+    fun translate_retriedAfterOnlyAmountsChanged_costsOneCredit() {
+        val credits = creditsForARetryBesideTheFirst(oneServer = true) { recipes.save(doubled(recipe)) }
+
+        assertEquals(1, credits)
     }
 
     @Test

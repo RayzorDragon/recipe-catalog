@@ -47,7 +47,12 @@ interface AiUsageRepository {
     /** Use [id] cost nothing: it no longer counts. */
     suspend fun forget(id: UUID)
 
-    /** Use [id] gave its user what they asked for, which costs 1 credit (RC-95). Charging it again changes nothing. */
+    /**
+     * Use [id] gave its user what they asked for, which costs 1 credit (RC-95).
+     * It comes from their free credits, or from the purchased ones when those
+     * are gone (RC-97). With neither it's only counted. Charging the same use
+     * again changes nothing.
+     */
     suspend fun chargeCredit(id: UUID)
 
     /** What was used in [month], one entry per user, the one with the most credits first. */
@@ -106,8 +111,13 @@ class PostgresAiUsageRepository(private val dataSource: DataSource) : AiUsageRep
 
     override suspend fun chargeCredit(id: UUID) {
         dataSource.inTransaction { connection ->
-            connection.prepareStatement("UPDATE ai_usage SET credits = 1 WHERE id = ?").use {
+            // The row lock makes a second charge of the same use wait, and then find it charged.
+            val userId = connection.prepareStatement(CHARGE_USE).use {
                 it.setObject(1, id)
+                it.executeQuery().use { rows -> if (rows.next()) rows.getString("user_id") else null }
+            } ?: return@inTransaction
+            connection.prepareStatement(SPEND_CREDIT).use {
+                it.setString(1, userId)
                 it.executeUpdate()
             }
         }
@@ -191,6 +201,16 @@ class PostgresAiUsageRepository(private val dataSource: DataSource) : AiUsageRep
         const val TRANSLATIONS_TODAY = """
             SELECT count(*) FROM ai_usage
             WHERE user_id = ? AND kind = 'translation' AND created_at > now() - interval '24 hours'
+        """
+
+        const val CHARGE_USE = "UPDATE ai_usage SET credits = 1 WHERE id = ? AND credits = 0 RETURNING user_id"
+
+        /** One statement, so two charges at once can't both take the last free credit. */
+        const val SPEND_CREDIT = """
+            UPDATE credit_balances SET
+                free_credits = CASE WHEN free_credits > 0 THEN free_credits - 1 ELSE 0 END,
+                purchased_credits = CASE WHEN free_credits > 0 THEN purchased_credits ELSE purchased_credits - 1 END
+            WHERE user_id = ? AND (free_credits > 0 OR purchased_credits > 0)
         """
 
         const val USAGE_BY_USER = """

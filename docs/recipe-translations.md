@@ -43,7 +43,9 @@ SELECT sum(cost_micros) / 1000000.0 FROM ai_usage WHERE created_at >= date_trunc
 
 ## Credits
 
-A new translation costs the user who started it 1 credit (RC-95), recorded with its row in `ai_usage`. Reading a stored one, one that failed and a developer's command cost none. So far credits are only counted: nobody is given any or refused for lack of them. `credit_balances` will hold what each user has left, free and purchased apart.
+A new translation costs the user who started it 1 credit (RC-95), recorded with its row in `ai_usage`. Reading a stored one, one that failed and a developer's command cost none. `credit_balances` holds what each user has left, free and purchased apart. The credit comes from the free ones first and from the purchased ones once those are gone (RC-97). Nobody is given any yet, and nobody is refused for lack of them: the credit is then only counted.
+
+Trying the same request again doesn't cost a second credit. It gets the stored translation or waits for the one being made, and if two were made side by side, the first one saved is kept and only that one costs a credit. The one gap: two instances of the server that save at the very same moment would both charge, since nothing in the database prevents it. The NAS runs only one.
 
 To see the credits used in a month (UTC) and what they cost, per user and overall, run the report. It names users by their id, and only reads:
 
