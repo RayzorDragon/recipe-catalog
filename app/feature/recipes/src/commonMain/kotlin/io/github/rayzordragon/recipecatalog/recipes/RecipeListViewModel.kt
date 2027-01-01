@@ -19,6 +19,13 @@ import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlin.coroutines.cancellation.CancellationException
+import kotlin.time.Clock
+import kotlin.time.Duration
+import kotlin.time.Duration.Companion.minutes
+import kotlin.time.Instant
+
+/** How old the list may be when the user comes back to it before it reloads (RC-132). */
+private val STALE_AFTER = 5.minutes
 
 /**
  * A recipe form's changes that weren't saved before the app closed (RC-53).
@@ -77,6 +84,10 @@ sealed interface RecipeListUiState {
      * @param dietaryLabels every dietary label in use, to filter by, as
      *   `DietaryLabel` codes in their list's order (RC-31).
      * @param selectedLabel the dietary label the list is filtered by, or null.
+     * @param isRefreshing true while a refresh the user asked for runs; the
+     *   recipes stay on screen meanwhile (RC-132).
+     * @param refreshError why that refresh failed, until the screen has said
+     *   so and calls [RecipeListViewModel.refreshErrorShown].
      */
     data class Success(
         val recipes: List<Recipe>,
@@ -87,6 +98,8 @@ sealed interface RecipeListUiState {
         override val unsavedDrafts: List<UnsavedDraft> = emptyList(),
         val dietaryLabels: List<String> = emptyList(),
         val selectedLabel: String? = null,
+        val isRefreshing: Boolean = false,
+        val refreshError: DataError? = null,
     ) : RecipeListUiState {
         override val filters: RecipeFilters get() = RecipeFilters(tags, selectedTag, dietaryLabels, selectedLabel)
     }
@@ -111,12 +124,18 @@ sealed interface RecipeListUiState {
  * matching recipes; the tags and labels to pick from come from the
  * unfiltered list. Follows [authService] to offer "New recipe" only to
  * signed-in users, and to list that user's unsaved [drafts] (RC-53).
+ *
+ * The user can [refresh] the list, and it reloads by itself when they come
+ * back to it after a while ([reloadIfStale]); if either fails, the recipes
+ * stay (RC-132). [clock] tells how old the list is. It's the phone's own, since
+ * a monotonic one stops while an Android phone sleeps.
  */
 @OptIn(ExperimentalCoroutinesApi::class)
 class RecipeListViewModel(
     private val repository: RecipeRepository,
     authService: AuthService,
     private val drafts: DraftRepository,
+    private val clock: Clock = Clock.System,
 ) : ViewModel() {
 
     private val userId = MutableStateFlow(authService.currentUser()?.id)
@@ -132,6 +151,9 @@ class RecipeListViewModel(
     }
 
     private var loadJob: Job? = null
+
+    /** When the list on screen came from the server. */
+    private var loadedAt: Instant? = null
     private var selectedTag: String? = null
     private var selectedLabel: String? = null
 
@@ -162,6 +184,38 @@ class RecipeListViewModel(
         fetch()
     }
 
+    /**
+     * Loads the recipes again with the current filter, keeping the ones on
+     * screen. A failure is told as [RecipeListUiState.Success.refreshError].
+     * Does nothing unless a list is showing: the other states load or offer Retry.
+     */
+    fun refresh() {
+        val current = _uiState.value as? RecipeListUiState.Success ?: return
+        if (current.isFiltering || current.isRefreshing) return
+        _uiState.value = current.copy(isRefreshing = true, refreshError = null)
+        fetch { error -> updateList { it.copy(isRefreshing = false, refreshError = error) } }
+    }
+
+    /** The user has been told about the failed refresh. */
+    fun refreshErrorShown() = updateList { it.copy(refreshError = null) }
+
+    /**
+     * Call when the user comes back to the list. Loads it again if it's at
+     * least [STALE_AFTER] old, without showing so; if that fails, nothing
+     * changes and the next return tries again.
+     */
+    fun reloadIfStale() {
+        if (_uiState.value !is RecipeListUiState.Success || loadJob?.isActive == true) return
+        val age = loadedAt?.let { clock.now() - it } ?: return
+        // Less than nothing: the phone's clock was set back, so the age is unknown.
+        if (age < STALE_AFTER && age >= Duration.ZERO) return
+        fetch(onFailure = {})
+    }
+
+    private fun updateList(change: (RecipeListUiState.Success) -> RecipeListUiState.Success) {
+        _uiState.update { if (it is RecipeListUiState.Success) change(it) else it }
+    }
+
     /** Shows only the recipes tagged [tag], or all of them if it's already selected. */
     fun selectTag(tag: String) = filter(tag = tag.takeIf { it != selectedTag })
 
@@ -177,7 +231,7 @@ class RecipeListViewModel(
         selectedLabel = label
         val current = _uiState.value
         _uiState.value = if (current is RecipeListUiState.Success) {
-            current.copy(selectedTag = tag, selectedLabel = label, isFiltering = true)
+            current.copy(selectedTag = tag, selectedLabel = label, isFiltering = true, isRefreshing = false, refreshError = null)
         } else {
             RecipeListUiState.Loading(signedIn, unsaved, currentFilters())
         }
@@ -198,19 +252,21 @@ class RecipeListViewModel(
         viewModelScope.launch { drafts.deleteDraft(user, recipeId) }
     }
 
-    private fun fetch() {
+    /** Loads the recipes with the current filter, instead of any load still running. */
+    private fun fetch(onFailure: (DataError) -> Unit = ::showError) {
         loadJob?.cancel()
         val tag = selectedTag
         val label = selectedLabel
         loadJob = viewModelScope.launch {
-            _uiState.value = try {
+            try {
                 val recipes = repository.getRecipes(tag, label)
                 if (tag == null && label == null) {
                     allTags = recipes.flatMap { it.tags }.distinct().sorted()
                     allLabels = recipes.flatMap { it.dietaryLabels }.inLabelOrder()
                 }
+                loadedAt = clock.now()
                 val filters = currentFilters()
-                RecipeListUiState.Success(
+                _uiState.value = RecipeListUiState.Success(
                     recipes,
                     filters.tags,
                     filters.selectedTag,
@@ -224,9 +280,13 @@ class RecipeListViewModel(
             } catch (e: DataException) {
                 // No automatic retry, also not after TooManyRequests: retrying
                 // right away would only hit the limit again. The user retries.
-                RecipeListUiState.Error(e.error, signedIn, unsaved, currentFilters())
+                onFailure(e.error)
             }
         }
+    }
+
+    private fun showError(error: DataError) {
+        _uiState.value = RecipeListUiState.Error(error, signedIn, unsaved, currentFilters())
     }
 }
 

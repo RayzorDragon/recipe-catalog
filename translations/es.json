@@ -1800,6 +1800,16 @@
       "text": "Oscuro",
       "status": "needs review"
     },
+    "settings/settings_match_wallpaper": {
+      "english": "Match my wallpaper",
+      "text": "Combinar con mi fondo de pantalla",
+      "status": "needs review"
+    },
+    "settings/settings_match_wallpaper_hint": {
+      "english": "Uses colors from your phone’s wallpaper instead of the app’s own",
+      "text": "Usa los colores del fondo de pantalla de tu teléfono en lugar de los de la app",
+      "status": "needs review"
+    },
     "settings/settings_language": {
       "english": "Language",
       "text": "Idioma",
@@ -1880,14 +1890,24 @@
       "text": "Reintentar",
       "status": "needs review"
     },
-    "settings/settings_match_wallpaper": {
-      "english": "Match my wallpaper",
-      "text": "Combinar con mi fondo de pantalla",
+    "recipes/recipe_list_refresh": {
+      "english": "Refresh recipes",
+      "text": "Actualizar recetas",
       "status": "needs review"
     },
-    "settings/settings_match_wallpaper_hint": {
-      "english": "Uses colors from your phone’s wallpaper instead of the app’s own",
-      "text": "Usa los colores del fondo de pantalla de tu teléfono en lugar de los de la app",
+    "recipes/recipe_list_refreshing": {
+      "english": "Refreshing recipes…",
+      "text": "Actualizando recetas…",
+      "status": "needs review"
+    },
+    "recipes/recipe_list_refresh_error_network": {
+      "english": "Couldn’t refresh the recipes. Check your internet connection, then try again.",
+      "text": "No se pudieron actualizar las recetas. Revisa tu conexión a internet y vuelve a intentarlo.",
+      "status": "needs review"
+    },
+    "recipes/recipe_list_refresh_error_server": {
+      "english": "Something went wrong on our side, so the recipes weren’t refreshed. Try again in a moment.",
+      "text": "Algo salió mal de nuestra parte y las recetas no se actualizaron. Vuelve a intentarlo en un momento.",
       "status": "needs review"
     }
   }

@@ -5,6 +5,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.text.intl.Locale
+import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation3.runtime.EntryProviderScope
 import androidx.navigation3.runtime.NavKey
@@ -17,7 +18,6 @@ import kotlinx.serialization.modules.PolymorphicModuleBuilder
 import kotlinx.serialization.modules.subclass
 import org.koin.compose.viewmodel.koinViewModel
 import org.koin.core.module.dsl.viewModel
-import org.koin.core.module.dsl.viewModelOf
 import org.koin.core.parameter.parametersOf
 import org.koin.dsl.module
 
@@ -71,7 +71,8 @@ fun EntryProviderScope<NavKey>.recipesEntries(
 
 /** Koin bindings for this feature's ViewModels (ADR 4). */
 val recipesModule = module {
-    viewModelOf(::RecipeListViewModel)
+    // Not viewModelOf: it would ask Koin for the clock instead of using the default.
+    viewModel { RecipeListViewModel(get(), get(), get()) }
     // The recipe id and version come from the destination: no version for the latest.
     viewModel { (recipeId: String, version: Int?) -> RecipeDetailViewModel(recipeId, version, get(), get(), get(), get(), get()) }
     // The recipe id comes from the destination: null for a new recipe.
@@ -88,11 +89,18 @@ fun RecipeListRoute(
     onEditRecipe: (recipeId: String) -> Unit,
 ) {
     val viewModel = koinViewModel<RecipeListViewModel>()
+    // Runs when the app comes back to the front and when another screen closes (RC-132).
+    LifecycleResumeEffect(viewModel) {
+        viewModel.reloadIfStale()
+        onPauseOrDispose {}
+    }
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     RecipeListScreen(
         uiState = uiState,
         onRetry = viewModel::load,
         onRecipeClick = { onOpenRecipe(it.id) },
+        onRefresh = viewModel::refresh,
+        onRefreshErrorShown = viewModel::refreshErrorShown,
         onTagClick = viewModel::selectTag,
         onLabelClick = viewModel::selectLabel,
         onClearFilter = viewModel::clearFilter,

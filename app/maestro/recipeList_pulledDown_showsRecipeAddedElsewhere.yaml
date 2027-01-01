@@ -1,0 +1,47 @@
+# End-to-end flow (RC-132): a recipe added on another phone appears after
+# pulling the list down. A script adds it on the server as Test cook 1, so this
+# needs deploy/dev/auth-emulator.sh running and the server started with
+# FIREBASE_AUTH_EMULATOR_HOST; see README "End-to-end tests". Nobody signs in
+# on the phone.
+# Android by default, iOS with -e APP_ID=io.github.rayzordragon.recipecatalog.RecipeCatalog
+appId: io.github.rayzordragon.recipecatalog
+name: Recipe list - pulled down - shows a recipe added elsewhere
+---
+- launchApp:
+    appId: ${APP_ID || 'io.github.rayzordragon.recipecatalog'}
+    clearState: true
+    permissions:
+      all: allow
+
+# Up to 60 s: a cold launch on a busy CI runner can be slow (RC-119).
+- extendedWaitUntil:
+    visible: "Buttermilk Pancakes"
+    timeout: 60000
+    label: "List shows the recipes from the server"
+
+# A new title each run, since the recipes stay in the database.
+- evalScript: ${output.title = 'Maestro Elsewhere ' + Date.now()}
+- runScript:
+    file: scripts/addRecipeElsewhere.js
+    env:
+      TITLE: ${output.title}
+    label: "Add a recipe from elsewhere"
+
+# A swipe while a slow phone still draws its first screen can get lost.
+- waitForAnimationToEnd:
+    timeout: 5000
+- swipe:
+    start: "50%, 40%"
+    end: "50%, 90%"
+    label: "Pull the list down"
+- assertVisible:
+    text: "Buttermilk Pancakes"
+    label: "The recipes stay on screen"
+# New recipes are last in the list.
+- scrollUntilVisible:
+    element:
+      text: ${output.title}
+    direction: DOWN
+    timeout: 60000
+    label: "The new recipe is in the list"
+- takeScreenshot: refreshedList

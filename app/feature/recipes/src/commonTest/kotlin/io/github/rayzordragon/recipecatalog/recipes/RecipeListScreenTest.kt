@@ -4,7 +4,12 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.semantics.ProgressBarRangeInfo
+import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.test.ComposeUiTest
+import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.ExperimentalTestApi
+import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsNotSelected
 import androidx.compose.ui.test.assertIsSelected
@@ -18,6 +23,10 @@ import androidx.compose.ui.test.onLast
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollToIndex
+import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.hasScrollToIndexAction
+import androidx.compose.ui.test.swipeDown
 import androidx.compose.ui.test.runComposeUiTest
 import io.github.rayzordragon.recipecatalog.testing.AtTextScale
 import io.github.rayzordragon.recipecatalog.testing.LARGEST_SUPPORTED_TEXT_SCALE
@@ -51,6 +60,10 @@ import recipecatalog.app.feature.recipes.generated.resources.recipe_list_error_s
 import recipecatalog.app.feature.recipes.generated.resources.recipe_list_filter_empty
 import recipecatalog.app.feature.recipes.generated.resources.recipe_list_label_filter_empty
 import recipecatalog.app.feature.recipes.generated.resources.recipe_list_loading
+import recipecatalog.app.feature.recipes.generated.resources.recipe_list_refresh
+import recipecatalog.app.feature.recipes.generated.resources.recipe_list_refresh_error_network
+import recipecatalog.app.feature.recipes.generated.resources.recipe_list_refresh_error_server
+import recipecatalog.app.feature.recipes.generated.resources.recipe_list_refreshing
 import recipecatalog.app.feature.recipes.generated.resources.recipe_list_sign_in
 import recipecatalog.app.feature.recipes.generated.resources.recipe_list_title
 import recipecatalog.app.feature.recipes.generated.resources.retry
@@ -585,5 +598,187 @@ class RecipeListScreenTest : ScreenTest() {
         onNodeWithText(getString(Res.string.recipe_list_draft_discard)).performClick()
 
         screen.assertTextFits()
+    }
+
+    // Refreshing (RC-132).
+
+    /** The screen-reader actions called [label]: one for each item that offers it. */
+    private fun ComposeUiTest.accessibilityActions(label: String): List<() -> Boolean> =
+        onAllNodes(SemanticsMatcher.keyIsDefined(SemanticsActions.CustomActions)).fetchSemanticsNodes()
+            .flatMap { it.config[SemanticsActions.CustomActions] }
+            .filter { it.label == label }
+            .map { it.action }
+
+    @Test
+    fun recipeList_pulledDown_callsOnRefreshOnce() = runComposeUiTest {
+        var refreshes = 0
+        setContent {
+            RecipeListScreen(RecipeListUiState.Success(listOf(pancakes)), onRetry = {}, onRecipeClick = {}, onRefresh = { refreshes++ })
+        }
+
+        onNode(hasScrollToIndexAction() and !isSelectable()).performTouchInput { swipeDown() }
+        waitForIdle()
+
+        assertEquals(1, refreshes)
+    }
+
+    @Test
+    fun emptyList_pulledDown_callsOnRefreshOnce() = runComposeUiTest {
+        var refreshes = 0
+        var state by mutableStateOf(RecipeListUiState.Success(emptyList()))
+        setContent { RecipeListScreen(state, onRetry = {}, onRecipeClick = {}, onRefresh = { refreshes++ }) }
+
+        listOf(
+            state to getString(Res.string.recipe_list_empty_signed_out),
+            state.copy(tags = listOf("soup"), selectedTag = "soup") to getString(Res.string.recipe_list_filter_empty, "soup"),
+            state.copy(dietaryLabels = listOf("vegan"), selectedLabel = "vegan") to
+                getString(Res.string.recipe_list_label_filter_empty, getString(Res.string.dietary_label_vegan)),
+        ).forEachIndexed { index, (empty, message) ->
+            state = empty
+            onNodeWithText(message).performTouchInput { swipeDown(startY = centerY, endY = centerY + 1000f) }
+            waitForIdle()
+            assertEquals(index + 1, refreshes, message)
+        }
+    }
+
+    @Test
+    fun content_refreshing_keepsTheRecipesAndTellsScreenReaders() = runComposeUiTest {
+        mainClock.autoAdvance = false // The spinner never stops turning.
+
+        setContent { RecipeListScreen(RecipeListUiState.Success(listOf(pancakes), isRefreshing = true), onRetry = {}, onRecipeClick = {}) }
+        mainClock.advanceTimeBy(1_000)
+
+        onNodeWithText("Pancakes").assertIsDisplayed()
+        onNodeWithContentDescription(getString(Res.string.recipe_list_refreshing))
+            .assertIsDisplayed()
+            .assert(SemanticsMatcher.keyIsDefined(SemanticsProperties.LiveRegion))
+    }
+
+    @Test
+    fun content_notRefreshing_saysNothingAboutRefreshing() = runComposeUiTest {
+        setContent { RecipeListScreen(RecipeListUiState.Success(listOf(pancakes)), onRetry = {}, onRecipeClick = {}) }
+
+        onNodeWithContentDescription(getString(Res.string.recipe_list_refreshing)).assertDoesNotExist()
+    }
+
+    @Test
+    fun refreshAction_usedByAScreenReader_callsOnRefresh() = runComposeUiTest {
+        var refreshes = 0
+        setContent {
+            RecipeListScreen(RecipeListUiState.Success(listOf(pancakes, soup)), onRetry = {}, onRecipeClick = {}, onRefresh = { refreshes++ })
+        }
+
+        val actions = accessibilityActions(getString(Res.string.recipe_list_refresh))
+        runOnIdle { actions.forEach { it() } }
+
+        // On the title and on both recipes.
+        assertEquals(3, refreshes)
+    }
+
+    @Test
+    fun refreshAction_emptyList_isOnTheTitle() = runComposeUiTest {
+        setContent { RecipeListScreen(RecipeListUiState.Success(emptyList()), onRetry = {}, onRecipeClick = {}) }
+
+        val actions = accessibilityActions(getString(Res.string.recipe_list_refresh))
+
+        assertEquals(1, actions.size)
+    }
+
+    @Test
+    fun refreshAction_listNotLoaded_isNotOffered() = runComposeUiTest {
+        setContent { RecipeListScreen(RecipeListUiState.Error(DataError.Network), onRetry = {}, onRecipeClick = {}) }
+
+        val actions = accessibilityActions(getString(Res.string.recipe_list_refresh))
+
+        assertEquals(0, actions.size)
+    }
+
+    @Test
+    fun content_refreshFailed_saysWhyAndKeepsTheRecipes() = runComposeUiTest {
+        mainClock.autoAdvance = false // The message goes away by itself.
+        var error: DataError by mutableStateOf(DataError.Network)
+        setContent { RecipeListScreen(RecipeListUiState.Success(listOf(pancakes), refreshError = error), onRetry = {}, onRecipeClick = {}) }
+
+        listOf(
+            DataError.Network to getString(Res.string.recipe_list_refresh_error_network),
+            DataError.Server to getString(Res.string.recipe_list_refresh_error_server),
+            DataError.TooManyRequests to getString(Res.string.error_too_many_requests),
+            DataError.Rejected("Closed until noon.") to "Closed until noon.",
+        ).forEach { (failure, message) ->
+            error = failure
+            waitForIdle() // Applies the change; the clock alone doesn't.
+            mainClock.advanceTimeBy(1_000)
+            onNodeWithText(message).assertIsDisplayed()
+            onNodeWithText("Pancakes").assertIsDisplayed()
+        }
+    }
+
+    @Test
+    fun refreshError_shownLongEnough_isReportedAsShown() = runComposeUiTest {
+        var shown = 0
+        setContent {
+            RecipeListScreen(
+                RecipeListUiState.Success(listOf(pancakes), refreshError = DataError.Network),
+                onRetry = {},
+                onRecipeClick = {},
+                onRefreshErrorShown = { shown++ },
+            )
+        }
+
+        mainClock.advanceTimeBy(15_000)
+        waitForIdle()
+
+        assertEquals(1, shown)
+    }
+
+    @Test
+    fun recipeList_reloadedWhileScrolledDown_keepsItsPosition() = runComposeUiTest {
+        val many = (1..60).map { Recipe("r$it", "Recipe $it", "") }
+        var state by mutableStateOf(RecipeListUiState.Success(many))
+        setContent { RecipeListScreen(state, onRetry = {}, onRecipeClick = {}) }
+        onNode(hasScrollToIndexAction() and !isSelectable()).performScrollToIndex(30)
+        val before = onNodeWithText("Recipe 31").getBoundsInRoot()
+
+        state = RecipeListUiState.Success(many + Recipe("new", "New one", ""))
+        waitForIdle()
+
+        assertEquals(before, onNodeWithText("Recipe 31").getBoundsInRoot())
+    }
+
+    @Test
+    fun content_refreshFailedAt200Percent_cutsNoTextOff() = runComposeUiTest {
+        mainClock.autoAdvance = false // The message goes away by itself.
+        setContent {
+            AtTextScale(LARGEST_SUPPORTED_TEXT_SCALE) {
+                RecipeListScreen(RecipeListUiState.Success(listOf(pancakes), refreshError = DataError.Server), onRetry = {}, onRecipeClick = {})
+            }
+        }
+
+        mainClock.advanceTimeBy(1_000)
+
+        onNodeWithText(getString(Res.string.recipe_list_refresh_error_server)).assertIsDisplayed()
+        assertNoTextCutOff()
+    }
+
+    @Test
+    fun content_refreshFailedInLongerText_textFits() = runComposeUiTest {
+        mainClock.autoAdvance = false // The message goes away by itself.
+        var error: DataError by mutableStateOf(DataError.Network)
+
+        val screen = setContentInLongerText {
+            RecipeListScreen(RecipeListUiState.Success(emptyList(), refreshError = error), onRetry = {}, onRecipeClick = {})
+        }
+
+        listOf(
+            DataError.Network to Res.string.recipe_list_refresh_error_network,
+            DataError.Server to Res.string.recipe_list_refresh_error_server,
+            DataError.TooManyRequests to Res.string.error_too_many_requests,
+        ).forEach { (failure, message) ->
+            error = failure
+            waitForIdle() // Applies the change; the clock alone doesn't.
+            mainClock.advanceTimeBy(1_000)
+            onNodeWithText(getString(message)).assertIsDisplayed()
+            screen.assertTextFits()
+        }
     }
 }

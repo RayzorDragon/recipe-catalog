@@ -23,6 +23,14 @@
     <string name="recipe_list_error_network">Couldn’t reach the server to load recipes. Check your internet connection, then retry.</string>
     <!-- Main screen when the recipes can’t load because of a fault on our server. A “Retry” button is below. -->
     <string name="recipe_list_error_server">Something went wrong on our side, so the recipes didn’t load. Try again in a moment.</string>
+    <!-- Screen readers offer this as an action on the main screen’s title and on each recipe. It loads the list again. Keep it short. -->
+    <string name="recipe_list_refresh">Refresh recipes</string>
+    <!-- Screen readers say this while the recipe list loads again. The recipes stay on screen meanwhile. -->
+    <string name="recipe_list_refreshing">Refreshing recipes…</string>
+    <!-- Short message at the bottom of the main screen when loading the list again failed because the phone has no connection. The old list stays. -->
+    <string name="recipe_list_refresh_error_network">Couldn’t refresh the recipes. Check your internet connection, then try again.</string>
+    <!-- Short message at the bottom of the main screen when loading the list again failed because of a fault on our server. The old list stays. -->
+    <string name="recipe_list_refresh_error_server">Something went wrong on our side, so the recipes weren’t refreshed. Try again in a moment.</string>
     <!-- Any screen that loads, when this phone sent too many requests within a minute. Friendly, not blaming. -->
     <string name="error_too_many_requests">You’re going a bit fast. Wait a minute, then try again.</string>
     <!-- Button under an error message. Tries to load again. Keep it short, about 10 letters. -->
