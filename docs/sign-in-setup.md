@@ -20,6 +20,45 @@ Values used below:
 2. **Build → Authentication → Get started.**
 3. **Sign-in method → Add new provider → Google**: turn it on, pick a support
    email, **Save**.
+4. Set the name people see when they sign in with Google. In the
+   [Google Cloud console](https://console.cloud.google.com/auth/branding), pick
+   the same project, then **Google Auth Platform → Branding**: **App name**
+   `Recipe Catalog`, and a support email. Anyone signing in can see that email
+   by tapping the app's name.
+5. **Google Auth Platform → Audience**: **External**, **In production**. In
+   **Testing**, sign-in is meant only for the test users listed there.
+
+### The name on Google's screens
+
+The app name from step 4 is separate from the Firebase project's name, which
+users never see. Google may show `project-<number>` in its place when it isn't
+set. The project number and ID can't be changed, and don't need to be.
+
+Checked in RC-124: with steps 4 and 5 done, every Google screen on iPhone and
+Android said "Recipe Catalog", with no "unverified app" warning and without
+verifying the branding. To check it again as a new user:
+
+1. Remove the app under
+   [your Google Account's connections](https://myaccount.google.com/connections).
+   Recipes and the account in Firebase stay.
+2. Sign out in the app, then sign in with Google, and read each screen. Use an
+   account that isn't an owner of the project.
+
+If the name doesn't show, or after adding a logo, Google may want the branding
+verified. It asks for:
+
+1. A public homepage that describes the app, not just a sign-in page, and links
+   to the privacy policy.
+2. A privacy policy on the same domain that says how the app uses and stores
+   data from Google.
+3. That domain, which must be ours, verified in
+   [Google Search Console](https://search.google.com/search-console).
+4. Both links on the **Branding** page, then **Verify branding** and **Publish
+   branding**. The automatic check usually takes minutes, a manual review 2 to
+   3 business days.
+
+The app has no homepage or privacy policy yet, so Google's consent screen
+mentions a Privacy Policy and Terms of Service without linking to them.
 
 ## 2. Android app
 
