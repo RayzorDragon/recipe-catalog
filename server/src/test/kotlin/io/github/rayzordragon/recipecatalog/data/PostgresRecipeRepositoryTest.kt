@@ -9,12 +9,14 @@ import io.github.rayzordragon.recipecatalog.RecipeImageArrangement
 import io.github.rayzordragon.recipecatalog.RecipeReference
 import io.github.rayzordragon.recipecatalog.RecipeSource
 import io.github.rayzordragon.recipecatalog.SaveKey
+import io.github.rayzordragon.recipecatalog.TranslatedRecipe
 import io.github.rayzordragon.recipecatalog.YieldParts
 import io.github.rayzordragon.recipecatalog.containedAllergens
 import io.github.rayzordragon.recipecatalog.module
 import io.ktor.client.call.*
 import io.ktor.client.plugins.contentnegotiation.*
 import io.ktor.client.request.*
+import io.ktor.http.*
 import io.ktor.serialization.kotlinx.json.*
 import io.ktor.server.testing.*
 import kotlinx.coroutines.async
@@ -953,6 +955,28 @@ class PostgresRecipeRepositoryTest {
 
         assertEquals(mapOf("es" to caldo), recipes.translations("brodo"))
         assertEquals(brodo.copy(title = "Chicken broth", version = 2, translationLanguages = listOf("es")), recipes.byId("brodo"))
+    }
+
+    @Test
+    fun getTranslation_postgresRepository_fitsUntilTheTextIsEdited() {
+        openDatabase(emptyDatabase()).use { dataSource ->
+            testApplication {
+                val recipes = PostgresRecipeRepository(dataSource)
+                application { module(recipes, FakeUserRepository(), FakeDeviceRepository()) }
+                val client = createClient { install(ContentNegotiation) { json() } }
+                recipes.save(brodo)
+                recipes.saveTranslation("brodo", "es", caldo)
+                val doubled = brodo.copy(ingredients = brodo.ingredients.map { it.copy(quantity = 2.0) }, servings = 8)
+
+                recipes.update(doubled)
+                val kept = client.get("/api/v1/recipes/brodo/translations/es")
+                recipes.update(doubled.copy(title = "Chicken broth", version = 2))
+                val outdated = client.get("/api/v1/recipes/brodo/translations/es")
+
+                assertEquals("Caldo" to 2, kept.body<TranslatedRecipe>().let { it.title to it.recipeVersion })
+                assertEquals(HttpStatusCode.NotFound, outdated.status)
+            }
+        }
     }
 
     @Test

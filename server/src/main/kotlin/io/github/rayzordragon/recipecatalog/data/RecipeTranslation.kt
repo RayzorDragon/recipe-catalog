@@ -14,7 +14,8 @@ data class RecipeTranslation(
     val reviewed: Boolean,
     /**
      * The [Recipe.version] it was made from. Lower than the recipe's when the
-     * original has been edited since.
+     * original has been edited since; it still fits if that left the text
+     * alone (RC-78), which `RecipeTranslationService` checks.
      */
     val recipeVersion: Int,
 )

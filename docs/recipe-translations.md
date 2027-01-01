@@ -8,8 +8,10 @@ This is about recipes, which people write. The app's own text is translated by [
 
 A recipe that isn't in the reader's language offers "Translate to Español", or whichever language they chose for the app or their phone, if it's in `RECIPE_LANGUAGES`. The translation shows with a "Machine translated" label and "Show original" (RC-79). The app calls:
 
-- `GET /recipes/{id}/translations/{language}`: the stored translation of the recipe's current version, for anyone; 404 when there's none.
+- `GET /recipes/{id}/translations/{language}`: the stored translation, for anyone; 404 when there's none that fits the recipe as it is now.
 - `POST` to the same address: makes it and saves it for everyone, or returns the stored one. It needs a sign-in, since a new one costs money, and answers 503 when translating fails.
+
+A translation fits as long as the text it was made from is still the recipe's (RC-78). An edit of only amounts, units, times or servings keeps it. An edit of the text or its language, or of which ingredients, steps and equipment there are and in what order, puts it out of date: it's never shown, and is made again when someone asks. The server compares the version it was made from (`recipe_translations.recipe_version`) with the latest one. A translation made from a version that wasn't kept (before RC-120) is out of date after any edit.
 
 People who ask for the same translation at the same time share one job. The job goes on and saves its result even if they stop waiting. This is kept in memory, so several instances of the server could each run one.
 
@@ -49,7 +51,7 @@ You need a [Claude Console](https://platform.claude.com) account with credit; it
 2. Start the local database: `docker compose -f deploy/dev/docker-compose.yml up -d`
 3. Translate a recipe: `./gradlew :server:translateRecipe --args="buttermilk-pancakes es"`
 
-It prints the translation and saves it in the local database. A recipe that already has one of its current version isn't translated again; to redo it, delete its row from `recipe_translations` first.
+It prints the translation and saves it in the local database. A recipe that already has one that still fits isn't translated again; to redo it, delete its row from `recipe_translations` first.
 
 The languages are the ones in `RECIPE_LANGUAGES`. What the model is told about each is in `service/TranslationPrompt.kt`.
 

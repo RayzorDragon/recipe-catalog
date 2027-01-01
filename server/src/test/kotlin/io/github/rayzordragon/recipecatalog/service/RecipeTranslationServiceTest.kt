@@ -141,6 +141,95 @@ class RecipeTranslationServiceTest {
         assertEquals("Habichuelas" to 3, stored().getValue("es").let { it.text.title to it.recipeVersion })
     }
 
+    // Edits that keep a translation, and those that don't (RC-78).
+
+    /** What [RecipeTranslationService.stored] gives after a reviewed translation of [recipe] and then these [edits]. */
+    private fun storedAfter(vararg edits: (Recipe) -> Recipe): RecipeTranslation? = runBlocking {
+        val recipes = FakeRecipeRepository(listOf(recipe))
+        recipes.saveTranslation("beans", "es", reviewed)
+        edits.forEach { edit -> recipes.save(edit(recipes.byId("beans")!!)) }
+        RecipeTranslationService(recipes, translator = null, budget = null, scope = this).stored("beans", "es")
+    }
+
+    private val reviewed = RecipeTranslation(spanish, machineTranslated = true, reviewed = true, recipeVersion = 3)
+
+    private val doubled = { recipe: Recipe ->
+        recipe.copy(
+            ingredients = recipe.ingredients.map { it.copy(quantity = 4.0, unit = "can") },
+            servings = 8,
+            prepMinutes = 10,
+            cookMinutes = 90,
+        )
+    }
+
+    @Test
+    fun stored_editsOutsideTheText_keepsItReviewedForTheNewVersion() {
+        val translation = storedAfter(doubled, { it.copy(tags = listOf("dinner")) })
+
+        assertEquals(reviewed.copy(recipeVersion = 5), translation)
+    }
+
+    @Test
+    fun stored_textOrLanguageEdited_isOutOfDate() {
+        val edits = listOf<(Recipe) -> Recipe>(
+            { it.copy(title = "Stewed beans") },
+            { it.copy(language = "fr") },
+            { it.copy(ingredients = it.ingredients.reversed()) },
+            { it.copy(ingredients = it.ingredients + Ingredient("water")) },
+            { it.copy(ingredients = it.ingredients.take(1)) },
+            { it.copy(ingredients = it.ingredients.map { line -> line.copy(note = "dried") }) },
+            { it.copy(steps = it.steps.reversed()) },
+            { it.copy(steps = it.steps + "Eat.") },
+            { it.copy(equipment = listOf("pan")) },
+            { it.copy(notes = null) },
+        )
+
+        val translations = edits.map { storedAfter(it) }
+
+        assertEquals(List<RecipeTranslation?>(edits.size) { null }, translations)
+    }
+
+    @Test
+    fun stored_textEditedBetweenOtherEdits_isOutOfDate() {
+        val translation = storedAfter(doubled, { it.copy(title = "Stewed beans") }, { it.copy(servings = 2) })
+
+        assertNull(translation)
+    }
+
+    @Test
+    fun stored_textEditedAndChangedBack_fitsAgain() {
+        val translation = storedAfter({ it.copy(title = "Stewed beans") }, { it.copy(title = "Beans") })
+
+        assertEquals(5, translation?.recipeVersion)
+    }
+
+    @Test
+    fun translate_onlyAmountsEditedSince_returnsTheStoredOneWithoutAsking() {
+        runBlocking {
+            recipes.saveTranslation("beans", "es", reviewed)
+            recipes.save(doubled(recipe))
+        }
+        val translator = FakeRecipeTranslator()
+
+        val result = translate(translator)
+
+        assertEquals(TranslateResult.Done(reviewed.copy(recipeVersion = 4)), result)
+        assertEquals(emptyList(), translator.requests)
+        assertEquals(mapOf("es" to reviewed), stored())
+    }
+
+    @Test
+    fun translate_textEditedSince_translatesAgain() {
+        runBlocking {
+            recipes.saveTranslation("beans", "es", reviewed)
+            recipes.save(recipe.copy(title = "Stewed beans"))
+        }
+
+        translate(FakeRecipeTranslator(TranslatorAnswer.Translated(spanish.copy(title = "Habichuelas guisadas"))))
+
+        assertEquals("Habichuelas guisadas" to 4, stored().getValue("es").let { it.text.title to it.recipeVersion })
+    }
+
     @Test
     fun translate_ownOrUnknownLanguage_isRefusedWithoutAsking() {
         val translator = FakeRecipeTranslator()
