@@ -30,7 +30,7 @@ class PostgresAiUsageRepositoryTest {
     private val usage = PostgresAiUsageRepository(dataSource)
 
     @BeforeTest
-    fun emptyTables() = execute("TRUNCATE ai_usage, ai_spending_alerts")
+    fun emptyTables() = execute("TRUNCATE ai_usage, ai_spending_alerts, credit_balances")
 
     private fun execute(sql: String) {
         dataSource.connection.use { connection -> connection.createStatement().use { it.execute(sql) } }
@@ -139,5 +139,69 @@ class PostgresAiUsageRepositoryTest {
         val claims = listOf(usage.claimAlert(LIMIT), usage.claimAlert(LIMIT * 2))
 
         assertEquals(listOf(null, thisMonth()), claims)
+    }
+
+    // Credits (RC-95).
+
+    @Test
+    fun usageIn_severalUsers_addsUpCreditsAndCostsForEach() = runBlocking<Unit> {
+        listOf("grace" to 10L, "ada" to 20L, "ada" to 30L).forEach { (user, cost) -> usage.chargeCredit(allowed(user, cost)) }
+        allowed("grace", cost = 5)
+        allowed(userId = null, cost = 7)
+
+        val report = usage.usageIn(thisMonth())
+
+        val expected = listOf(
+            UserAiUsage("ada", credits = 2, creditCostMicros = 50, otherCostMicros = 0),
+            UserAiUsage("grace", credits = 1, creditCostMicros = 10, otherCostMicros = 5),
+            UserAiUsage(null, credits = 0, creditCostMicros = 0, otherCostMicros = 7),
+        )
+        assertEquals(expected, report)
+    }
+
+    @Test
+    fun usageIn_edgesOfTheMonth_countsOnlyThatMonthInUtc() = runBlocking<Unit> {
+        listOf("2026-11-30T23:59:59Z", "2026-12-01T00:00:00Z", "2026-12-31T23:59:59Z", "2027-01-01T00:00:00Z").forEach {
+            execute("INSERT INTO ai_usage (user_id, kind, cost_micros, credits, created_at) VALUES ('ada', 'translation', 1, 1, '$it')")
+        }
+
+        val report = usage.usageIn(YearMonth.of(2026, 12))
+
+        assertEquals(listOf(UserAiUsage("ada", credits = 2, creditCostMicros = 2, otherCostMicros = 0)), report)
+    }
+
+    @Test
+    fun chargeCredit_sameUseTwice_countsOnce() = runBlocking<Unit> {
+        val id = allowed("ada")
+
+        repeat(2) { usage.chargeCredit(id) }
+
+        assertEquals(listOf(1L), usage.usageIn(thisMonth()).map { it.credits })
+    }
+
+    @Test
+    fun creditBalances_freeOnesReset_keepsThePurchasedOnes() {
+        execute("INSERT INTO credit_balances (user_id, free_credits, purchased_credits) VALUES ('ada', 3, 50)")
+
+        execute("UPDATE credit_balances SET free_credits = 30")
+
+        val balances = dataSource.connection.use { connection ->
+            connection.createStatement().use {
+                it.executeQuery("SELECT free_credits, purchased_credits FROM credit_balances WHERE user_id = 'ada'").use { rows ->
+                    rows.next()
+                    rows.getInt(1) to rows.getInt(2)
+                }
+            }
+        }
+        assertEquals(30 to 50, balances)
+    }
+
+    @Test
+    fun creditBalances_belowZero_areRefused() {
+        val failures = listOf("free_credits", "purchased_credits").map { column ->
+            runCatching { execute("INSERT INTO credit_balances (user_id, $column) VALUES ('ada', -1)") }
+        }
+
+        assertTrue(failures.all { it.isFailure })
     }
 }

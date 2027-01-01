@@ -71,3 +71,12 @@ tasks.register<JavaExec>("translateRecipe") {
     classpath = sourceSets.main.get().runtimeClasspath
     useDevDatabase()
 }
+
+// Prints the AI credits used in a month and what they cost (RC-95, docs/recipe-translations.md).
+tasks.register<JavaExec>("aiUsageReport") {
+    group = "application"
+    description = "Prints a month's AI usage per user: --args=\"<month>\", such as 2026-12"
+    mainClass = "io.github.rayzordragon.recipecatalog.AiUsageReportKt"
+    classpath = sourceSets.main.get().runtimeClasspath
+    useDevDatabase()
+}

@@ -95,7 +95,7 @@ class RecipeTranslationService(
      * still fits the recipe is returned as it is, so nothing is paid for twice and
      * one a person has reviewed isn't replaced.
      *
-     * @param userId who asks, for the daily limit. It counts for the one who
+     * @param userId who asks, for the daily limit and the credit. They count for the one who
      *   started it, not for others who join in.
      */
     suspend fun translate(id: String, language: String, userId: String?): TranslateResult {
@@ -138,6 +138,8 @@ class RecipeTranslationService(
         val text = answers.last().usableText(original) ?: return TranslateResult.Failed
         val translation = RecipeTranslation(text, machineTranslated = true, reviewed = false, recipeVersion = recipe.version)
         recipes.saveTranslation(recipe.id, language, translation)
+        // Only now that it's saved: one that fails is free (RC-95). A developer's command has no credits to use.
+        if (userId != null) budget.chargeCredit(use)
         return TranslateResult.Done(translation)
     }
 

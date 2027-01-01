@@ -5,7 +5,7 @@ import java.util.UUID
 
 /** Keeps uses in memory and has no limits of its own: [refusal] says who is refused, and why. */
 class FakeAiUsageRepository(var refusal: (userId: String?) -> UsageDecision? = { null }) : AiUsageRepository {
-    data class Use(val userId: String?, val costMicros: Long)
+    data class Use(val userId: String?, val costMicros: Long, val credits: Int = 0)
 
     val uses = linkedMapOf<UUID, Use>()
 
@@ -25,6 +25,17 @@ class FakeAiUsageRepository(var refusal: (userId: String?) -> UsageDecision? = {
 
     override suspend fun forget(id: UUID) {
         uses -= id
+    }
+
+    override suspend fun chargeCredit(id: UUID) {
+        check(!broken) { "Broken" }
+        uses[id] = uses.getValue(id).copy(credits = 1)
+    }
+
+    /** Every use, as if all were in [month]. */
+    override suspend fun usageIn(month: YearMonth): List<UserAiUsage> = uses.values.groupBy { it.userId }.map { (userId, uses) ->
+        val (charged, free) = uses.partition { it.credits > 0 }
+        UserAiUsage(userId, charged.sumOf { it.credits }.toLong(), charged.sumOf { it.costMicros }, free.sumOf { it.costMicros })
     }
 
     override suspend fun claimAlert(limitMicros: Long): YearMonth? = alert
