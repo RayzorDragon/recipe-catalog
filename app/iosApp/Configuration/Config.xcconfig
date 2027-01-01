@@ -1,7 +1,13 @@
 // Apple Developer team that signs the app (not a secret: it is in every signed build).
 TEAM_ID=Y5XFZAHW66
 
-PRODUCT_NAME=RecipeCatalog
+// Xcode copies this to CFBundleName, the name in some of iOS's own pop-ups, such as the one
+// before Google sign-in (RC-124); a CFBundleName in Info.plist is ignored. The files and the
+// Swift module keep the name without a space, which the end-to-end workflow relies on.
+PRODUCT_NAME=Recipe Catalog
+WRAPPER_NAME=RecipeCatalog.app
+EXECUTABLE_NAME=RecipeCatalog
+PRODUCT_MODULE_NAME=RecipeCatalog
 // Registered with Apple (Sign in with Apple) and Firebase; changing it breaks sign-in.
 PRODUCT_BUNDLE_IDENTIFIER=io.github.rayzordragon.recipecatalog.RecipeCatalog
 

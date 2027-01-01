@@ -68,7 +68,7 @@ xcodebuild -project app/iosApp/iosApp.xcodeproj -scheme app.iosApp -configuratio
 xcodebuild -exportArchive -archivePath build/ios-release/RecipeCatalog.xcarchive -exportOptionsPlist app/iosApp/ExportOptions.plist -exportPath build/ios-release/export -allowProvisioningUpdates
 ```
 
-The second one signs `RecipeCatalog.ipa` for App Store Connect and uploads nothing. Xcode
+The second one signs `Recipe Catalog.ipa` for App Store Connect and uploads nothing. Xcode
 creates the distribution certificate and profile in the Apple account the first time, and
 switches notifications to Apple's production service. Such a file installs only through
 TestFlight or the App Store. For your own iPhone, run a Release build from Xcode, which signs
