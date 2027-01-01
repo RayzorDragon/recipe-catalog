@@ -63,7 +63,7 @@ class RecipeTranslationService(
     /** One translation being made: people asking for the same one wait for it together (RC-76). */
     private data class Job(val id: String, val language: String, val recipeVersion: Int)
 
-    /** In memory, so two instances of the server could each make one; the later one is then kept. */
+    /** In memory, so two instances of the server could each make one; the first one saved is then kept. */
     private val running = ConcurrentHashMap<Job, Deferred<TranslateResult>>()
 
     /** Whether [translate] can make a translation of [recipe]. */
@@ -136,6 +136,9 @@ class RecipeTranslationService(
         val answers = answers(translator, original, recipe.language, language)
         budget.finish(use, answers.sumOf { it.costMicros })
         val text = answers.last().usableText(original) ?: return TranslateResult.Failed
+        // The same request tried again can have run beside this one: on another instance of the server, or
+        // after an edit of only amounts. The one saved first is kept, and only that one costs a credit (RC-97).
+        current(recipe, language)?.let { return TranslateResult.Done(it) }
         val translation = RecipeTranslation(text, machineTranslated = true, reviewed = false, recipeVersion = recipe.version)
         recipes.saveTranslation(recipe.id, language, translation)
         // Only now that it's saved: one that fails is free (RC-95). A developer's command has no credits to use.

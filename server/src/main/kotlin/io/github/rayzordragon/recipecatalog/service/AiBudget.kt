@@ -94,7 +94,7 @@ class AiBudget(
         alertOwner()
     }
 
-    /** Use [id] gave its user a new translation, which costs them 1 credit (RC-95). Nobody is refused for lack of credits yet. */
+    /** Use [id] gave its user a new translation, which costs them 1 credit, a free one first (RC-97). Nobody is refused for lack of credits yet. */
     suspend fun chargeCredit(id: UUID) {
         try {
             usage.chargeCredit(id)

@@ -179,21 +179,78 @@ class PostgresAiUsageRepositoryTest {
         assertEquals(listOf(1L), usage.usageIn(thisMonth()).map { it.credits })
     }
 
+    // Which balance a credit comes from (RC-97).
+
+    private fun giveCredits(userId: String, free: Int, purchased: Int) =
+        execute("INSERT INTO credit_balances (user_id, free_credits, purchased_credits) VALUES ('$userId', $free, $purchased)")
+
+    /** The free and purchased credits [userId] has left, or null without a balance. */
+    private fun balances(userId: String): Pair<Int, Int>? = dataSource.connection.use { connection ->
+        connection.prepareStatement("SELECT free_credits, purchased_credits FROM credit_balances WHERE user_id = ?").use {
+            it.setString(1, userId)
+            it.executeQuery().use { rows -> if (rows.next()) rows.getInt(1) to rows.getInt(2) else null }
+        }
+    }
+
+    @Test
+    fun chargeCredit_freeAndPurchasedCredits_takesAFreeOneOfThatUser() = runBlocking<Unit> {
+        listOf("ada", "grace").forEach { giveCredits(it, free = 2, purchased = 5) }
+
+        usage.chargeCredit(allowed("ada"))
+
+        assertEquals(listOf<Pair<Int, Int>?>(1 to 5, 2 to 5), listOf("ada", "grace").map(::balances))
+    }
+
+    @Test
+    fun chargeCredit_freeCreditsRunOut_goesOnWithPurchasedOnes() = runBlocking<Unit> {
+        giveCredits("ada", free = 1, purchased = 5)
+        val ids = List(2) { allowed("ada") }
+
+        val left = ids.map { id ->
+            usage.chargeCredit(id)
+            balances("ada")
+        }
+
+        assertEquals(listOf<Pair<Int, Int>?>(0 to 5, 0 to 4), left)
+    }
+
+    @Test
+    fun chargeCredit_noCreditsLeft_isOnlyCounted() = runBlocking<Unit> {
+        giveCredits("ada", free = 0, purchased = 0)
+
+        listOf("ada", "grace").forEach { usage.chargeCredit(allowed(it)) }
+
+        assertEquals(listOf(0 to 0, null), listOf("ada", "grace").map(::balances))
+        assertEquals(listOf(1L, 1L), usage.usageIn(thisMonth()).map { it.credits })
+    }
+
+    @Test
+    fun chargeCredit_sameUseManyTimesAtOnce_takesOneCredit() = runBlocking<Unit> {
+        giveCredits("ada", free = 1, purchased = 5)
+        val id = allowed("ada")
+
+        List(8) { async(Dispatchers.IO) { usage.chargeCredit(id) } }.awaitAll()
+
+        assertEquals(0 to 5, balances("ada"))
+    }
+
+    @Test
+    fun chargeCredit_severalUsesAtOnce_takesEachFromTheRightBalance() = runBlocking<Unit> {
+        giveCredits("ada", free = 3, purchased = 9)
+        val ids = List(8) { assertIs<UsageDecision.Allowed>(start("ada", dailyLimit = 8)).id }
+
+        ids.map { async(Dispatchers.IO) { usage.chargeCredit(it) } }.awaitAll()
+
+        assertEquals(0 to 4, balances("ada"))
+    }
+
     @Test
     fun creditBalances_freeOnesReset_keepsThePurchasedOnes() {
-        execute("INSERT INTO credit_balances (user_id, free_credits, purchased_credits) VALUES ('ada', 3, 50)")
+        giveCredits("ada", free = 3, purchased = 50)
 
         execute("UPDATE credit_balances SET free_credits = 30")
 
-        val balances = dataSource.connection.use { connection ->
-            connection.createStatement().use {
-                it.executeQuery("SELECT free_credits, purchased_credits FROM credit_balances WHERE user_id = 'ada'").use { rows ->
-                    rows.next()
-                    rows.getInt(1) to rows.getInt(2)
-                }
-            }
-        }
-        assertEquals(30 to 50, balances)
+        assertEquals(30 to 50, balances("ada"))
     }
 
     @Test
