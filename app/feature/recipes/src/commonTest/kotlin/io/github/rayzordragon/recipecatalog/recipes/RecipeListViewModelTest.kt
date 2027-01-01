@@ -26,6 +26,11 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
+import kotlin.time.Clock
+import kotlin.time.Duration
+import kotlin.time.Duration.Companion.minutes
+import kotlin.time.Duration.Companion.seconds
+import kotlin.time.Instant
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class RecipeListViewModelTest {
@@ -532,5 +537,265 @@ class RecipeListViewModelTest {
 
         assertEquals(listOf(UnsavedDraft("a", "Pancakes")), viewModel.uiState.value.unsavedDrafts)
         assertEquals(listOf("a"), drafts.draftsOf("ada").map { it.recipeId })
+    }
+
+    // Refreshing (RC-132).
+
+    private class FakeClock : Clock {
+        private var now = Instant.parse("2027-01-01T12:00:00Z")
+        override fun now() = now
+        fun advance(time: Duration) {
+            now += time
+        }
+    }
+
+    private val clock = FakeClock()
+
+    @Test
+    fun refresh_recipeAddedElsewhere_keepsTheListThenShowsIt() = runTest(dispatcher) {
+        val repository = serverWith(cake)
+        val viewModel = RecipeListViewModel(repository, FakeAuthService(), drafts)
+        advanceUntilIdle()
+        repository.result = { listOf(cake, pie) }
+
+        viewModel.refresh()
+
+        assertEquals(
+            RecipeListUiState.Success(listOf(cake), tags = listOf("dessert"), isRefreshing = true),
+            viewModel.uiState.value,
+        )
+        advanceUntilIdle()
+        assertEquals(
+            RecipeListUiState.Success(listOf(cake, pie), tags = listOf("dessert", "dinner")),
+            viewModel.uiState.value,
+        )
+    }
+
+    @Test
+    fun refresh_tagSelected_keepsTheFilter() = runTest(dispatcher) {
+        val repository = serverWith(cake, soup)
+        val viewModel = RecipeListViewModel(repository, FakeAuthService(), drafts)
+        advanceUntilIdle()
+        viewModel.selectTag("dessert")
+        advanceUntilIdle()
+        repository.result = { tag -> listOf(cake, soup, pie).filter { tag == null || tag in it.tags } }
+
+        viewModel.refresh()
+        advanceUntilIdle()
+
+        assertEquals(listOf(null, "dessert", "dessert"), repository.requestedTags)
+        assertEquals(
+            RecipeListUiState.Success(listOf(cake, pie), tags = listOf("dessert", "dinner", "winter"), selectedTag = "dessert"),
+            viewModel.uiState.value,
+        )
+    }
+
+    @Test
+    fun refresh_labelSelected_keepsTheFilter() = runTest(dispatcher) {
+        val repository = serverWith(salad)
+        val viewModel = RecipeListViewModel(repository, FakeAuthService(), drafts)
+        advanceUntilIdle()
+        viewModel.selectLabel("vegan")
+        advanceUntilIdle()
+
+        viewModel.refresh()
+        advanceUntilIdle()
+
+        assertEquals(listOf(null, "vegan", "vegan"), repository.requestedLabels)
+        assertEquals("vegan", viewModel.uiState.value.filters.selectedLabel)
+    }
+
+    @Test
+    fun refresh_fails_keepsTheRecipesAndSaysWhyWithoutRetrying() = runTest(dispatcher) {
+        listOf(DataError.Network, DataError.Server, DataError.TooManyRequests).forEach { error ->
+            val repository = FakeRepository { recipes }
+            val viewModel = RecipeListViewModel(repository, FakeAuthService(), drafts)
+            advanceUntilIdle()
+            repository.result = { throw DataException(error) }
+
+            viewModel.refresh()
+            advanceUntilIdle()
+
+            assertEquals(RecipeListUiState.Success(recipes, refreshError = error), viewModel.uiState.value)
+            assertEquals(2, repository.calls)
+        }
+    }
+
+    @Test
+    fun refresh_afterAFailedOne_loadsAgainAndDropsTheError() = runTest(dispatcher) {
+        val repository = FakeRepository { recipes }
+        val viewModel = RecipeListViewModel(repository, FakeAuthService(), drafts)
+        advanceUntilIdle()
+        repository.result = { throw DataException(DataError.Network) }
+        viewModel.refresh()
+        advanceUntilIdle()
+        repository.result = { recipes }
+
+        viewModel.refresh()
+
+        assertEquals(RecipeListUiState.Success(recipes, isRefreshing = true), viewModel.uiState.value)
+        advanceUntilIdle()
+        assertEquals(RecipeListUiState.Success(recipes), viewModel.uiState.value)
+    }
+
+    @Test
+    fun refresh_alreadyRefreshing_asksTheServerOnce() = runTest(dispatcher) {
+        val repository = FakeRepository { recipes }
+        val viewModel = RecipeListViewModel(repository, FakeAuthService(), drafts)
+        advanceUntilIdle()
+
+        viewModel.refresh()
+        viewModel.refresh()
+        advanceUntilIdle()
+
+        assertEquals(2, repository.calls)
+    }
+
+    @Test
+    fun refresh_listFailedToLoad_doesNothing() = runTest(dispatcher) {
+        val repository = FakeRepository { throw DataException(DataError.Network) }
+        val viewModel = RecipeListViewModel(repository, FakeAuthService(), drafts)
+        advanceUntilIdle()
+
+        viewModel.refresh()
+        advanceUntilIdle()
+
+        assertEquals(1, repository.calls)
+        assertEquals(RecipeListUiState.Error(DataError.Network), viewModel.uiState.value)
+    }
+
+    @Test
+    fun selectTag_whileRefreshing_showsTheFilterLoadingInstead() = runTest(dispatcher) {
+        val repository = serverWith(cake, soup)
+        val viewModel = RecipeListViewModel(repository, FakeAuthService(), drafts)
+        advanceUntilIdle()
+        viewModel.refresh()
+
+        viewModel.selectTag("dessert")
+
+        val state = viewModel.uiState.value as RecipeListUiState.Success
+        assertTrue(state.isFiltering)
+        assertFalse(state.isRefreshing)
+    }
+
+    @Test
+    fun refreshErrorShown_afterAFailedRefresh_dropsTheError() = runTest(dispatcher) {
+        val repository = FakeRepository { recipes }
+        val viewModel = RecipeListViewModel(repository, FakeAuthService(), drafts)
+        advanceUntilIdle()
+        repository.result = { throw DataException(DataError.Network) }
+        viewModel.refresh()
+        advanceUntilIdle()
+
+        viewModel.refreshErrorShown()
+
+        assertEquals(RecipeListUiState.Success(recipes), viewModel.uiState.value)
+    }
+
+    @Test
+    fun reloadIfStale_loadedFiveMinutesAgo_loadsAgainWithoutShowingSo() = runTest(dispatcher) {
+        val repository = serverWith(cake)
+        val viewModel = RecipeListViewModel(repository, FakeAuthService(), drafts, clock)
+        advanceUntilIdle()
+        val before = viewModel.uiState.value
+        repository.result = { listOf(cake, pie) }
+        clock.advance(5.minutes)
+
+        viewModel.reloadIfStale()
+
+        assertEquals(before, viewModel.uiState.value)
+        advanceUntilIdle()
+        assertEquals(
+            RecipeListUiState.Success(listOf(cake, pie), tags = listOf("dessert", "dinner")),
+            viewModel.uiState.value,
+        )
+    }
+
+    @Test
+    fun reloadIfStale_loadedLessThanFiveMinutesAgo_asksNothing() = runTest(dispatcher) {
+        val repository = FakeRepository { recipes }
+        val viewModel = RecipeListViewModel(repository, FakeAuthService(), drafts, clock)
+        advanceUntilIdle()
+        clock.advance(5.minutes - 1.seconds)
+
+        viewModel.reloadIfStale()
+        advanceUntilIdle()
+
+        assertEquals(1, repository.calls)
+    }
+
+    @Test
+    fun reloadIfStale_refreshedSince_countsFromTheRefresh() = runTest(dispatcher) {
+        val repository = FakeRepository { recipes }
+        val viewModel = RecipeListViewModel(repository, FakeAuthService(), drafts, clock)
+        advanceUntilIdle()
+        clock.advance(4.minutes)
+        viewModel.refresh()
+        advanceUntilIdle()
+        clock.advance(4.minutes)
+
+        viewModel.reloadIfStale()
+        advanceUntilIdle()
+
+        assertEquals(2, repository.calls)
+    }
+
+    @Test
+    fun reloadIfStale_clockSetBack_loadsAgain() = runTest(dispatcher) {
+        val repository = FakeRepository { recipes }
+        val viewModel = RecipeListViewModel(repository, FakeAuthService(), drafts, clock)
+        advanceUntilIdle()
+        clock.advance(-60.minutes)
+
+        viewModel.reloadIfStale()
+        advanceUntilIdle()
+
+        assertEquals(2, repository.calls)
+    }
+
+    @Test
+    fun reloadIfStale_fails_changesNothingAndTriesAgainNextTime() = runTest(dispatcher) {
+        val repository = FakeRepository { recipes }
+        val viewModel = RecipeListViewModel(repository, FakeAuthService(), drafts, clock)
+        advanceUntilIdle()
+        repository.result = { throw DataException(DataError.Network) }
+        clock.advance(5.minutes)
+
+        viewModel.reloadIfStale()
+        advanceUntilIdle()
+
+        assertEquals(RecipeListUiState.Success(recipes), viewModel.uiState.value)
+        assertEquals(2, repository.calls)
+        viewModel.reloadIfStale()
+        advanceUntilIdle()
+        assertEquals(3, repository.calls)
+    }
+
+    @Test
+    fun reloadIfStale_listFailedToLoad_leavesRetryToTheUser() = runTest(dispatcher) {
+        val repository = FakeRepository { throw DataException(DataError.Network) }
+        val viewModel = RecipeListViewModel(repository, FakeAuthService(), drafts, clock)
+        advanceUntilIdle()
+        clock.advance(5.minutes)
+
+        viewModel.reloadIfStale()
+        advanceUntilIdle()
+
+        assertEquals(1, repository.calls)
+    }
+
+    @Test
+    fun reloadIfStale_tagSelected_keepsTheFilter() = runTest(dispatcher) {
+        val repository = serverWith(cake, soup)
+        val viewModel = RecipeListViewModel(repository, FakeAuthService(), drafts, clock)
+        advanceUntilIdle()
+        viewModel.selectTag("dessert")
+        advanceUntilIdle()
+        clock.advance(5.minutes)
+
+        viewModel.reloadIfStale()
+        advanceUntilIdle()
+
+        assertEquals(listOf(null, "dessert", "dessert"), repository.requestedTags)
     }
 }

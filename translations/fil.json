@@ -1800,6 +1800,16 @@
       "text": "Dark",
       "status": "needs review"
     },
+    "settings/settings_match_wallpaper": {
+      "english": "Match my wallpaper",
+      "text": "Itugma sa wallpaper ko",
+      "status": "needs review"
+    },
+    "settings/settings_match_wallpaper_hint": {
+      "english": "Uses colors from your phone’s wallpaper instead of the app’s own",
+      "text": "Gagamitin ang mga kulay ng wallpaper ng phone mo sa halip na ang sariling kulay ng app",
+      "status": "needs review"
+    },
     "settings/settings_language": {
       "english": "Language",
       "text": "Wika",
@@ -1880,14 +1890,24 @@
       "text": "Subukan ulit",
       "status": "needs review"
     },
-    "settings/settings_match_wallpaper": {
-      "english": "Match my wallpaper",
-      "text": "Itugma sa wallpaper ko",
+    "recipes/recipe_list_refresh": {
+      "english": "Refresh recipes",
+      "text": "I-refresh ang mga recipe",
       "status": "needs review"
     },
-    "settings/settings_match_wallpaper_hint": {
-      "english": "Uses colors from your phone’s wallpaper instead of the app’s own",
-      "text": "Gagamitin ang mga kulay ng wallpaper ng phone mo sa halip na ang sariling kulay ng app",
+    "recipes/recipe_list_refreshing": {
+      "english": "Refreshing recipes…",
+      "text": "Nire-refresh ang mga recipe…",
+      "status": "needs review"
+    },
+    "recipes/recipe_list_refresh_error_network": {
+      "english": "Couldn’t refresh the recipes. Check your internet connection, then try again.",
+      "text": "Hindi ma-refresh ang mga recipe. Tingnan ang internet connection mo, saka subukan ulit.",
+      "status": "needs review"
+    },
+    "recipes/recipe_list_refresh_error_server": {
+      "english": "Something went wrong on our side, so the recipes weren’t refreshed. Try again in a moment.",
+      "text": "Nagkaproblema sa panig namin, kaya hindi na-refresh ang mga recipe. Subukan ulit maya-maya.",
       "status": "needs review"
     }
   }
