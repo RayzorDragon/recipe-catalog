@@ -3,6 +3,7 @@ package io.github.rayzordragon.recipecatalog.data
 import java.sql.Connection
 import java.time.LocalDate
 import java.time.YearMonth
+import java.time.ZoneOffset
 import java.util.UUID
 import javax.sql.DataSource
 import kotlin.time.Duration
@@ -19,6 +20,15 @@ sealed interface UsageDecision {
     /** This month's spending reached the limit, so nobody may. */
     data object MonthlyLimitReached : UsageDecision
 }
+
+/**
+ * What one user used the AI model for in a month (RC-95).
+ *
+ * @param userId null for developers' commands and deleted users, together.
+ * @param creditCostMicros what the uses that cost a credit cost the app's owner, in millionths of a US dollar.
+ * @param otherCostMicros what the rest cost, such as translations that failed.
+ */
+data class UserAiUsage(val userId: String?, val credits: Long, val creditCostMicros: Long, val otherCostMicros: Long)
 
 /** What the AI model was asked for and what it cost (RC-81). Months are in UTC, like the provider's bills. */
 interface AiUsageRepository {
@@ -37,6 +47,12 @@ interface AiUsageRepository {
     /** Use [id] cost nothing: it no longer counts. */
     suspend fun forget(id: UUID)
 
+    /** Use [id] gave its user what they asked for, which costs 1 credit (RC-95). Charging it again changes nothing. */
+    suspend fun chargeCredit(id: UUID)
+
+    /** What was used in [month], one entry per user, the one with the most credits first. */
+    suspend fun usageIn(month: YearMonth): List<UserAiUsage>
+
     /**
      * The current month when its spending has reached [limitMicros] and the
      * owner should be told now. Null when it hasn't, when they know already,
@@ -51,7 +67,7 @@ interface AiUsageRepository {
 /** How long to wait before trying again to send an alert. */
 val ALERT_RETRY: Duration = 10.minutes
 
-/** [AiUsageRepository] in PostgreSQL (V25). */
+/** [AiUsageRepository] in PostgreSQL (V25, V29). */
 class PostgresAiUsageRepository(private val dataSource: DataSource) : AiUsageRepository {
 
     override suspend fun startTranslation(
@@ -87,6 +103,38 @@ class PostgresAiUsageRepository(private val dataSource: DataSource) : AiUsageRep
             }
         }
     }
+
+    override suspend fun chargeCredit(id: UUID) {
+        dataSource.inTransaction { connection ->
+            connection.prepareStatement("UPDATE ai_usage SET credits = 1 WHERE id = ?").use {
+                it.setObject(1, id)
+                it.executeUpdate()
+            }
+        }
+    }
+
+    override suspend fun usageIn(month: YearMonth): List<UserAiUsage> = dataSource.inTransaction { connection ->
+        connection.prepareStatement(USAGE_BY_USER).use {
+            it.setObject(1, month.startInUtc())
+            it.setObject(2, month.plusMonths(1).startInUtc())
+            it.executeQuery().use { rows ->
+                buildList {
+                    while (rows.next()) {
+                        add(
+                            UserAiUsage(
+                                userId = rows.getString("user_id"),
+                                credits = rows.getLong("credits"),
+                                creditCostMicros = rows.getLong("credit_cost"),
+                                otherCostMicros = rows.getLong("other_cost"),
+                            ),
+                        )
+                    }
+                }
+            }
+        }
+    }
+
+    private fun YearMonth.startInUtc() = atDay(1).atStartOfDay().atOffset(ZoneOffset.UTC)
 
     override suspend fun claimAlert(limitMicros: Long): YearMonth? = dataSource.inTransaction { connection ->
         if (connection.spentThisMonth() < limitMicros) return@inTransaction null
@@ -143,6 +191,16 @@ class PostgresAiUsageRepository(private val dataSource: DataSource) : AiUsageRep
         const val TRANSLATIONS_TODAY = """
             SELECT count(*) FROM ai_usage
             WHERE user_id = ? AND kind = 'translation' AND created_at > now() - interval '24 hours'
+        """
+
+        const val USAGE_BY_USER = """
+            SELECT user_id, sum(credits) AS credits,
+                coalesce(sum(cost_micros) FILTER (WHERE credits > 0), 0) AS credit_cost,
+                coalesce(sum(cost_micros) FILTER (WHERE credits = 0), 0) AS other_cost
+            FROM ai_usage
+            WHERE created_at >= ? AND created_at < ?
+            GROUP BY user_id
+            ORDER BY sum(credits) DESC, user_id
         """
 
         const val CLAIM_ALERT = """

@@ -94,6 +94,18 @@ class AiBudget(
         alertOwner()
     }
 
+    /** Use [id] gave its user a new translation, which costs them 1 credit (RC-95). Nobody is refused for lack of credits yet. */
+    suspend fun chargeCredit(id: UUID) {
+        try {
+            usage.chargeCredit(id)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            // The user has their translation; it's then free for them.
+            log.error("Couldn't record the credit for a request to the AI model", e)
+        }
+    }
+
     /** Tells the owner if the month's limit is reached and they haven't been told. */
     private fun alertOwner() {
         // No spending allowed at all: they turned it off themselves.

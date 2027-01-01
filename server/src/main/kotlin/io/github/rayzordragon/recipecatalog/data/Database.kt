@@ -12,8 +12,10 @@ import org.flywaydb.core.Flyway
  * Startup waits for the database for up to about two minutes (it may still be
  * starting after a NAS reboot). After that, the pool replaces broken
  * connections on its own, so a database restart needs no server restart.
+ *
+ * @param migrate false leaves the schema as it is, for a command that only reads.
  */
-fun openDatabase(config: DatabaseConfig): HikariDataSource {
+fun openDatabase(config: DatabaseConfig, migrate: Boolean = true): HikariDataSource {
     val dataSource = HikariDataSource(
         HikariConfig().apply {
             jdbcUrl = config.url
@@ -28,6 +30,7 @@ fun openDatabase(config: DatabaseConfig): HikariDataSource {
             initializationFailTimeout = -1
         },
     )
+    if (!migrate) return dataSource
     try {
         Flyway.configure()
             .dataSource(dataSource)

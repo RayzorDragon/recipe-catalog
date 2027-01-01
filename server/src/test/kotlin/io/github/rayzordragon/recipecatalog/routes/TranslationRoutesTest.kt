@@ -142,7 +142,7 @@ class TranslationRoutesTest {
     fun postTranslation_signedIn_countsForThatUser() = testApp(FakeRecipeTranslator(TranslatorAnswer.Translated(text, 400))) { client ->
         client.postSignedIn(SPANISH)
 
-        assertEquals(listOf(FakeAiUsageRepository.Use("ada", 400)), usage.uses.values.toList())
+        assertEquals(listOf(FakeAiUsageRepository.Use("ada", 400, credits = 1)), usage.uses.values.toList())
     }
 
     @Test

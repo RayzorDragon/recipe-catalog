@@ -41,6 +41,24 @@ This month's spending so far, in dollars:
 SELECT sum(cost_micros) / 1000000.0 FROM ai_usage WHERE created_at >= date_trunc('month', now(), 'UTC');
 ```
 
+## Credits
+
+A new translation costs the user who started it 1 credit (RC-95), recorded with its row in `ai_usage`. Reading a stored one, one that failed and a developer's command cost none. So far credits are only counted: nobody is given any or refused for lack of them. `credit_balances` will hold what each user has left, free and purchased apart.
+
+To see the credits used in a month (UTC) and what they cost, per user and overall, run the report. It names users by their id, and only reads:
+
+```bash
+./gradlew :server:aiUsageReport --args="2026-12"
+```
+
+That reads the local database, or the one in `DATABASE_URL`. The NAS database can't be reached from outside, so run it there, inside the server's container:
+
+```bash
+sudo docker exec recipe-catalog-server-1 java -Xmx128m -cp /app/app.jar io.github.rayzordragon.recipecatalog.AiUsageReportKt 2026-12
+```
+
+"Cost without a credit" is what failed translations, developers' commands and everything from before credits cost. "(no user)" stands for developers' commands and deleted users.
+
 ## Try it on your computer
 
 You need a [Claude Console](https://platform.claude.com) account with credit; it's separate from a claude.ai plan. An ordinary recipe costs less than 1 US cent (about 1,300 tokens in and 600 out) and takes 3 to 5 seconds.

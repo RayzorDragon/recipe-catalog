@@ -336,7 +336,7 @@ class RecipeTranslationServiceTest {
     fun translate_severalAnswers_recordsWhatAllOfThemCost() {
         translate(FakeRecipeTranslator(TranslatorAnswer.Unusable(300), TranslatorAnswer.Translated(spanish, 400)))
 
-        assertEquals(listOf(FakeAiUsageRepository.Use("ada", 700)), usage.uses.values.toList())
+        assertEquals(listOf(FakeAiUsageRepository.Use("ada", 700, credits = 1)), usage.uses.values.toList())
     }
 
     @Test
@@ -344,7 +344,7 @@ class RecipeTranslationServiceTest {
         val result = translate(FakeRecipeTranslator(TranslatorAnswer.Unavailable(500)))
 
         assertEquals(TranslateResult.Failed, result)
-        assertEquals(listOf(FakeAiUsageRepository.Use("ada", 500)), usage.uses.values.toList())
+        assertEquals(listOf(FakeAiUsageRepository.Use("ada", 500, credits = 0)), usage.uses.values.toList())
     }
 
     @Test
@@ -384,7 +384,45 @@ class RecipeTranslationServiceTest {
 
         assertEquals(TranslateResult.DailyLimitReached, results.first())
         assertIs<TranslateResult.Done>(results.last())
-        assertEquals(listOf(FakeAiUsageRepository.Use("grace", 400)), usage.uses.values.toList())
+        assertEquals(listOf(FakeAiUsageRepository.Use("grace", 400, credits = 1)), usage.uses.values.toList())
+    }
+
+    // Credits (RC-95).
+
+    private fun credits() = usage.uses.values.map { it.userId to it.credits }
+
+    @Test
+    fun translate_askedAgainOnceStored_costsOneCredit() {
+        translate(FakeRecipeTranslator(TranslatorAnswer.Translated(spanish, 400)))
+
+        val again = runBlocking { service(FakeRecipeTranslator(), this).translate("beans", "es", userId = "grace") }
+
+        assertIs<TranslateResult.Done>(again)
+        assertEquals(listOf<Pair<String?, Int>>("ada" to 1), credits())
+    }
+
+    @Test
+    fun translate_noUsableAnswer_costsNoCredit() {
+        translate(FakeRecipeTranslator(TranslatorAnswer.Unusable(300), TranslatorAnswer.Unusable(300)))
+
+        assertEquals(listOf<Pair<String?, Int>>("ada" to 0), credits())
+    }
+
+    @Test
+    fun translate_developersCommand_costsNoCredit() = runBlocking {
+        service(FakeRecipeTranslator(TranslatorAnswer.Translated(spanish, 400)), this).translate("beans", "es", userId = null)
+
+        assertEquals(listOf<Pair<String?, Int>>(null to 0), credits())
+    }
+
+    @Test
+    fun translate_creditNotRecorded_stillGivesTheTranslation() {
+        usage.broken = true
+
+        val result = translate(FakeRecipeTranslator(TranslatorAnswer.Translated(spanish, 400)))
+
+        assertIs<TranslateResult.Done>(result)
+        assertEquals(setOf("es"), stored().keys)
     }
 
     @Test
