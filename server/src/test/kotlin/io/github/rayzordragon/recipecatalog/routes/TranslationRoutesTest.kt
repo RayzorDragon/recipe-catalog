@@ -18,6 +18,7 @@ import io.github.rayzordragon.recipecatalog.module
 import io.github.rayzordragon.recipecatalog.service.FakeRecipeTranslator
 import io.github.rayzordragon.recipecatalog.service.RecipeTranslator
 import io.github.rayzordragon.recipecatalog.service.TranslatorAnswer
+import io.github.rayzordragon.recipecatalog.showIn
 import io.ktor.client.HttpClient
 import io.ktor.client.call.*
 import io.ktor.client.plugins.contentnegotiation.*
@@ -83,6 +84,18 @@ class TranslationRoutesTest {
         val outdated = client.get(SPANISH)
 
         assertEquals(listOf(HttpStatusCode.NotFound, HttpStatusCode.NotFound), listOf(none.status, outdated.status))
+    }
+
+    @Test
+    fun getTranslation_onlyAmountsEditedSince_fitsTheNewVersionInTheApp() = testApp { client ->
+        store(recipeVersion = 2)
+        recipes.save(recipes.byId("beans")!!.let { it.copy(ingredients = listOf(it.ingredients.single().copy(quantity = 3.0)), servings = 6) })
+
+        val translation = client.get(SPANISH).body<TranslatedRecipe>()
+
+        assertEquals(expected.copy(recipeVersion = 3), translation)
+        val shown = translation.showIn(client.get("/api/v1/recipes/beans").body<Recipe>())
+        assertEquals(Ingredient("habichuelas", 3.0, "cup", note = "remojadas") to 6, shown?.let { it.ingredients.single() to it.servings })
     }
 
     @Test

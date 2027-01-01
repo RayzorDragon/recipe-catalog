@@ -11,7 +11,7 @@ import kotlinx.serialization.Serializable
 data class TranslatedRecipe(
     /** The language it's in, as a BCP 47 tag. */
     val language: String,
-    /** The [Recipe.version] it was made from. It only fits that version. */
+    /** The [Recipe.version] it fits: the one it was made from, or a later one with the same text (RC-78). */
     val recipeVersion: Int,
     /** True when a machine wrote it, not a person; the app says so (RC-79). */
     val machineTranslated: Boolean,

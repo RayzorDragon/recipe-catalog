@@ -15,7 +15,7 @@ import io.ktor.server.routing.post
 
 private const val PATH = "/recipes/{id}/translations/{language}"
 
-/** A translation the server already has (RC-76), for anyone. 404 when there's none of the recipe's current version. */
+/** A translation the server already has (RC-76), for anyone. 404 when there's none that fits the recipe as it is now. */
 fun Route.storedTranslationRoute(translations: RecipeTranslationService) {
     get(PATH) {
         val language = call.parameters["language"]!!

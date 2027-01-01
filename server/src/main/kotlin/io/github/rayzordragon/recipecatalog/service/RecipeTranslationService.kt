@@ -70,15 +70,29 @@ class RecipeTranslationService(
     fun canTranslate(recipe: Recipe): Boolean =
         translator != null && recipe.text().length() <= MAX_TRANSLATED_CHARACTERS
 
-    /** The stored translation of recipe [id]'s current version, or null. One of an older version doesn't count. */
-    suspend fun stored(id: String, language: String): RecipeTranslation? {
-        val translation = recipes.translations(id)[language] ?: return null
-        return translation.takeIf { it.recipeVersion == recipes.byId(id)?.version }
+    /** The stored translation that fits recipe [id] as it is now ([current]), or null. */
+    suspend fun stored(id: String, language: String): RecipeTranslation? =
+        recipes.byId(id)?.let { current(it, language) }
+
+    /**
+     * The stored translation of [recipe], its latest version, if the text it
+     * was made from is still the recipe's (RC-78): an edit of only amounts,
+     * units, times or servings keeps it. Its [RecipeTranslation.recipeVersion]
+     * is then [recipe]'s, since the app shows only one that matches. What's
+     * stored keeps the version it was made from, so edits never add up unseen.
+     */
+    private suspend fun current(recipe: Recipe, language: String): RecipeTranslation? {
+        val translation = recipes.translations(recipe.id)[language] ?: return null
+        if (translation.recipeVersion == recipe.version) return translation
+        // Null for a version from before the server kept them (RC-120): what it said isn't known.
+        val madeFrom = recipes.byId(recipe.id, translation.recipeVersion) ?: return null
+        val isSame = madeFrom.language == recipe.language && madeFrom.text() == recipe.text()
+        return if (isSame) translation.copy(recipeVersion = recipe.version) else null
     }
 
     /**
-     * Recipe [id] in [language], a BCP 47 tag. A translation of the recipe's
-     * current version is returned as it is, so nothing is paid for twice and
+     * Recipe [id] in [language], a BCP 47 tag. A stored translation that
+     * still fits the recipe is returned as it is, so nothing is paid for twice and
      * one a person has reviewed isn't replaced.
      *
      * @param userId who asks, for the daily limit. It counts for the one who
@@ -109,7 +123,7 @@ class RecipeTranslationService(
 
     private suspend fun storedOrNew(recipe: Recipe, language: String, userId: String?): TranslateResult {
         // Looked up inside the job: one that just finished has saved its translation by now.
-        recipes.translations(recipe.id)[language]?.takeIf { it.recipeVersion == recipe.version }?.let { return TranslateResult.Done(it) }
+        current(recipe, language)?.let { return TranslateResult.Done(it) }
         if (translator == null || budget == null) return TranslateResult.Failed
 
         val original = recipe.text()
