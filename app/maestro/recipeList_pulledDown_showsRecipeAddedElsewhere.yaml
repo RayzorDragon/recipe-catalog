@@ -27,21 +27,39 @@ name: Recipe list - pulled down - shows a recipe added elsewhere
       TITLE: ${output.title}
     label: "Add a recipe from elsewhere"
 
-# A swipe while a slow phone still draws its first screen can get lost.
+# A slow phone that has just started the app can lose a swipe: on CI one never
+# reached the list, and the server got no request. So this pulls again, up to
+# three times, until the new recipe shows; without a working refresh it never does.
 - waitForAnimationToEnd:
     timeout: 5000
-- swipe:
-    start: "50%, 40%"
-    end: "50%, 90%"
-    label: "Pull the list down"
+- repeat:
+    times: 3
+    while:
+      notVisible: ${output.title}
+    commands:
+      # Back to the top, where the list can be pulled. Already there the first time.
+      - scrollUntilVisible:
+          element:
+            text: "Buttermilk Pancakes"
+          direction: UP
+          timeout: 30000
+          label: "Go to the top of the list"
+      - swipe:
+          start: "50%, 40%"
+          end: "50%, 90%"
+          label: "Pull the list down"
+      - assertVisible:
+          text: "Buttermilk Pancakes"
+          label: "The recipes stay on screen"
+      # New recipes are last in the list.
+      - scrollUntilVisible:
+          element:
+            text: ${output.title}
+          direction: DOWN
+          timeout: 20000
+          optional: true
+          label: "Look for the new recipe"
 - assertVisible:
-    text: "Buttermilk Pancakes"
-    label: "The recipes stay on screen"
-# New recipes are last in the list.
-- scrollUntilVisible:
-    element:
-      text: ${output.title}
-    direction: DOWN
-    timeout: 60000
+    text: ${output.title}
     label: "The new recipe is in the list"
 - takeScreenshot: refreshedList
