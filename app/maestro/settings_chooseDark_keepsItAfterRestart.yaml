@@ -13,12 +13,7 @@ name: Settings - choose Dark - keeps it after a restart
     permissions:
       all: allow
 
-# Up to 60 s: a cold launch on a busy CI runner can be slow (RC-119). The
-# wait ends as soon as the list appears.
-- extendedWaitUntil:
-    visible: "Buttermilk Pancakes"
-    timeout: 60000
-    label: "List shows the recipes from the server"
+- runFlow: subflows/waitForRecipeList.yaml
 
 - tapOn:
     text: "Settings"
@@ -45,10 +40,7 @@ name: Settings - choose Dark - keeps it after a restart
     appId: ${APP_ID || 'io.github.rayzordragon.recipecatalog'}
 - launchApp:
     appId: ${APP_ID || 'io.github.rayzordragon.recipecatalog'}
-- extendedWaitUntil:
-    visible: "Buttermilk Pancakes"
-    timeout: 60000
-    label: "List shows again after the restart"
+- runFlow: subflows/waitForRecipeList.yaml
 - takeScreenshot: recipeListDark
 
 - tapOn:

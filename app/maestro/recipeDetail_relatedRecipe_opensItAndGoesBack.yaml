@@ -13,12 +13,7 @@ name: Recipe detail - related recipe - opens it and goes back
     permissions:
       all: allow
 
-# Up to 60 s: a cold launch on a busy CI runner can be slow (RC-119). The
-# wait ends as soon as the list appears.
-- extendedWaitUntil:
-    visible: "Buttermilk Pancakes"
-    timeout: 60000
-    label: "List shows the recipes from the server"
+- runFlow: subflows/waitForRecipeList.yaml
 - scrollUntilVisible:
     element: "Roast Chicken"
     label: "Find the fixture's roast chicken"

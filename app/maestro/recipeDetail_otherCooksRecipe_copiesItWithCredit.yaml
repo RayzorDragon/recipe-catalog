@@ -14,11 +14,7 @@ name: Recipe detail - other cook's recipe - copies it with credit
     arguments:
       authEmulator: true
 
-# Up to 60 s: a cold launch on a busy CI runner can be slow (RC-119).
-- extendedWaitUntil:
-    visible: "Buttermilk Pancakes"
-    timeout: 60000
-    label: "List shows the recipes from the server"
+- runFlow: subflows/waitForRecipeList.yaml
 
 - runFlow:
     file: subflows/signInAsTestCook.yaml

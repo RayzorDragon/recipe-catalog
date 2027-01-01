@@ -1,0 +1,31 @@
+# Waits for the recipe list after a launch. Every flow that needs the list runs
+# this after launchApp. A busy CI runner can take longer than the app's 15 s
+# request timeout to answer the first request; the app then shows an error and
+# doesn't try again by itself. So this taps Retry, once, as a person would
+# (RC-136). The step shows in Maestro's output, so a slow first load isn't hidden.
+#
+# Each wait is up to 60 s, since a cold launch on a busy runner can be slow
+# (RC-119), and ends as soon as the list, or for the first one the error, shows.
+#
+# "the recipe list" is never on screen. Maestro's failure message has only the
+# text it waited for, not the label, so this is how the message names the list.
+appId: io.github.rayzordragon.recipecatalog
+---
+- extendedWaitUntil:
+    visible: "Buttermilk Pancakes|Retry|the recipe list"
+    timeout: 60000
+    label: "The recipe list, or an error with Retry, shows after the launch"
+# Asks for the missing list, not for "Retry": Maestro would look for that for
+# several seconds on every launch where all went well.
+- runFlow:
+    when:
+      notVisible: "Buttermilk Pancakes"
+    label: "Retry once if the recipe list didn't load"
+    commands:
+      - tapOn:
+          text: "Retry"
+          label: "Tap Retry: the first load of the recipe list failed"
+- extendedWaitUntil:
+    visible: "Buttermilk Pancakes|the recipe list"
+    timeout: 60000
+    label: "The recipe list shows the recipes from the server"

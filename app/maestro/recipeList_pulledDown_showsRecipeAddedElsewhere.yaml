@@ -13,11 +13,7 @@ name: Recipe list - pulled down - shows a recipe added elsewhere
     permissions:
       all: allow
 
-# Up to 60 s: a cold launch on a busy CI runner can be slow (RC-119).
-- extendedWaitUntil:
-    visible: "Buttermilk Pancakes"
-    timeout: 60000
-    label: "List shows the recipes from the server"
+- runFlow: subflows/waitForRecipeList.yaml
 
 # A new title each run, since the recipes stay in the database.
 - evalScript: ${output.title = 'Maestro Elsewhere ' + Date.now()}
