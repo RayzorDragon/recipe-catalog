@@ -3,6 +3,8 @@ package io.github.rayzordragon.recipecatalog.recipes
 import io.github.rayzordragon.recipecatalog.Recipe
 import io.github.rayzordragon.recipecatalog.RecipeImageArrangement
 import io.github.rayzordragon.recipecatalog.RecipeImage
+import io.github.rayzordragon.recipecatalog.RecipeReference
+import io.github.rayzordragon.recipecatalog.RemovalNotice
 import io.github.rayzordragon.recipecatalog.SaveKey
 import io.github.rayzordragon.recipecatalog.TranslatedRecipe
 import io.github.rayzordragon.recipecatalog.data.DataError
@@ -68,6 +70,13 @@ class RecipeListViewModelTest {
         override suspend fun getTranslation(recipeId: String, language: String): TranslatedRecipe = error("The list doesn't translate recipes")
 
         override suspend fun copyRecipe(id: String, key: SaveKey): Recipe = error("The list doesn't copy recipes")
+
+        /** What [getRemovalNotices] answers with. */
+        var notices: () -> List<RemovalNotice> = { emptyList() }
+
+        override suspend fun getRemovalNotices() = notices()
+
+        override suspend fun saveLinkedCopy(recipeId: String, linkedId: String): Recipe = error("The list doesn't copy recipes")
 
         override suspend fun createRecipe(recipe: Recipe, key: SaveKey): Recipe = error("The list doesn't create recipes")
 
@@ -797,5 +806,80 @@ class RecipeListViewModelTest {
         advanceUntilIdle()
 
         assertEquals(listOf(null, "dessert", "dessert"), repository.requestedTags)
+    }
+
+    // Recipes that are going away (RC-40).
+
+    private val creamNotice =
+        RemovalNotice(RecipeReference("cream", "Pastry Cream"), "2027-01-31", listOf(RecipeReference("tart", "Fruit Tart")))
+    private val grace = AuthUser("grace", "Grace", "grace@example.com")
+
+    @Test
+    fun init_signedInWithARecipeGoingAway_showsTheNotice() = runTest(dispatcher) {
+        val repository = FakeRepository { recipes }.apply { notices = { listOf(creamNotice) } }
+
+        val viewModel = RecipeListViewModel(repository, FakeAuthService(user = grace), drafts)
+        advanceUntilIdle()
+
+        assertEquals(RecipeListUiState.Success(recipes, canCreateRecipe = true, removalNotices = listOf(creamNotice)), viewModel.uiState.value)
+    }
+
+    @Test
+    fun init_listFailsToLoad_showsTheNoticeAnyway() = runTest(dispatcher) {
+        val repository = FakeRepository { throw DataException(DataError.Server) }.apply { notices = { listOf(creamNotice) } }
+
+        val viewModel = RecipeListViewModel(repository, FakeAuthService(user = grace), drafts)
+        advanceUntilIdle()
+
+        assertEquals(listOf(creamNotice), viewModel.uiState.value.removalNotices)
+    }
+
+    @Test
+    fun init_signedOut_asksForNoNotices() = runTest(dispatcher) {
+        val repository = FakeRepository { recipes }.apply { notices = { error("Nobody is signed in") } }
+
+        val viewModel = RecipeListViewModel(repository, FakeAuthService(), drafts)
+        advanceUntilIdle()
+
+        assertEquals(RecipeListUiState.Success(recipes), viewModel.uiState.value)
+    }
+
+    @Test
+    fun changes_linkRemoved_clearsTheNotice() = runTest(dispatcher) {
+        val repository = FakeRepository { recipes }.apply { notices = { listOf(creamNotice) } }
+        val viewModel = RecipeListViewModel(repository, FakeAuthService(user = grace), drafts)
+        advanceUntilIdle()
+        repository.notices = { emptyList() }
+
+        repository.changes.emit(Unit)
+        advanceUntilIdle()
+
+        assertEquals(emptyList(), viewModel.uiState.value.removalNotices)
+    }
+
+    @Test
+    fun refresh_noticesFailToLoad_keepsThemAndSaysNothing() = runTest(dispatcher) {
+        val repository = FakeRepository { recipes }.apply { notices = { listOf(creamNotice) } }
+        val viewModel = RecipeListViewModel(repository, FakeAuthService(user = grace), drafts)
+        advanceUntilIdle()
+        repository.notices = { throw DataException(DataError.Server) }
+
+        viewModel.refresh()
+        advanceUntilIdle()
+
+        assertEquals(RecipeListUiState.Success(recipes, canCreateRecipe = true, removalNotices = listOf(creamNotice)), viewModel.uiState.value)
+    }
+
+    @Test
+    fun signOut_noticeShowing_takesItAway() = runTest(dispatcher) {
+        val repository = FakeRepository { recipes }.apply { notices = { listOf(creamNotice) } }
+        val authService = FakeAuthService(user = grace)
+        val viewModel = RecipeListViewModel(repository, authService, drafts)
+        advanceUntilIdle()
+
+        authService.signOut()
+        advanceUntilIdle()
+
+        assertEquals(emptyList(), viewModel.uiState.value.removalNotices)
     }
 }

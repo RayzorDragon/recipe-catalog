@@ -8,6 +8,8 @@ import io.github.rayzordragon.recipecatalog.Recipe
 import io.github.rayzordragon.recipecatalog.RecipeImageArrangement
 import io.github.rayzordragon.recipecatalog.RecipeImage
 import io.github.rayzordragon.recipecatalog.RecipeSource
+import io.github.rayzordragon.recipecatalog.RemovalNotice
+import io.github.rayzordragon.recipecatalog.RecipeReference
 import io.github.rayzordragon.recipecatalog.SaveKey
 import io.github.rayzordragon.recipecatalog.TranslatedRecipe
 import io.github.rayzordragon.recipecatalog.platform.AuthUser
@@ -393,6 +395,36 @@ class KtorRecipeRepositoryTest {
 
         assertEquals(DataError.Unauthorized, error)
         assertEquals(0, server.requests.size)
+    }
+
+    @Test
+    fun getRemovalNotices_signedIn_returnsThem() = runTest {
+        val body = """[{"recipe":{"id":"cream","title":"Cream"},"removalDate":"2027-01-31","usedBy":[{"id":"tart","title":"Tart"}]}]"""
+        val server = Server { respond(body, HttpStatusCode.OK, jsonHeaders) }
+        val repository = KtorRecipeRepository(createHttpClient(server.engine), "http://test-server", signedIn)
+
+        val notices = repository.getRemovalNotices()
+
+        val request = server.requests.single()
+        assertEquals(listOf(RemovalNotice(RecipeReference("cream", "Cream"), "2027-01-31", listOf(RecipeReference("tart", "Tart")))), notices)
+        assertEquals("http://test-server/api/v1/me/removal-notices", request.url.toString())
+        assertEquals("Bearer fake-id-token", request.headers[HttpHeaders.Authorization])
+    }
+
+    @Test
+    fun saveLinkedCopy_signedIn_postsAndReturnsTheChangedRecipe() = runTest {
+        val server = Server { respond("""{"id":"a/b","title":"Tart","version":2}""", HttpStatusCode.OK, jsonHeaders) }
+        val repository = KtorRecipeRepository(createHttpClient(server.engine), "http://test-server", signedIn)
+        val changes = async(start = CoroutineStart.UNDISPATCHED) { repository.changes.first() }
+
+        val changed = repository.saveLinkedCopy("a/b", "c/d")
+
+        val request = server.requests.single()
+        assertEquals(Recipe("a/b", "Tart", version = 2), changed)
+        assertEquals(HttpMethod.Post, request.method)
+        assertEquals("http://test-server/api/v1/recipes/a%2Fb/links/c%2Fd/copy", request.url.toString())
+        assertEquals("Bearer fake-id-token", request.headers[HttpHeaders.Authorization])
+        assertEquals(Unit, changes.await())
     }
 
     @Test

@@ -9,22 +9,20 @@ import io.github.rayzordragon.recipecatalog.FieldError
 import io.github.rayzordragon.recipecatalog.FieldErrorCode
 import io.github.rayzordragon.recipecatalog.INVALID_LANGUAGE_MESSAGE
 import io.github.rayzordragon.recipecatalog.PreferredLanguage
-import io.github.rayzordragon.recipecatalog.Recipe
 import io.github.rayzordragon.recipecatalog.data.DeviceRepository
 import io.github.rayzordragon.recipecatalog.data.EmailRepository
 import io.github.rayzordragon.recipecatalog.data.ImageStore
 import io.github.rayzordragon.recipecatalog.data.RecipeRepository
 import io.github.rayzordragon.recipecatalog.data.UpdateResult
 import io.github.rayzordragon.recipecatalog.data.UserRepository
-import io.github.rayzordragon.recipecatalog.data.findLinkLoop
-import io.github.rayzordragon.recipecatalog.data.findMissingVersions
-import io.github.rayzordragon.recipecatalog.data.linksOf
+import io.github.rayzordragon.recipecatalog.data.linkErrors
 import io.github.rayzordragon.recipecatalog.displayNameError
 import io.github.rayzordragon.recipecatalog.displayNameMessage
 import io.github.rayzordragon.recipecatalog.isDeviceToken
 import io.github.rayzordragon.recipecatalog.isLanguageTag
 import io.github.rayzordragon.recipecatalog.normalizeDisplayName
 import io.github.rayzordragon.recipecatalog.normalizeTag
+import io.github.rayzordragon.recipecatalog.service.RecipeRemovalService
 import io.github.rayzordragon.recipecatalog.service.RecipeTranslationService
 import io.github.rayzordragon.recipecatalog.service.RecipeUpdateNotifier
 import io.ktor.http.*
@@ -44,6 +42,7 @@ fun Route.serverRoutes(
     notifier: RecipeUpdateNotifier,
     emails: EmailRepository?,
     translations: RecipeTranslationService,
+    removals: RecipeRemovalService,
 ) {
     get("/") {
         call.respondText("Hello, Ktor!")
@@ -51,10 +50,10 @@ fun Route.serverRoutes(
     get("/health") {
         call.respondText("OK")
     }
-    route(API_V1_PATH) { apiRoutes(recipes, users, devices, images, auth, notifier, emails, translations) }
+    route(API_V1_PATH) { apiRoutes(recipes, users, devices, images, auth, notifier, emails, translations, removals) }
     // The same routes without the version, for apps released before RC-111. The
     // request log shows whether any still call them; remove them once none do.
-    apiRoutes(recipes, users, devices, images, auth, notifier, emails, translations)
+    apiRoutes(recipes, users, devices, images, auth, notifier, emails, translations, removals)
 }
 
 /**
@@ -71,6 +70,7 @@ private fun Route.apiRoutes(
     notifier: RecipeUpdateNotifier,
     emails: EmailRepository?,
     translations: RecipeTranslationService,
+    removals: RecipeRemovalService,
 ) {
     rateLimitImages { imageRoutes(images) }
     rateLimitReads {
@@ -164,6 +164,7 @@ private fun Route.apiRoutes(
             }
             call.respond(HttpStatusCode.Created, checkNotNull(recipes.byId(copyId)).copy(canEdit = true))
         }
+        removalRoutes(recipes, removals, notifier)
         translateRoute(translations)
         imageUploadRoute(recipes, images)
         imageArrangementRoute(recipes, images)
@@ -219,8 +220,3 @@ private fun Route.apiRoutes(
         }
     }
 }
-
-/** What's wrong with the recipes that [recipe]'s ingredients link to: a missing version (RC-120) or a loop (RC-45). */
-private suspend fun RecipeRepository.linkErrors(recipe: Recipe): List<FieldError> =
-    findMissingVersions(recipe) { byId(it.recipeId, it.version) != null }
-        .ifEmpty { listOfNotNull(findLinkLoop(recipe) { linksOf(it) }) }

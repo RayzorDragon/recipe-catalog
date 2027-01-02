@@ -47,7 +47,7 @@
     <!-- Settings: name of a switch under “Notifications”. The hint below it says what it does. -->
     <string name="settings_recipe_updates">Recipe updates</string>
     <!-- Settings: hint under the switch “Recipe updates”. One recipe can use another as an ingredient, such as a fruit tart that uses a pastry cream recipe. -->
-    <string name="settings_recipe_updates_hint">When someone else edits a recipe that one of yours uses as an ingredient</string>
+    <string name="settings_recipe_updates_hint">When someone else edits or removes a recipe that one of yours uses as an ingredient</string>
     <!-- Settings: shown under the switch “Recipe updates” when it’s on but the phone doesn’t let the app show notifications. Keep “Recipe Catalog”. -->
     <string name="settings_notifications_blocked">Your phone’s settings don’t allow notifications from Recipe Catalog, so you won’t see any.</string>
     <!-- Settings: button under the message that the phone doesn’t allow notifications. It opens the phone’s settings. -->

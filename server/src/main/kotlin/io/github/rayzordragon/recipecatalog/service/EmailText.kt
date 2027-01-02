@@ -1,6 +1,7 @@
 package io.github.rayzordragon.recipecatalog.service
 
 import io.github.rayzordragon.recipecatalog.data.QueuedEmail
+import io.github.rayzordragon.recipecatalog.englishDate
 import io.ktor.util.escapeHTML
 
 /** [queued] as the email that's sent. In English until RC-69 writes it in the user's language. */
@@ -8,14 +9,19 @@ internal fun recipeUpdateEmail(queued: QueuedEmail, unsubscribeUrl: String): Ema
     // Titles are other people's text: on one line, and escaped in the HTML.
     val title = queued.content.title.onOneLine()
     val usedBy = queued.content.usedBy.map { it.title.onOneLine() }
-    val changed = "Someone edited $title."
+    val removedAfter = queued.content.removalDate?.let(::englishDate)
+    val changed = if (removedAfter == null) "Someone edited $title." else "$title is being removed by its cook. It's unavailable after $removedAfter."
     val uses = if (usedBy.size == 1) "Your recipe ${usedBy.single()} uses it." else "${usedBy.size} of your recipes use it:"
     val listed = if (usedBy.size == 1) emptyList() else usedBy
-    val open = "Open Recipe Catalog to see what it says now."
+    val open = if (removedAfter == null) {
+        "Open Recipe Catalog to see what it says now."
+    } else {
+        "Open Recipe Catalog before then to save a copy. Otherwise the ingredient stays in your recipe without its link."
+    }
     val why = "You get this email because you turned on recipe updates by email in Recipe Catalog."
     return Email(
         to = queued.address,
-        subject = "$title was updated",
+        subject = if (removedAfter == null) "$title was updated" else "$title is being removed",
         text = buildString {
             appendLine("$changed $uses")
             listed.forEach { appendLine("- $it") }

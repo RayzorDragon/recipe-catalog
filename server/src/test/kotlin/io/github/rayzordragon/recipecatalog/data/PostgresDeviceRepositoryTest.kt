@@ -202,4 +202,50 @@ class PostgresDeviceRepositoryTest {
         val queued = List(2) { emails.claimDue(1.minutes) != null }
         assertEquals(listOf(true, false), queued)
     }
+
+    // Recipes going away (RC-40).
+
+    @Test
+    fun claimRemovalAnnouncements_anothersRecipeUsesIt_tellsThemOnceByPhoneAndEmail() = runBlocking {
+        creamUsedBy("grace", "linus", "ada")
+        devices.register("grace", "phone")
+        devices.register("ada", "adas-phone")
+        emails.turnOnRecipeUpdates("linus", "linus@example.com")
+        val date = assertIs<RemovalResult.Pending>(recipes.remove("cream")).removalDate
+
+        val claimed = List(2) { devices.claimRemovalAnnouncements(byEmail = true) }
+
+        val notices = listOf(
+            UpdateNotice("grace", listOf(RecipeReference("tart-grace", "Tart")), listOf("phone")),
+            UpdateNotice("linus", listOf(RecipeReference("tart-linus", "Tart")), emptyList()),
+        )
+        assertEquals(listOf(listOf(RemovalAnnouncement(RecipeReference("cream", "Pastry Cream"), date, notices)), emptyList()), claimed)
+        val email = assertNotNull(emails.claimDue(1.minutes))
+        assertEquals("linus@example.com", email.address)
+        assertEquals(RecipeUpdateContent("Pastry Cream", listOf(RecipeReference("tart-linus", "Tart")), date), email.content)
+        assertNull(emails.claimDue(1.minutes))
+    }
+
+    @Test
+    fun claimRemovalAnnouncements_justToldAboutAnEdit_tellsThemAnyway() = runBlocking {
+        creamUsedBy("grace")
+        devices.register("grace", "phone")
+        devices.claimUpdateNotices("cream")
+        recipes.remove("cream")
+
+        val claimed = devices.claimRemovalAnnouncements()
+
+        assertEquals(listOf("grace"), claimed.single().notices.map { it.userId })
+    }
+
+    @Test
+    fun claimRemovalAnnouncements_recipeUpdatesOff_tellsNobody() = runBlocking {
+        creamUsedBy("grace")
+        recipes.remove("cream")
+
+        val claimed = devices.claimRemovalAnnouncements(byEmail = true)
+
+        assertEquals(emptyList(), claimed.single().notices)
+        assertNull(emails.claimDue(1.minutes))
+    }
 }

@@ -10,6 +10,7 @@ import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.lifecycle.lifecycleScope
+import io.github.rayzordragon.recipecatalog.platform.AndroidDateFormat
 import io.github.rayzordragon.recipecatalog.platform.AndroidLanguageNames
 import io.github.rayzordragon.recipecatalog.platform.AndroidNumberFormat
 import io.github.rayzordragon.recipecatalog.platform.AndroidShareService
@@ -78,6 +79,7 @@ class MainActivity : ComponentActivity() {
                 languageNames = AndroidLanguageNames(),
                 appLanguage = (application as RecipeCatalogApplication).appLanguage,
                 numberFormat = AndroidNumberFormat(applicationContext),
+                dateFormat = AndroidDateFormat(applicationContext),
                 push = push,
                 shareService = AndroidShareService(applicationContext, BuildConfig.SHARE_BASE_URL),
             )

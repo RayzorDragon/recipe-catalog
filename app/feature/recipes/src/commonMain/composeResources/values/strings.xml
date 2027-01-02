@@ -578,6 +578,17 @@
     <!-- One entry in the list of older versions. %1$s is its number, e.g. “Version 2”. -->
     <string name="recipe_version_number">Version %1$s</string>
 
+    <!-- Linked recipes that are going away (RC-40): another cook is deleting a recipe that this one is partly made from -->
+
+    <!-- Recipe screen: under an ingredient that is itself another recipe, which its cook is deleting. %1$s is the last day it’s there, e.g. “1/31/2027”. -->
+    <string name="recipe_linked_unavailable_after">Unavailable after %1$s</string>
+    <!-- Button below “Unavailable after 1/31/2027” on one’s own recipe. It keeps one’s own copy of that other recipe and uses it from then on. Keep it short, about 20 letters. -->
+    <string name="recipe_linked_save_copy">Save a copy</string>
+    <!-- Screen readers say this for “Save a copy”. %1$s is the ingredient, e.g. “pie crust”. -->
+    <string name="recipe_linked_save_copy_spoken">Save a copy of %1$s</string>
+    <!-- Shown beside a spinner after tapping “Save a copy”. It takes about a second. -->
+    <string name="recipe_linked_saving_copy">Saving a copy…</string>
+
     <!-- Screen-reader amounts: “1 and three quarters” -->
 
     <!-- What screen readers say for an amount with a fraction, “1 and three quarters”. %1$s is the whole number, %2$s the fraction. -->
@@ -727,6 +738,8 @@
 
     <!-- On the recipe list, for a form left unsaved when the app closed -->
 
+    <!-- Main screen: a note for someone whose recipes are partly made from another cook’s recipe, which that cook is deleting. %1$s is that recipe’s title, e.g. “Pie Crust”, %2$s the last day it’s there, e.g. “1/31/2027”. Below it is a button for each of the reader’s own recipes that use it, named after the recipe. -->
+    <string name="recipe_list_removal_notice">%1$s is being removed by its cook and is unavailable after %2$s. Open a recipe of yours that uses it to save a copy:</string>
     <!-- Main screen: a new recipe that was started but not saved. %1$s is its title. -->
     <string name="recipe_list_draft_new">Unsaved new recipe: %1$s</string>
     <!-- Main screen: a new recipe that was started but not saved and has no title yet. -->

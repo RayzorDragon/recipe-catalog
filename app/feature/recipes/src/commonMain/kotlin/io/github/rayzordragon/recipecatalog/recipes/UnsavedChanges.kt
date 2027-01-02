@@ -148,7 +148,7 @@ private fun draftLabel(draft: UnsavedDraft): String {
 
 /** A tinted card with a message and its buttons, which wrap below it when they don't fit. */
 @Composable
-private fun NoteCard(text: String, actions: @Composable () -> Unit) {
+internal fun NoteCard(text: String, actions: @Composable () -> Unit) {
     Card(
         Modifier.fillMaxWidth(),
         colors = CardDefaults.cardColors(

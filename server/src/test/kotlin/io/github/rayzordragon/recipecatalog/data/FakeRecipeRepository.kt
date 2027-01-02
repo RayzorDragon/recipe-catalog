@@ -5,6 +5,8 @@ import io.github.rayzordragon.recipecatalog.MAX_RECIPE_IMAGES
 import io.github.rayzordragon.recipecatalog.Recipe
 import io.github.rayzordragon.recipecatalog.RecipeImage
 import io.github.rayzordragon.recipecatalog.RecipeImageArrangement
+import io.github.rayzordragon.recipecatalog.RecipeReference
+import io.github.rayzordragon.recipecatalog.RemovalNotice
 import io.github.rayzordragon.recipecatalog.SaveKey
 import java.util.UUID
 
@@ -29,9 +31,12 @@ class FakeRecipeRepository(initial: List<Recipe> = emptyList()) : RecipeReposito
 
     private val translations = HashMap<String, Map<String, RecipeTranslation>>()
 
-    /** The recipe with the languages of its translations. */
-    private fun withLanguages(recipe: Recipe): Recipe =
-        translations[recipe.id]?.let { recipe.copy(translationLanguages = it.keys.sorted()) } ?: recipe
+    /** The recipe with the languages of its translations and the dates of removals (RC-40). */
+    private fun withLanguages(recipe: Recipe): Recipe {
+        val languages = translations[recipe.id]?.keys?.sorted() ?: recipe.translationLanguages
+        val ingredients = recipe.ingredients.map { it.copy(linkedRemovalDate = removalDates[it.recipeId]) }
+        return recipe.copy(translationLanguages = languages, ingredients = ingredients, removalDate = removalDates[recipe.id])
+    }
 
     override suspend fun translations(id: String) = translations[id].orEmpty()
 
@@ -96,9 +101,9 @@ class FakeRecipeRepository(initial: List<Recipe> = emptyList()) : RecipeReposito
         return CreateResult(existing, stale = replace(recipe.copy(id = existing), from = null, key) == UpdateResult.Stale)
     }
 
-    override suspend fun copy(id: String, ownerId: String, key: SaveKey?): String? {
+    override suspend fun copy(id: String, ownerId: String, key: SaveKey?, version: Int?): String? {
         key?.let { createdId(ownerId, it) }?.let { return it }
-        val original = recipes[id] ?: return null
+        val original = byId(id, version) ?: return null
         val copyId = UUID.randomUUID().toString()
         write(original.copy(id = copyId), ownerId, key)
         recipes[copyId] = recipes.getValue(copyId).copy(adaptedFrom = AdaptedFrom(original.title, id))
@@ -114,6 +119,43 @@ class FakeRecipeRepository(initial: List<Recipe> = emptyList()) : RecipeReposito
             SaveDecision.Superseded -> UpdateResult.Saved
             SaveDecision.Stale -> UpdateResult.Stale
         }
+    }
+
+    /** The recipes that are going away, and when. */
+    val removalDates = HashMap<String?, String>()
+
+    /** Which of them are past their date. */
+    val due = mutableListOf<String>()
+
+    /** Recipes whose deletion fails. */
+    val undeletable = mutableSetOf<String>()
+
+    private fun linkingTo(id: String) = recipes.values.filter { recipe -> recipe.ingredients.any { it.recipeId == id } }
+
+    override suspend fun remove(id: String): RemovalResult {
+        if (id !in recipes) return RemovalResult.Missing
+        if (linkingTo(id).all { owners[it.id] == owners[id] }) return RemovalResult.Deleted(delete(id))
+        return RemovalResult.Pending(removalDates.getOrPut(id) { "2027-01-31" })
+    }
+
+    override suspend fun dueRemovals() = due.toList()
+
+    override suspend fun deleteDue(id: String): List<String>? {
+        check(id !in undeletable) { "Can't delete $id" }
+        return if (due.remove(id)) delete(id) else null
+    }
+
+    private fun delete(id: String): List<String> {
+        linkingTo(id).forEach { recipe ->
+            recipes[recipe.id] = recipe.copy(ingredients = recipe.ingredients.map { if (it.recipeId == id) it.copy(recipeId = null, recipeVersion = null) else it })
+        }
+        removalDates -= id
+        return recipes.remove(id)?.images.orEmpty().map { it.id }
+    }
+
+    override suspend fun removalNotices(userId: String) = removalDates.keys.filterNotNull().filter { owners[it] != userId }.mapNotNull { id ->
+        val mine = linkingTo(id).filter { owners[it.id] == userId }.map { RecipeReference(it.id, it.title) }
+        if (mine.isEmpty()) null else RemovalNotice(RecipeReference(id, recipes.getValue(id).title), removalDates.getValue(id), mine)
     }
 
     override suspend fun ownership(id: String) =

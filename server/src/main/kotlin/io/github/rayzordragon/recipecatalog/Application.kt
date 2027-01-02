@@ -33,6 +33,7 @@ import io.github.rayzordragon.recipecatalog.service.EmailConfig
 import io.github.rayzordragon.recipecatalog.service.EmailOutbox
 import io.github.rayzordragon.recipecatalog.service.FcmPushSender
 import io.github.rayzordragon.recipecatalog.service.PushSender
+import io.github.rayzordragon.recipecatalog.service.RecipeRemovalService
 import io.github.rayzordragon.recipecatalog.service.RecipeTranslationService
 import io.github.rayzordragon.recipecatalog.service.RecipeTranslator
 import io.github.rayzordragon.recipecatalog.service.RecipeUpdateNotifier
@@ -106,10 +107,11 @@ fun Application.module(
     // The application's scope: sending outlives the request, and stops with the server.
     val outbox = if (emails != null && emailConfig != null) EmailOutbox(emails, emailConfig).also { it.start(this) } else null
     val notifier = RecipeUpdateNotifier(devices, push, outbox, scope = this)
+    val removals = RecipeRemovalService(recipes, images, notifier).also { it.start(this) }
     val budget = aiUsage?.let { AiBudget(it, aiBudget, emailConfig?.sender, scope = this) }
     val translations = RecipeTranslationService(recipes, translator, budget, scope = this)
     routing {
-        serverRoutes(recipes, users, devices, images, auth, notifier, emails.takeIf { outbox != null }, translations)
+        serverRoutes(recipes, users, devices, images, auth, notifier, emails.takeIf { outbox != null }, translations, removals)
         sharedRecipeRoute(recipes)
         appLinkRoutes(appLinks)
         // Also while emails are off: links in the ones already sent keep working.

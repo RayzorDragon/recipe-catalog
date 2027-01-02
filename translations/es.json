@@ -191,8 +191,8 @@
       "status": "needs review"
     },
     "account/account_notifications": {
-      "english": "Want to know when someone edits a recipe that one of yours uses? Turn on “Recipe updates” in Settings.",
-      "text": "¿Quieres saber cuándo alguien edita una receta que usa una de las tuyas? Activa “Actualizaciones de recetas” en Configuración.",
+      "english": "Want to know when someone edits or removes a recipe that one of yours uses? Turn on “Recipe updates” in Settings.",
+      "text": "¿Quieres saber cuándo alguien edita o elimina una receta que se usa en una de las tuyas? Activa “Actualizaciones de recetas” en Configuración.",
       "status": "needs review"
     },
     "account/account_notifications_open_settings": {
@@ -243,6 +243,26 @@
     "recipes/recipe_list_error_server": {
       "english": "Something went wrong on our side, so the recipes didn’t load. Try again in a moment.",
       "text": "Algo salió mal de nuestra parte y las recetas no se cargaron. Vuelve a intentarlo en un momento.",
+      "status": "needs review"
+    },
+    "recipes/recipe_list_refresh": {
+      "english": "Refresh recipes",
+      "text": "Actualizar recetas",
+      "status": "needs review"
+    },
+    "recipes/recipe_list_refreshing": {
+      "english": "Refreshing recipes…",
+      "text": "Actualizando recetas…",
+      "status": "needs review"
+    },
+    "recipes/recipe_list_refresh_error_network": {
+      "english": "Couldn’t refresh the recipes. Check your internet connection, then try again.",
+      "text": "No se pudieron actualizar las recetas. Revisa tu conexión a internet y vuelve a intentarlo.",
+      "status": "needs review"
+    },
+    "recipes/recipe_list_refresh_error_server": {
+      "english": "Something went wrong on our side, so the recipes weren’t refreshed. Try again in a moment.",
+      "text": "Algo salió mal de nuestra parte y las recetas no se actualizaron. Vuelve a intentarlo en un momento.",
       "status": "needs review"
     },
     "recipes/error_too_many_requests": {
@@ -1851,8 +1871,8 @@
       "status": "needs review"
     },
     "settings/settings_recipe_updates_hint": {
-      "english": "When someone else edits a recipe that one of yours uses as an ingredient",
-      "text": "Cuando otra persona edita una receta que una de las tuyas usa como ingrediente",
+      "english": "When someone else edits or removes a recipe that one of yours uses as an ingredient",
+      "text": "Cuando otra persona edita o elimina una receta que se usa como ingrediente en una de las tuyas",
       "status": "needs review"
     },
     "settings/settings_notifications_blocked": {
@@ -1890,24 +1910,29 @@
       "text": "Reintentar",
       "status": "needs review"
     },
-    "recipes/recipe_list_refresh": {
-      "english": "Refresh recipes",
-      "text": "Actualizar recetas",
+    "recipes/recipe_linked_unavailable_after": {
+      "english": "Unavailable after %1$s",
+      "text": "Disponible hasta el %1$s",
       "status": "needs review"
     },
-    "recipes/recipe_list_refreshing": {
-      "english": "Refreshing recipes…",
-      "text": "Actualizando recetas…",
+    "recipes/recipe_linked_save_copy": {
+      "english": "Save a copy",
+      "text": "Guardar una copia",
       "status": "needs review"
     },
-    "recipes/recipe_list_refresh_error_network": {
-      "english": "Couldn’t refresh the recipes. Check your internet connection, then try again.",
-      "text": "No se pudieron actualizar las recetas. Revisa tu conexión a internet y vuelve a intentarlo.",
+    "recipes/recipe_linked_save_copy_spoken": {
+      "english": "Save a copy of %1$s",
+      "text": "Guardar una copia de %1$s",
       "status": "needs review"
     },
-    "recipes/recipe_list_refresh_error_server": {
-      "english": "Something went wrong on our side, so the recipes weren’t refreshed. Try again in a moment.",
-      "text": "Algo salió mal de nuestra parte y las recetas no se actualizaron. Vuelve a intentarlo en un momento.",
+    "recipes/recipe_linked_saving_copy": {
+      "english": "Saving a copy…",
+      "text": "Guardando una copia…",
+      "status": "needs review"
+    },
+    "recipes/recipe_list_removal_notice": {
+      "english": "%1$s is being removed by its cook and is unavailable after %2$s. Open a recipe of yours that uses it to save a copy:",
+      "text": "Quien publicó la receta %1$s la va a eliminar, y estará disponible hasta el %2$s. Para guardar una copia, abre una de tus recetas que la use:",
       "status": "needs review"
     }
   }

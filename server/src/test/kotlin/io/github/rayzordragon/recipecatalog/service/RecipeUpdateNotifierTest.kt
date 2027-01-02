@@ -3,6 +3,7 @@ package io.github.rayzordragon.recipecatalog.service
 import io.github.rayzordragon.recipecatalog.RecipeReference
 import io.github.rayzordragon.recipecatalog.data.FakeDeviceRepository
 import io.github.rayzordragon.recipecatalog.data.FakeEmailRepository
+import io.github.rayzordragon.recipecatalog.data.RemovalAnnouncement
 import io.github.rayzordragon.recipecatalog.data.UpdateNotice
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.runBlocking
@@ -68,5 +69,26 @@ class RecipeUpdateNotifierTest {
 
         assertEquals(emptyMap(), devices.notices)
         assertEquals(emptyList(), push.sent)
+    }
+
+    @Test
+    fun removalsPlanned_recipesAreGoingAway_tellsEachPersonWithTheDate() = runBlocking {
+        val cream = RecipeReference("cream", "Pastry Cream")
+        devices.removals += RemovalAnnouncement(
+            cream,
+            "2027-01-31",
+            listOf(
+                UpdateNotice("grace", listOf(tart), listOf("phone")),
+                UpdateNotice("linus", listOf(tart, RecipeReference("pie", "Pie")), listOf("tablet")),
+            ),
+        )
+
+        RecipeUpdateNotifier(devices, push, emails = null, scope = this).removalsPlanned()?.join()
+
+        val expected = listOf(
+            "phone" to PushMessage("Pastry Cream is being removed", "Your recipe Fruit Tart uses it. It's unavailable after January 31, 2027.", "tart"),
+            "tablet" to PushMessage("Pastry Cream is being removed", "2 of your recipes use it. It's unavailable after January 31, 2027.", "cream"),
+        )
+        assertEquals(expected, push.sent)
     }
 }

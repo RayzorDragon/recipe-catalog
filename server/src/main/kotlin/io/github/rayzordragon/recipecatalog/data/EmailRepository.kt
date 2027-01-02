@@ -60,9 +60,13 @@ data class QueuedEmail(
     val attempts: Int,
 )
 
-/** What a "Recipe updates" email is about: the edited recipe's [title] and the person's recipes that use it, by title. */
+/**
+ * What a "Recipe updates" email is about: the edited recipe's [title] and the
+ * person's recipes that use it, by title. With a [removalDate] the recipe
+ * wasn't edited but goes away after that day, such as `2027-01-31` (RC-40).
+ */
 @Serializable
-data class RecipeUpdateContent(val title: String, val usedBy: List<RecipeReference>)
+data class RecipeUpdateContent(val title: String, val usedBy: List<RecipeReference>, val removalDate: String? = null)
 
 /** Puts a "Recipe updates" email for user [userId] in the outbox, in the caller's transaction. */
 internal fun Connection.queueRecipeUpdate(userId: String, content: RecipeUpdateContent) {
@@ -167,7 +171,7 @@ class PostgresEmailRepository(private val dataSource: DataSource) : EmailReposit
     }
 
     private fun Connection.turnOff(userId: String) {
-        // Another kind of email (RC-40) keeps the address for as long as it's on.
+        // Another kind of email would keep the address for as long as it's on.
         prepareStatement("UPDATE email_settings SET recipe_updates = false, address = NULL WHERE user_id = ?").use {
             it.setString(1, userId)
             it.executeUpdate()

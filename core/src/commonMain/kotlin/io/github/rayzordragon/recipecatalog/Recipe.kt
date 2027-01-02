@@ -153,6 +153,12 @@ data class Recipe(
      * [ownerName] and ignores it when saving, so an edit can't remove it.
      */
     val adaptedFrom: AdaptedFrom? = null,
+    /**
+     * The last day the recipe is there, such as `2027-01-31`, when its owner
+     * removed it while other people's recipes link to it (RC-40). Null when it
+     * stays. The server fills this in when reading and ignores it when saving.
+     */
+    val removalDate: String? = null,
 ) {
     companion object {
         /** The language of recipes written before [language] existed. */
@@ -215,6 +221,20 @@ data class YieldParts(
 /** Another recipe, named by its [id] and [title], e.g. in [Recipe.usedIn] or [Recipe.relatedRecipes]. */
 @Serializable
 data class RecipeReference(val id: String, val title: String)
+
+/**
+ * Tells someone that a recipe theirs are made from is going away (RC-40).
+ * `GET /me/removal-notices` lists them, for as long as their recipes link to it.
+ */
+@Serializable
+data class RemovalNotice(
+    /** The recipe that goes away: someone else's. */
+    val recipe: RecipeReference,
+    /** Its [Recipe.removalDate]. */
+    val removalDate: String,
+    /** The person's own recipes that link to it, by title. */
+    val usedBy: List<RecipeReference>,
+)
 
 /** Credit for the recipe another one was copied from ([Recipe.adaptedFrom], RC-43). */
 @Serializable

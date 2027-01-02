@@ -10,6 +10,7 @@ import io.github.rayzordragon.recipecatalog.Recipe
 import io.github.rayzordragon.recipecatalog.RecipeImageArrangement
 import io.github.rayzordragon.recipecatalog.RecipeImage
 import io.github.rayzordragon.recipecatalog.RecipeReference
+import io.github.rayzordragon.recipecatalog.RemovalNotice
 import io.github.rayzordragon.recipecatalog.SaveKey
 import io.github.rayzordragon.recipecatalog.RecipeSource
 import io.github.rayzordragon.recipecatalog.TranslatedRecipe
@@ -85,6 +86,10 @@ class RecipeFormViewModelTest {
         override suspend fun getTranslation(recipeId: String, language: String): TranslatedRecipe = error("The form doesn't translate recipes")
 
         override suspend fun copyRecipe(id: String, key: SaveKey): Recipe = error("The form doesn't copy recipes")
+
+        override suspend fun getRemovalNotices(): List<RemovalNotice> = error("The form doesn't load notices")
+
+        override suspend fun saveLinkedCopy(recipeId: String, linkedId: String): Recipe = error("The form doesn't copy recipes")
 
         override suspend fun createRecipe(recipe: Recipe, key: SaveKey): Recipe {
             created += recipe

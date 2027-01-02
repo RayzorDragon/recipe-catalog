@@ -96,6 +96,9 @@ enum class FieldErrorCode {
     UNIT_NEEDS_QUANTITY,
     LINKED_RECIPE_ID_EMPTY,
 
+    /** The ingredient's linked recipe doesn't exist, such as when it was deleted while the form was open (RC-40). */
+    LINKED_RECIPE_MISSING,
+
     /** The ingredient's linked recipe leads back to the recipe being saved. */
     LINK_LOOP,
 

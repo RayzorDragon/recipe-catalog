@@ -1,0 +1,79 @@
+# End-to-end flow (RC-40): a cook whose recipe is made from another cook's
+# recipe is told that it's being removed, saves a copy, and their recipe uses
+# the copy from then on. A script adds the recipe on the server as Test cook 1,
+# a new one each run, since saving the copy changes it. Needs the Auth Emulator
+# and fixtures/removed-recipe.sql; see README "End-to-end tests". Each run
+# leaves its recipe in the database; the copy is made once and used again.
+# Android by default, iOS with -e APP_ID=io.github.rayzordragon.recipecatalog.RecipeCatalog
+appId: io.github.rayzordragon.recipecatalog
+name: Recipe list - linked recipe removed - saves a copy
+---
+- evalScript: ${output.title = 'Maestro Lemon Tart ' + Date.now()}
+- runScript:
+    file: scripts/addRecipeElsewhere.js
+    env:
+      TITLE: ${output.title}
+      LINKED_ID: e2e-lemon-curd
+      LINKED_NAME: lemon curd
+    label: "Add a recipe made from the one being removed"
+
+- launchApp:
+    appId: ${APP_ID || 'io.github.rayzordragon.recipecatalog'}
+    clearState: true
+    permissions:
+      all: allow
+    arguments:
+      authEmulator: true
+
+- runFlow: subflows/waitForRecipeList.yaml
+
+- runFlow:
+    file: subflows/signInAsTestCook.yaml
+    env:
+      NAME: Test cook 1
+
+- extendedWaitUntil:
+    visible: "Lemon Curd is being removed by its cook.*"
+    timeout: 30000
+    label: "The list says the recipe is being removed"
+- takeScreenshot: removalNotice
+# The notice, with a button named after the recipe, is above the list, whose first recipe is the pancakes.
+- tapOn:
+    text: ${output.title}
+    above: "Buttermilk Pancakes"
+    label: "Open the cook's own recipe from the notice"
+- extendedWaitUntil:
+    visible: "Unavailable after .*"
+    timeout: 30000
+    label: "The ingredient says until when its recipe is there"
+- takeScreenshot: linkedRecipeUnavailable
+- tapOn:
+    text: "Save a copy.*"
+    label: "Save a copy"
+- extendedWaitUntil:
+    notVisible: "Unavailable after .*"
+    timeout: 30000
+    label: "The ingredient no longer uses the recipe being removed"
+- tapOn:
+    text: "lemon curd, linked recipe"
+    label: "Open the ingredient's recipe"
+- extendedWaitUntil:
+    visible: "Adapted from Lemon Curd by Chef Bo"
+    timeout: 30000
+    label: "It's the cook's own copy, with credit"
+- takeScreenshot: savedCopy
+
+- tapOn: "Back"
+- extendedWaitUntil:
+    visible: "lemon curd, linked recipe"
+    timeout: 15000
+    label: "Back on the cook's own recipe"
+- tapOn: "Back"
+# The notice itself stays when an earlier run that stopped halfway left a recipe that uses the curd.
+- extendedWaitUntil:
+    notVisible:
+      text: ${output.title}
+      above: "Buttermilk Pancakes"
+    timeout: 30000
+    label: "The notice no longer names the recipe"
+- runFlow: subflows/signOut.yaml
