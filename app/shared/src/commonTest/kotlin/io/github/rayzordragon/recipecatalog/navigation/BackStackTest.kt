@@ -34,4 +34,13 @@ class BackStackTest {
 
         assertEquals(listOf(RecipeList, RecipeDetail("pie-crust")), stack)
     }
+
+    @Test
+    fun closeRecipe_openInTwoVersions_removesOnlyThatRecipe() {
+        val stack = mutableListOf<NavKey>(RecipeList, RecipeDetail("apple-pie"), RecipeDetail("pie-crust", version = 1), RecipeDetail("pie-crust"))
+
+        stack.closeRecipe("pie-crust")
+
+        assertEquals(listOf(RecipeList, RecipeDetail("apple-pie")), stack)
+    }
 }

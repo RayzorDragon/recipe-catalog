@@ -12,6 +12,7 @@ import recipecatalog.app.feature.recipes.generated.resources.new_recipe_error_bl
 import recipecatalog.app.feature.recipes.generated.resources.new_recipe_error_dietary_label
 import recipecatalog.app.feature.recipes.generated.resources.new_recipe_error_language
 import recipecatalog.app.feature.recipes.generated.resources.new_recipe_error_link_loop
+import recipecatalog.app.feature.recipes.generated.resources.new_recipe_error_link_going_away
 import recipecatalog.app.feature.recipes.generated.resources.new_recipe_error_link_missing
 import recipecatalog.app.feature.recipes.generated.resources.new_recipe_error_linked_version
 import recipecatalog.app.feature.recipes.generated.resources.new_recipe_error_related_to_itself
@@ -60,6 +61,7 @@ internal fun FieldError.text(): String = when (code?.let(FieldErrorCode::fromNam
     FieldErrorCode.INVALID_UNIT -> stringResource(Res.string.new_recipe_error_unit)
     FieldErrorCode.UNIT_NEEDS_QUANTITY -> stringResource(Res.string.new_recipe_unit_needs_amount)
     FieldErrorCode.LINKED_RECIPE_ID_EMPTY, FieldErrorCode.LINKED_RECIPE_MISSING -> stringResource(Res.string.new_recipe_error_link_missing)
+    FieldErrorCode.LINKED_RECIPE_GOING_AWAY -> stringResource(Res.string.new_recipe_error_link_going_away)
     FieldErrorCode.LINK_LOOP -> stringResource(Res.string.new_recipe_error_link_loop)
     FieldErrorCode.INVALID_LINKED_VERSION -> stringResource(Res.string.new_recipe_error_linked_version)
     FieldErrorCode.INVALID_ALLERGEN -> stringResource(Res.string.new_recipe_error_allergen)

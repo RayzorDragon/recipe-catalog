@@ -8,6 +8,7 @@ import io.github.rayzordragon.recipecatalog.TranslatedRecipe
 import io.github.rayzordragon.recipecatalog.availableLanguages
 import io.github.rayzordragon.recipecatalog.data.DataError
 import io.github.rayzordragon.recipecatalog.data.DataException
+import io.github.rayzordragon.recipecatalog.data.DraftRepository
 import io.github.rayzordragon.recipecatalog.data.RecipeRepository
 import io.github.rayzordragon.recipecatalog.platform.AppLanguage
 import io.github.rayzordragon.recipecatalog.platform.AuthService
@@ -40,7 +41,8 @@ sealed interface RecipeDetailUiState {
      * reading it in the reader's own language (RC-76), or null when there's
      * nothing to offer. [copy] is where making the reader's own copy is (RC-43), and
      * [linkedCopy] where saving a copy of a linked recipe that's going away is
-     * (RC-40), or null when nobody asked for one. [shown] and [shownLanguage] are what the screen
+     * (RC-40), or null when nobody asked for one. [removal] is where deleting
+     * one's own recipe is (RC-54). [shown] and [shownLanguage] are what the screen
      * shows: the translation once there is one, unless the reader chose the
      * original.
      */
@@ -52,6 +54,7 @@ sealed interface RecipeDetailUiState {
         val translation: TranslationState? = null,
         val copy: CopyState = CopyState.Idle,
         val linkedCopy: LinkedCopyState? = null,
+        val removal: RemovalState = RemovalState.Idle,
     ) : RecipeDetailUiState {
         private val translated = (translation as? TranslationState.Ready)?.takeIf { !it.showingOriginal }?.text?.showIn(recipe)
         val shown: Recipe = translated ?: recipe
@@ -88,6 +91,7 @@ class RecipeDetailViewModel(
     private val appLanguage: AppLanguage,
     private val authService: AuthService,
     private val shareService: ShareService,
+    private val drafts: DraftRepository,
 ) : ViewModel() {
 
     private val _uiState = MutableStateFlow<RecipeDetailUiState>(RecipeDetailUiState.Loading)
@@ -210,6 +214,59 @@ class RecipeDetailViewModel(
                 throw e
             } catch (e: DataException) {
                 updateSuccess { it.copy(linkedCopy = LinkedCopyState(linkedId, e.error)) }
+            }
+        }
+    }
+
+    /** Opens the question whether to delete the cook's own recipe (RC-54). */
+    fun askToDelete() = updateSuccess { if (it.recipe.canBeDeleted()) it.copy(removal = RemovalState.Asking()) else it }
+
+    /** Closes that question, unless the recipe is being deleted already. */
+    fun cancelDelete() = updateSuccess {
+        if (it.removal is RemovalState.Asking && !it.removal.inProgress) it.copy(removal = RemovalState.Idle) else it
+    }
+
+    /**
+     * Deletes the recipe, as the open question said it would: at once, or after
+     * 30 days when other people's recipes use it. Once it's gone the state is
+     * [RemovalState.Deleted], and the app closes the recipe.
+     */
+    fun delete() {
+        val state = _uiState.value as? RecipeDetailUiState.Success ?: return
+        val asking = state.removal as? RemovalState.Asking ?: return
+        if (asking.inProgress || !state.recipe.canBeDeleted()) return
+        _uiState.value = state.copy(removal = RemovalState.Asking(inProgress = true))
+        viewModelScope.launch {
+            try {
+                val pending = repository.deleteRecipe(recipeId, withNotice = state.recipe.usedByOthers)
+                if (pending == null) {
+                    // An edit of it that was never saved has nothing left to go to.
+                    userId?.let { drafts.deleteDraft(it, recipeId) }
+                    updateSuccess { it.copy(removal = RemovalState.Deleted) }
+                } else {
+                    updateSuccess { it.showing(it.recipe.copy(removalDate = pending.removalDate)).copy(removal = RemovalState.Idle) }
+                }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: DataException) {
+                updateSuccess { it.copy(removal = RemovalState.Asking(error = e.error)) }
+            }
+        }
+    }
+
+    /** Keeps the cook's recipe, which is waiting to be deleted, after all (RC-54). */
+    fun keep() {
+        val state = _uiState.value as? RecipeDetailUiState.Success ?: return
+        if (!state.recipe.canEdit || state.recipe.removalDate == null || state.removal == RemovalState.Keeping) return
+        _uiState.value = state.copy(removal = RemovalState.Keeping)
+        viewModelScope.launch {
+            try {
+                repository.keepRecipe(recipeId)
+                updateSuccess { it.showing(it.recipe.copy(removalDate = null)).copy(removal = RemovalState.Idle) }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: DataException) {
+                updateSuccess { it.copy(removal = RemovalState.KeepFailed(e.error)) }
             }
         }
     }

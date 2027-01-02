@@ -80,7 +80,8 @@ private fun Route.apiRoutes(
             val tag = call.request.queryParameters["tag"]?.let(::normalizeTag)?.ifEmpty { null }
             // ?label= filters by one dietary label's code (RC-31); one that doesn't exist matches nothing.
             val label = call.request.queryParameters["label"]?.trim()?.lowercase()?.ifEmpty { null }
-            call.respond(recipes.all(tag, label))
+            // A valid token only adds the user's own recipes that are going away (RC-54).
+            call.respond(recipes.all(tag, label, viewerId = call.optionalFirebaseUser(auth)?.uid))
         }
         get("/recipes/{id}") {
             // The route only matches with an id, so the parameter is always there.
@@ -107,6 +108,7 @@ private fun Route.apiRoutes(
                     canEdit = canEdit,
                     canTranslate = latest && translations.canTranslate(recipe),
                     olderVersions = if (canEdit) recipes.olderVersions(id) else emptyList(),
+                    usedByOthers = canEdit && recipes.usedByOthers(id),
                 ),
             )
         }

@@ -1,21 +1,36 @@
 # End-to-end flow (RC-40): a cook whose recipe is made from another cook's
 # recipe is told that it's being removed, saves a copy, and their recipe uses
-# the copy from then on. A script adds the recipe on the server as Test cook 1,
-# a new one each run, since saving the copy changes it. Needs the Auth Emulator
-# and fixtures/removed-recipe.sql; see README "End-to-end tests". Each run
-# leaves its recipe in the database; the copy is made once and used again.
+# the copy from then on. Scripts add both recipes on the server, new ones each
+# run, and then delete the other cook's: nothing new can link to a recipe that's
+# already being removed (RC-54). Needs the Auth Emulator and
+# fixtures/copied-recipe.sql, for the other cook's name; see README "End-to-end
+# tests". Each run leaves its recipes in the database.
 # Android by default, iOS with -e APP_ID=io.github.rayzordragon.recipecatalog.RecipeCatalog
 appId: io.github.rayzordragon.recipecatalog
 name: Recipe list - linked recipe removed - saves a copy
 ---
 - evalScript: ${output.title = 'Maestro Lemon Tart ' + Date.now()}
+- evalScript: ${output.linkedTitle = output.title.replace('Tart', 'Curd')}
+- runScript:
+    file: scripts/addRecipeElsewhere.js
+    env:
+      COOK: 2
+      TITLE: ${output.linkedTitle}
+    label: "Add another cook's recipe"
+- evalScript: ${output.linkedId = output.recipeId}
 - runScript:
     file: scripts/addRecipeElsewhere.js
     env:
       TITLE: ${output.title}
-      LINKED_ID: e2e-lemon-curd
+      LINKED_ID: ${output.linkedId}
       LINKED_NAME: lemon curd
-    label: "Add a recipe made from the one being removed"
+    label: "Add the cook's own recipe, made from it"
+- runScript:
+    file: scripts/deleteRecipeElsewhere.js
+    env:
+      COOK: 2
+      ID: ${output.linkedId}
+    label: "The other cook deletes theirs"
 
 - launchApp:
     appId: ${APP_ID || 'io.github.rayzordragon.recipecatalog'}
@@ -33,7 +48,7 @@ name: Recipe list - linked recipe removed - saves a copy
       NAME: Test cook 1
 
 - extendedWaitUntil:
-    visible: "Lemon Curd is being removed by its cook.*"
+    visible: "${output.linkedTitle} is being removed by its cook.*"
     timeout: 30000
     label: "The list says the recipe is being removed"
 - takeScreenshot: removalNotice
@@ -58,7 +73,7 @@ name: Recipe list - linked recipe removed - saves a copy
     text: "lemon curd, linked recipe"
     label: "Open the ingredient's recipe"
 - extendedWaitUntil:
-    visible: "Adapted from Lemon Curd by Chef Bo"
+    visible: "Adapted from ${output.linkedTitle} by Chef Bo"
     timeout: 30000
     label: "It's the cook's own copy, with credit"
 - takeScreenshot: savedCopy
@@ -69,7 +84,6 @@ name: Recipe list - linked recipe removed - saves a copy
     timeout: 15000
     label: "Back on the cook's own recipe"
 - tapOn: "Back"
-# The notice itself stays when an earlier run that stopped halfway left a recipe that uses the curd.
 - extendedWaitUntil:
     notVisible:
       text: ${output.title}

@@ -141,7 +141,7 @@ class RecipeRemovalServiceTest {
         val second = withService { it.saveLinkedCopy("tart", "cream", "grace") }
 
         assertEquals(LinkedCopyResult.Done(assertIs<LinkedCopyResult.Done>(first).recipe, changed = false), second)
-        assertEquals(3, recipes.all().size)
+        assertEquals(3, recipes.all(viewerId = "ada").size)
     }
 
     @Test

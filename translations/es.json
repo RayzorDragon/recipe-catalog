@@ -1455,6 +1455,26 @@
       "text": "Versión %1$s",
       "status": "needs review"
     },
+    "recipes/recipe_linked_unavailable_after": {
+      "english": "Unavailable after %1$s",
+      "text": "Disponible hasta el %1$s",
+      "status": "needs review"
+    },
+    "recipes/recipe_linked_save_copy": {
+      "english": "Save a copy",
+      "text": "Guardar una copia",
+      "status": "needs review"
+    },
+    "recipes/recipe_linked_save_copy_spoken": {
+      "english": "Save a copy of %1$s",
+      "text": "Guardar una copia de %1$s",
+      "status": "needs review"
+    },
+    "recipes/recipe_linked_saving_copy": {
+      "english": "Saving a copy…",
+      "text": "Guardando una copia…",
+      "status": "needs review"
+    },
     "recipes/quantity_spoken_mixed": {
       "english": "%1$s and %2$s",
       "text": "%1$s y %2$s",
@@ -1750,6 +1770,11 @@
       "text": "OK",
       "status": "needs review"
     },
+    "recipes/recipe_list_removal_notice": {
+      "english": "%1$s is being removed by its cook and is unavailable after %2$s. Open a recipe of yours that uses it to save a copy:",
+      "text": "Quien publicó la receta %1$s la va a eliminar, y estará disponible hasta el %2$s. Para guardar una copia, abre una de tus recetas que la use:",
+      "status": "needs review"
+    },
     "recipes/recipe_list_draft_new": {
       "english": "Unsaved new recipe: %1$s",
       "text": "Nueva receta sin guardar: %1$s",
@@ -1910,29 +1935,94 @@
       "text": "Reintentar",
       "status": "needs review"
     },
-    "recipes/recipe_linked_unavailable_after": {
-      "english": "Unavailable after %1$s",
-      "text": "Disponible hasta el %1$s",
+    "recipes/new_recipe_error_link_going_away": {
+      "english": "That recipe is being deleted, so it can’t be linked",
+      "text": "Esa receta se va a eliminar, así que no se puede enlazar",
       "status": "needs review"
     },
-    "recipes/recipe_linked_save_copy": {
-      "english": "Save a copy",
-      "text": "Guardar una copia",
+    "recipes/recipe_detail_more": {
+      "english": "More options",
+      "text": "Más opciones",
       "status": "needs review"
     },
-    "recipes/recipe_linked_save_copy_spoken": {
-      "english": "Save a copy of %1$s",
-      "text": "Guardar una copia de %1$s",
+    "recipes/recipe_delete": {
+      "english": "Delete recipe",
+      "text": "Eliminar receta",
       "status": "needs review"
     },
-    "recipes/recipe_linked_saving_copy": {
-      "english": "Saving a copy…",
-      "text": "Guardando una copia…",
+    "recipes/recipe_delete_title": {
+      "english": "Delete this recipe?",
+      "text": "¿Eliminar esta receta?",
       "status": "needs review"
     },
-    "recipes/recipe_list_removal_notice": {
-      "english": "%1$s is being removed by its cook and is unavailable after %2$s. Open a recipe of yours that uses it to save a copy:",
-      "text": "Quien publicó la receta %1$s la va a eliminar, y estará disponible hasta el %2$s. Para guardar una copia, abre una de tus recetas que la use:",
+    "recipes/recipe_delete_text": {
+      "english": "“%1$s” will be deleted for good. This can’t be undone.",
+      "text": "“%1$s” se eliminará para siempre. Esto no se puede deshacer.",
+      "status": "needs review"
+    },
+    "recipes/recipe_delete_text_used_by_own": {
+      "english": "“%1$s” will be deleted for good. Your recipes that use it keep the ingredient as plain text. This can’t be undone.",
+      "text": "“%1$s” se eliminará para siempre. Tus recetas que la usan conservarán el ingrediente como texto simple. Esto no se puede deshacer.",
+      "status": "needs review"
+    },
+    "recipes/recipe_delete_text_used_by_others": {
+      "english": "Other cooks’ recipes use “%1$s”, so it’s deleted after 30 days, to give them time to save a copy. Until then, only you see it in the recipe list, and you can change your mind with “Keep recipe”.",
+      "text": "Otras personas usan “%1$s” en sus recetas, así que se eliminará dentro de 30 días para darles tiempo de guardar una copia. Mientras tanto, solo tú la verás en la lista de recetas y puedes cambiar de opinión con “Conservar receta”.",
+      "status": "needs review"
+    },
+    "recipes/recipe_delete_confirm": {
+      "english": "Delete",
+      "text": "Eliminar",
+      "status": "needs review"
+    },
+    "recipes/recipe_delete_cancel": {
+      "english": "Cancel",
+      "text": "Cancelar",
+      "status": "needs review"
+    },
+    "recipes/recipe_deleting": {
+      "english": "Deleting…",
+      "text": "Eliminando…",
+      "status": "needs review"
+    },
+    "recipes/recipe_delete_error_network": {
+      "english": "Couldn’t reach the server to delete this recipe. Check your internet connection, then retry.",
+      "text": "No se pudo conectar con el servidor para eliminar esta receta. Revisa tu conexión a internet y vuelve a intentarlo.",
+      "status": "needs review"
+    },
+    "recipes/recipe_delete_error_server": {
+      "english": "This recipe couldn’t be deleted. Try again in a moment.",
+      "text": "No se pudo eliminar esta receta. Vuelve a intentarlo en un momento.",
+      "status": "needs review"
+    },
+    "recipes/recipe_removal_note": {
+      "english": "This recipe will be deleted after %1$s, because other cooks’ recipes use it. Until then, only you see it in the recipe list.",
+      "text": "Esta receta se eliminará después del %1$s porque otras personas la usan en sus recetas. Mientras tanto, solo tú la ves en la lista de recetas.",
+      "status": "needs review"
+    },
+    "recipes/recipe_keep": {
+      "english": "Keep recipe",
+      "text": "Conservar receta",
+      "status": "needs review"
+    },
+    "recipes/recipe_keeping": {
+      "english": "Keeping the recipe…",
+      "text": "Conservando la receta…",
+      "status": "needs review"
+    },
+    "recipes/recipe_keep_error_network": {
+      "english": "Couldn’t reach the server to keep this recipe. Check your internet connection, then retry.",
+      "text": "No se pudo conectar con el servidor para conservar esta receta. Revisa tu conexión a internet y vuelve a intentarlo.",
+      "status": "needs review"
+    },
+    "recipes/recipe_keep_error_server": {
+      "english": "The deletion couldn’t be canceled. Try again in a moment.",
+      "text": "No se pudo cancelar la eliminación. Vuelve a intentarlo en un momento.",
+      "status": "needs review"
+    },
+    "recipes/recipe_list_deleted_after": {
+      "english": "Will be deleted after %1$s",
+      "text": "Se eliminará después del %1$s",
       "status": "needs review"
     }
   }

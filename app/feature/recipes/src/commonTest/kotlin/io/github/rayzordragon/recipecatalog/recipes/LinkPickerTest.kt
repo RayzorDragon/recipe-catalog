@@ -329,4 +329,11 @@ class LinkPickerTest : ScreenTest() {
 
         assertNoTextCutOff()
     }
+
+    @Test
+    fun linkChoices_ownRecipeBeingDeleted_leavesItOut() {
+        val choices = linkChoices(listOf(recipe("crust").copy(removalDate = "2027-01-31"), recipe("soup")), editedId = null)
+
+        assertEquals(listOf("soup"), choices.map { it.id })
+    }
 }

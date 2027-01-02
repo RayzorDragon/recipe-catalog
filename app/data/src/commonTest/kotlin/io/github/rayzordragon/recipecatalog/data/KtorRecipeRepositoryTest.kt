@@ -729,4 +729,71 @@ class KtorRecipeRepositoryTest {
         assertEquals(DataError.TooManyRequests, error)
         assertEquals(1, server.requests.size)
     }
+
+    // Deleting one's own recipe (RC-54).
+
+    @Test
+    fun getRecipes_signedInOrOut_sendsTheTokenOnlyWhenSignedIn() = runTest {
+        val server = Server { respond("[]", HttpStatusCode.OK, jsonHeaders) }
+
+        listOf(signedIn, FakeAuthService()).forEach {
+            KtorRecipeRepository(createHttpClient(server.engine), "http://test-server", it).getRecipes()
+        }
+
+        assertEquals(listOf("Bearer fake-id-token", null), server.requests.map { it.headers[HttpHeaders.Authorization] })
+    }
+
+    @Test
+    fun deleteRecipe_deletedNowOrBefore_returnsNull() = runTest {
+        val answers = mutableListOf(HttpStatusCode.NoContent, HttpStatusCode.NotFound)
+        val server = Server { respond("", answers.removeAt(0)) }
+        val repository = KtorRecipeRepository(createHttpClient(server.engine), "http://test-server", signedIn)
+        val changes = async(start = CoroutineStart.UNDISPATCHED) { repository.changes.first() }
+
+        val left = List(2) { repository.deleteRecipe("a/b", withNotice = false) }
+
+        val request = server.requests.first()
+        assertEquals(listOf<Recipe?>(null, null), left)
+        assertEquals(HttpMethod.Delete, request.method)
+        assertEquals("http://test-server/api/v1/recipes/a%2Fb", request.url.toString())
+        assertEquals("Bearer fake-id-token", request.headers[HttpHeaders.Authorization])
+        assertEquals(Unit, changes.await())
+    }
+
+    @Test
+    fun deleteRecipe_withNotice_asksForItAndReturnsTheDate() = runTest {
+        val server = Server { respond("""{"id":"a","title":"Soup","removalDate":"2027-01-31"}""", HttpStatusCode.OK, jsonHeaders) }
+        val repository = KtorRecipeRepository(createHttpClient(server.engine), "http://test-server", signedIn)
+
+        val pending = repository.deleteRecipe("a", withNotice = true)
+
+        assertEquals("2027-01-31", pending?.removalDate)
+        assertEquals("http://test-server/api/v1/recipes/a?notice=true", server.requests.single().url.toString())
+    }
+
+    @Test
+    fun deleteRecipe_refused_failsWithTheReason() = runTest {
+        val answers = mutableListOf(HttpStatusCode.Forbidden, HttpStatusCode.InternalServerError)
+        val server = Server { respond("", answers.removeAt(0)) }
+        val repository = KtorRecipeRepository(createHttpClient(server.engine), "http://test-server", signedIn)
+
+        val errors = List(2) { assertFailsWith<DataException> { repository.deleteRecipe("a", withNotice = false) }.error }
+
+        assertEquals(listOf(DataError.Unauthorized, DataError.Server), errors)
+    }
+
+    @Test
+    fun keepRecipe_signedIn_cancelsTheRemovalAndReturnsTheRecipe() = runTest {
+        val server = Server { respond("""{"id":"a/b","title":"Soup"}""", HttpStatusCode.OK, jsonHeaders) }
+        val repository = KtorRecipeRepository(createHttpClient(server.engine), "http://test-server", signedIn)
+        val changes = async(start = CoroutineStart.UNDISPATCHED) { repository.changes.first() }
+
+        val kept = repository.keepRecipe("a/b")
+
+        val request = server.requests.single()
+        assertEquals(Recipe("a/b", "Soup"), kept)
+        assertEquals(HttpMethod.Delete, request.method)
+        assertEquals("http://test-server/api/v1/recipes/a%2Fb/removal", request.url.toString())
+        assertEquals(Unit, changes.await())
+    }
 }

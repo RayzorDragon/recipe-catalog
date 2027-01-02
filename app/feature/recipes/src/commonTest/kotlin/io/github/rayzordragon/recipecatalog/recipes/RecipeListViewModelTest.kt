@@ -13,6 +13,8 @@ import io.github.rayzordragon.recipecatalog.testing.FakeDraftRepository
 import io.github.rayzordragon.recipecatalog.data.RecipeDraft
 import io.github.rayzordragon.recipecatalog.data.RecipeRepository
 import io.github.rayzordragon.recipecatalog.platform.AuthUser
+import io.github.rayzordragon.recipecatalog.platform.SignInResult
+import io.github.rayzordragon.recipecatalog.platform.AuthProvider
 import io.github.rayzordragon.recipecatalog.testing.FakeAuthService
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -77,6 +79,10 @@ class RecipeListViewModelTest {
         override suspend fun getRemovalNotices() = notices()
 
         override suspend fun saveLinkedCopy(recipeId: String, linkedId: String): Recipe = error("The list doesn't copy recipes")
+
+        override suspend fun deleteRecipe(id: String, withNotice: Boolean): Recipe? = error("The list doesn't delete recipes")
+
+        override suspend fun keepRecipe(id: String): Recipe = error("The list doesn't delete recipes")
 
         override suspend fun createRecipe(recipe: Recipe, key: SaveKey): Recipe = error("The list doesn't create recipes")
 
@@ -881,5 +887,37 @@ class RecipeListViewModelTest {
         advanceUntilIdle()
 
         assertEquals(emptyList(), viewModel.uiState.value.removalNotices)
+    }
+
+    // The cook's own recipes that are being deleted (RC-54).
+
+    private val going = Recipe("going", "Crêpes", removalDate = "2027-01-31")
+
+    @Test
+    fun signOut_ownRecipeGoingAway_hidesItAtOnceEvenIfReloadingFails() = runTest(dispatcher) {
+        val repository = FakeRepository { recipes + going }
+        val authService = FakeAuthService(user = grace)
+        val viewModel = RecipeListViewModel(repository, authService, drafts)
+        advanceUntilIdle()
+        repository.result = { throw DataException(DataError.Network) }
+
+        authService.signOut()
+        advanceUntilIdle()
+
+        assertEquals(RecipeListUiState.Success(recipes), viewModel.uiState.value)
+    }
+
+    @Test
+    fun signIn_ownRecipeGoingAway_loadsItWithTheList() = runTest(dispatcher) {
+        val repository = FakeRepository { recipes }
+        val authService = FakeAuthService(result = { SignInResult.SignedIn(grace) })
+        val viewModel = RecipeListViewModel(repository, authService, drafts)
+        advanceUntilIdle()
+        repository.result = { recipes + going }
+
+        authService.signIn(AuthProvider.Google)
+        advanceUntilIdle()
+
+        assertEquals(RecipeListUiState.Success(recipes + going, canCreateRecipe = true), viewModel.uiState.value)
     }
 }

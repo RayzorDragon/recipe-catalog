@@ -159,6 +159,12 @@ data class Recipe(
      * stays. The server fills this in when reading and ignores it when saving.
      */
     val removalDate: String? = null,
+    /**
+     * True when other people's recipes link to this one, so deleting it gives
+     * them 30 days' notice first (RC-54). The server fills this in for the
+     * owner's `GET /recipes/{id}` only, and ignores it when saving.
+     */
+    val usedByOthers: Boolean = false,
 ) {
     companion object {
         /** The language of recipes written before [language] existed. */

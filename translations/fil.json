@@ -1455,6 +1455,26 @@
       "text": "Bersyon %1$s",
       "status": "needs review"
     },
+    "recipes/recipe_linked_unavailable_after": {
+      "english": "Unavailable after %1$s",
+      "text": "Hindi na available pagkatapos ng %1$s",
+      "status": "needs review"
+    },
+    "recipes/recipe_linked_save_copy": {
+      "english": "Save a copy",
+      "text": "Mag-save ng kopya",
+      "status": "needs review"
+    },
+    "recipes/recipe_linked_save_copy_spoken": {
+      "english": "Save a copy of %1$s",
+      "text": "Mag-save ng kopya ng %1$s",
+      "status": "needs review"
+    },
+    "recipes/recipe_linked_saving_copy": {
+      "english": "Saving a copy…",
+      "text": "Sine-save ang kopya…",
+      "status": "needs review"
+    },
     "recipes/quantity_spoken_mixed": {
       "english": "%1$s and %2$s",
       "text": "%1$s at %2$s",
@@ -1750,6 +1770,11 @@
       "text": "OK",
       "status": "needs review"
     },
+    "recipes/recipe_list_removal_notice": {
+      "english": "%1$s is being removed by its cook and is unavailable after %2$s. Open a recipe of yours that uses it to save a copy:",
+      "text": "Inaalis ng gumawa nito ang %1$s, at hindi na ito available pagkatapos ng %2$s. Buksan ang recipe mo na gumagamit nito para mag-save ng kopya:",
+      "status": "needs review"
+    },
     "recipes/recipe_list_draft_new": {
       "english": "Unsaved new recipe: %1$s",
       "text": "Hindi pa naka-save na bagong recipe: %1$s",
@@ -1910,29 +1935,94 @@
       "text": "Subukan ulit",
       "status": "needs review"
     },
-    "recipes/recipe_linked_unavailable_after": {
-      "english": "Unavailable after %1$s",
-      "text": "Hindi na available pagkatapos ng %1$s",
+    "recipes/new_recipe_error_link_going_away": {
+      "english": "That recipe is being deleted, so it can’t be linked",
+      "text": "Dine-delete na ang recipe na iyon, kaya hindi ito mai-link",
       "status": "needs review"
     },
-    "recipes/recipe_linked_save_copy": {
-      "english": "Save a copy",
-      "text": "Mag-save ng kopya",
+    "recipes/recipe_detail_more": {
+      "english": "More options",
+      "text": "Iba pang opsyon",
       "status": "needs review"
     },
-    "recipes/recipe_linked_save_copy_spoken": {
-      "english": "Save a copy of %1$s",
-      "text": "Mag-save ng kopya ng %1$s",
+    "recipes/recipe_delete": {
+      "english": "Delete recipe",
+      "text": "I-delete ang recipe",
       "status": "needs review"
     },
-    "recipes/recipe_linked_saving_copy": {
-      "english": "Saving a copy…",
-      "text": "Sine-save ang kopya…",
+    "recipes/recipe_delete_title": {
+      "english": "Delete this recipe?",
+      "text": "I-delete ang recipe na ito?",
       "status": "needs review"
     },
-    "recipes/recipe_list_removal_notice": {
-      "english": "%1$s is being removed by its cook and is unavailable after %2$s. Open a recipe of yours that uses it to save a copy:",
-      "text": "Inaalis ng gumawa nito ang %1$s, at hindi na ito available pagkatapos ng %2$s. Buksan ang recipe mo na gumagamit nito para mag-save ng kopya:",
+    "recipes/recipe_delete_text": {
+      "english": "“%1$s” will be deleted for good. This can’t be undone.",
+      "text": "Permanenteng made-delete ang “%1$s”. Hindi na ito maibabalik.",
+      "status": "needs review"
+    },
+    "recipes/recipe_delete_text_used_by_own": {
+      "english": "“%1$s” will be deleted for good. Your recipes that use it keep the ingredient as plain text. This can’t be undone.",
+      "text": "Permanenteng made-delete ang “%1$s”. Sa mga recipe mong gumagamit nito, mananatili ang sangkap bilang simpleng text. Hindi na ito maibabalik.",
+      "status": "needs review"
+    },
+    "recipes/recipe_delete_text_used_by_others": {
+      "english": "Other cooks’ recipes use “%1$s”, so it’s deleted after 30 days, to give them time to save a copy. Until then, only you see it in the recipe list, and you can change your mind with “Keep recipe”.",
+      "text": "Ginagamit ng mga recipe ng ibang tao ang “%1$s”, kaya made-delete ito pagkalipas ng 30 araw para mabigyan sila ng oras na mag-save ng kopya. Hanggang doon, ikaw lang ang makakakita nito sa listahan ng mga recipe, at puwede ka pang magbago ng isip gamit ang “Panatilihin ang recipe”.",
+      "status": "needs review"
+    },
+    "recipes/recipe_delete_confirm": {
+      "english": "Delete",
+      "text": "I-delete",
+      "status": "needs review"
+    },
+    "recipes/recipe_delete_cancel": {
+      "english": "Cancel",
+      "text": "Kanselahin",
+      "status": "needs review"
+    },
+    "recipes/recipe_deleting": {
+      "english": "Deleting…",
+      "text": "Dine-delete…",
+      "status": "needs review"
+    },
+    "recipes/recipe_delete_error_network": {
+      "english": "Couldn’t reach the server to delete this recipe. Check your internet connection, then retry.",
+      "text": "Hindi maabot ang server para i-delete ang recipe na ito. Tingnan ang internet connection mo, saka subukan ulit.",
+      "status": "needs review"
+    },
+    "recipes/recipe_delete_error_server": {
+      "english": "This recipe couldn’t be deleted. Try again in a moment.",
+      "text": "Hindi ma-delete ang recipe na ito. Subukan ulit maya-maya.",
+      "status": "needs review"
+    },
+    "recipes/recipe_removal_note": {
+      "english": "This recipe will be deleted after %1$s, because other cooks’ recipes use it. Until then, only you see it in the recipe list.",
+      "text": "Made-delete ang recipe na ito pagkatapos ng %1$s, dahil ginagamit ito ng mga recipe ng ibang tao. Hanggang doon, ikaw lang ang makakakita nito sa listahan ng mga recipe.",
+      "status": "needs review"
+    },
+    "recipes/recipe_keep": {
+      "english": "Keep recipe",
+      "text": "Panatilihin ang recipe",
+      "status": "needs review"
+    },
+    "recipes/recipe_keeping": {
+      "english": "Keeping the recipe…",
+      "text": "Pinapanatili ang recipe…",
+      "status": "needs review"
+    },
+    "recipes/recipe_keep_error_network": {
+      "english": "Couldn’t reach the server to keep this recipe. Check your internet connection, then retry.",
+      "text": "Hindi maabot ang server para mapanatili ang recipe na ito. Tingnan ang internet connection mo, saka subukan ulit.",
+      "status": "needs review"
+    },
+    "recipes/recipe_keep_error_server": {
+      "english": "The deletion couldn’t be canceled. Try again in a moment.",
+      "text": "Hindi makansela ang pag-delete. Subukan ulit maya-maya.",
+      "status": "needs review"
+    },
+    "recipes/recipe_list_deleted_after": {
+      "english": "Will be deleted after %1$s",
+      "text": "Made-delete pagkatapos ng %1$s",
       "status": "needs review"
     }
   }

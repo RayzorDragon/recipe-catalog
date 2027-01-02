@@ -53,8 +53,11 @@ interface RecipeRepository {
      * All recipes, in the order they were added. With a [tag], only the
      * recipes that have it; pass it normalized ([normalizeTag]). With a
      * [dietaryLabel], a [DietaryLabel.code], only those labeled with it.
+     *
+     * Recipes that are going away ([Recipe.removalDate]) are only listed for
+     * their owner, when that's [viewerId], the user who asks (RC-54).
      */
-    suspend fun all(tag: String? = null, dietaryLabel: String? = null): List<Recipe>
+    suspend fun all(tag: String? = null, dietaryLabel: String? = null, viewerId: String? = null): List<Recipe>
 
     /**
      * The recipe with [id], with its owner's display name ([Recipe.ownerName]), or null.
@@ -179,8 +182,22 @@ interface RecipeRepository {
      * Deleting turns every ingredient linked to it into a plain one, in kept
      * versions of recipes too: its name, amount and note stay, and the linked
      * recipe's allergens become its own, so none goes unmentioned.
+     *
+     * With [alwaysNotice] it's never deleted at once, also when nobody else's
+     * recipe links to it any more: its owner was told there would be time to
+     * change their mind (RC-54).
      */
-    suspend fun remove(id: String): RemovalResult
+    suspend fun remove(id: String, alwaysNotice: Boolean = false): RemovalResult
+
+    /**
+     * Keeps recipe [id] after all: takes its [Recipe.removalDate] away, if it
+     * has one (RC-54). False if there's no such recipe, such as when it was
+     * deleted just before.
+     */
+    suspend fun keep(id: String): Boolean
+
+    /** Whether recipes of other people than its owner link to recipe [id], so that [remove] gives notice. */
+    suspend fun usedByOthers(id: String): Boolean
 
     /** The recipes whose [Recipe.removalDate] has passed everywhere on earth. */
     suspend fun dueRemovals(): List<String>
@@ -379,7 +396,7 @@ private const val INGREDIENTS_AT = """
 class PostgresRecipeRepository(dataSource: DataSource) : RecipeRepository {
     private val database = Database.connect(dataSource)
 
-    override suspend fun all(tag: String?, dietaryLabel: String?): List<Recipe> = query {
+    override suspend fun all(tag: String?, dietaryLabel: String?, viewerId: String?): List<Recipe> = query {
         val ingredients = ingredientsByRecipe()
         val steps = stepsByRecipe()
         val equipment = equipmentByRecipe()
@@ -397,6 +414,7 @@ class PostgresRecipeRepository(dataSource: DataSource) : RecipeRepository {
             rows.andWhere { stringParam(dietaryLabel) eq anyFrom(RecipesTable.dietaryLabels) }
         }
         rows.orderBy(RecipesTable.addedOrder)
+            .filter { it[RecipesTable.id] !in removalDates || (viewerId != null && it[RecipesTable.ownerId] == viewerId) }
             .map {
                 val id = it[RecipesTable.id]
                 it.toRecipe(
@@ -748,17 +766,32 @@ class PostgresRecipeRepository(dataSource: DataSource) : RecipeRepository {
         arranged
     }
 
-    override suspend fun remove(id: String): RemovalResult = query {
+    override suspend fun remove(id: String, alwaysNotice: Boolean): RemovalResult = query {
         if (!lockWithLinking(id)) return@query RemovalResult.Missing
         removalDates()[id]?.let { return@query RemovalResult.Pending(it) }
-        val owner = RecipesTable.select(RecipesTable.ownerId).where { RecipesTable.id eq id }.single()[RecipesTable.ownerId]
-        val linkingOwners = RecipesTable.select(RecipesTable.ownerId).where { RecipesTable.id inSubQuery linkingTo(id) }.map { it[RecipesTable.ownerId] }
-        if (linkingOwners.all { it != null && it == owner }) return@query RemovalResult.Deleted(delete(id))
+        if (!alwaysNotice && !linkedByOthers(id)) return@query RemovalResult.Deleted(delete(id))
         TransactionManager.current().exec(
             "INSERT INTO recipe_removals (recipe_id, removal_date) VALUES (?, (now() AT TIME ZONE 'UTC')::date + ?)",
             listOf(TextColumnType() to id, IntegerColumnType() to REMOVAL_NOTICE_DAYS),
         )
         RemovalResult.Pending(removalDates().getValue(id))
+    }
+
+    override suspend fun keep(id: String): Boolean = query {
+        // With the row locked, the recipe is either kept or deleted by [deleteDue], never half of each.
+        if (lockedSave(id) == null) return@query false
+        TransactionManager.current().exec("DELETE FROM recipe_removals WHERE recipe_id = ?", listOf(TextColumnType() to id))
+        true
+    }
+
+    override suspend fun usedByOthers(id: String): Boolean = query { linkedByOthers(id) }
+
+    /** Whether any recipe that links to [id] isn't its owner's. Call it inside a transaction. */
+    private fun linkedByOthers(id: String): Boolean {
+        val owner = RecipesTable.select(RecipesTable.ownerId).where { RecipesTable.id eq id }.singleOrNull()?.get(RecipesTable.ownerId)
+        return RecipesTable.select(RecipesTable.ownerId)
+            .where { RecipesTable.id inSubQuery linkingTo(id) }
+            .any { it[RecipesTable.ownerId] == null || it[RecipesTable.ownerId] != owner }
     }
 
     override suspend fun dueRemovals(): List<String> = query { due() }

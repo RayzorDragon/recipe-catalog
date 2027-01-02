@@ -352,6 +352,7 @@ class RecipeValidationTest {
         // Only the server can tell whether links lead somewhere or make a loop, and display names aren't part of a recipe.
         val expected = FieldErrorCode.entries - setOf(
             FieldErrorCode.LINKED_RECIPE_MISSING,
+            FieldErrorCode.LINKED_RECIPE_GOING_AWAY,
             FieldErrorCode.LINK_LOOP,
             FieldErrorCode.DISPLAY_NAME_REQUIRED,
             FieldErrorCode.DISPLAY_NAME_TOO_LONG,

@@ -81,6 +81,7 @@ import recipecatalog.app.feature.recipes.generated.resources.step_number
  * [translation] is for reading it in one's own language (RC-76), and [copy]
  * for making one's own copy of someone else's recipe (RC-43). [onSaveLinkedCopy]
  * does so for a linked recipe that's going away, on one's own recipe (RC-40).
+ * [removal] deletes one's own recipe, from a menu in the top bar, or keeps it after all (RC-54).
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -96,7 +97,11 @@ fun RecipeDetailScreen(
     translation: TranslationCallbacks = TranslationCallbacks(),
     copy: CopyCallbacks = CopyCallbacks(),
     onSaveLinkedCopy: (linkedId: String) -> Unit = {},
+    removal: RemovalCallbacks = RemovalCallbacks(),
 ) {
+    if (uiState is RecipeDetailUiState.Success && uiState.removal is RemovalState.Asking && uiState.recipe.canBeDeleted()) {
+        DeleteDialog(uiState.recipe, uiState.shown.title, uiState.removal, removal)
+    }
     Scaffold(
         topBar = {
             TopAppBar(
@@ -113,6 +118,7 @@ fun RecipeDetailScreen(
                             Icon(painterResource(Res.drawable.ic_edit), contentDescription = stringResource(Res.string.recipe_detail_edit))
                         }
                     }
+                    if (uiState is RecipeDetailUiState.Success && uiState.recipe.canBeDeleted()) RecipeMenu(onDelete = removal.onAsk)
                 },
             )
         },
@@ -122,14 +128,14 @@ fun RecipeDetailScreen(
             when (uiState) {
                 RecipeDetailUiState.Loading -> LoadingState(stringResource(Res.string.recipe_detail_loading))
                 is RecipeDetailUiState.Error -> LoadError(uiState.error, LoadSubject.Recipe, onRetry)
-                is RecipeDetailUiState.Success -> RecipeContent(uiState, maxPhotoHeight = halfHeight, onScale, onOpenRecipe, onOpenVersion, translation, copy, onSaveLinkedCopy)
+                is RecipeDetailUiState.Success -> RecipeContent(uiState, maxPhotoHeight = halfHeight, onScale, onOpenRecipe, onOpenVersion, translation, copy, onSaveLinkedCopy, removal.onKeep)
             }
         }
     }
 }
 
 /**
- * The recipe's content: its photos, if any (RC-29), a note when it's an older version (RC-120), the name its cook chose to
+ * The recipe's content: its photos, if any (RC-29), until when one's own recipe is there if it's being deleted (RC-54), a note when it's an older version (RC-120), the name its cook chose to
  * show, if any (RC-129), what it was copied from or the button to copy it (RC-43), the languages it can be
  * read in when there's more than one (RC-74), the way to read it in the reader's own (RC-76), how many it serves, how long it takes and the
  * language it's written in (by name, RC-108), its dietary labels and
@@ -149,13 +155,14 @@ private fun RecipeContent(
     translation: TranslationCallbacks,
     copy: CopyCallbacks,
     onSaveLinkedCopy: (linkedId: String) -> Unit,
+    onKeep: () -> Unit,
 ) {
     val recipe = state.shown
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
         if (recipe.images.isNotEmpty()) {
             PhotoGallery(recipe.images, recipe.title, maxPhotoHeight, Modifier.padding(bottom = MaterialTheme.spacing.small))
         }
-        RecipeText(state, onScale, onOpenRecipe, onOpenVersion, translation, copy, onSaveLinkedCopy)
+        RecipeText(state, onScale, onOpenRecipe, onOpenVersion, translation, copy, onSaveLinkedCopy, onKeep)
     }
 }
 
@@ -169,6 +176,7 @@ private fun RecipeText(
     translation: TranslationCallbacks,
     copy: CopyCallbacks,
     onSaveLinkedCopy: (linkedId: String) -> Unit,
+    onKeep: () -> Unit,
 ) {
     val recipe = state.shown
     val language = state.shownLanguage
@@ -178,6 +186,11 @@ private fun RecipeText(
             .fillMaxWidth()
             .padding(horizontal = MaterialTheme.spacing.medium, vertical = MaterialTheme.spacing.small),
     ) {
+        val removalDate = recipe.removalDate
+        if (recipe.canEdit && removalDate != null) {
+            RemovalNote(removalDate, state.removal, onKeep)
+            Spacer(Modifier.height(MaterialTheme.spacing.medium))
+        }
         if (recipe.newerVersion != null) {
             OlderVersionNote(recipe.version, onOpenNewest = { onOpenRecipe(recipe.id) })
             Spacer(Modifier.height(MaterialTheme.spacing.medium))
