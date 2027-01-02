@@ -19,11 +19,7 @@ name: Recipe form - app closed mid-edit - offers the draft back
     arguments:
       authEmulator: true
 
-# Up to 60 s: a cold launch on a busy CI runner can be slow (RC-119).
-- extendedWaitUntil:
-    visible: "Buttermilk Pancakes"
-    timeout: 60000
-    label: "List shows the recipes from the server"
+- runFlow: subflows/waitForRecipeList.yaml
 
 - runFlow:
     file: subflows/signInAsTestCook.yaml
@@ -62,6 +58,7 @@ name: Recipe form - app closed mid-edit - offers the draft back
     appId: ${APP_ID || 'io.github.rayzordragon.recipecatalog'}
     arguments:
       authEmulator: true
+- runFlow: subflows/waitForRecipeList.yaml
 - extendedWaitUntil:
     visible: "Unsaved new recipe: Maestro Draft"
     timeout: 60000

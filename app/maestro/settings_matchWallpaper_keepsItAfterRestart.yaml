@@ -13,12 +13,7 @@ name: Settings - match my wallpaper - keeps it after a restart
     permissions:
       all: allow
 
-# Up to 60 s: a cold launch on a busy CI runner can be slow (RC-119). The
-# wait ends as soon as the list appears.
-- extendedWaitUntil:
-    visible: "Buttermilk Pancakes"
-    timeout: 60000
-    label: "List shows the recipes from the server"
+- runFlow: subflows/waitForRecipeList.yaml
 
 - tapOn:
     text: "Settings"
@@ -61,10 +56,7 @@ name: Settings - match my wallpaper - keeps it after a restart
       # Restart without clearing data: the choice must have been saved.
       - stopApp
       - launchApp
-      - extendedWaitUntil:
-          visible: "Buttermilk Pancakes"
-          timeout: 60000
-          label: "List shows again after the restart"
+      - runFlow: subflows/waitForRecipeList.yaml
       - takeScreenshot: wallpaperListDark
       - tapOn:
           text: "Settings"

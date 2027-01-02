@@ -13,11 +13,7 @@ name: Recipe detail - translated recipe - shows its languages by name
     permissions:
       all: allow
 
-# Up to 60 s: a cold launch on a busy CI runner can be slow (RC-119).
-- extendedWaitUntil:
-    visible: "Buttermilk Pancakes"
-    timeout: 60000
-    label: "List shows the recipes from the server"
+- runFlow: subflows/waitForRecipeList.yaml
 - scrollUntilVisible:
     element: "Tortilla Soup"
     label: "Find the fixture's soup"

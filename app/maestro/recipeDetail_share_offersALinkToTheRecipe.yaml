@@ -12,11 +12,7 @@ name: Recipe detail - share - offers a link to the recipe
     permissions:
       all: allow
 
-# Up to 60 s: a cold launch on a busy CI runner can be slow (RC-119).
-- extendedWaitUntil:
-    visible: "Buttermilk Pancakes"
-    timeout: 60000
-    label: "List shows the recipes from the server"
+- runFlow: subflows/waitForRecipeList.yaml
 - tapOn:
     text: "Buttermilk Pancakes"
     label: "Open Buttermilk Pancakes"
