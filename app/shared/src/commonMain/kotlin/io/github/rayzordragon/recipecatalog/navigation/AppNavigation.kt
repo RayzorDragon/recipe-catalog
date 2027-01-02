@@ -77,6 +77,7 @@ fun AppNavigation(recipeToOpen: RecipeToOpen) {
                 // The saved recipe takes the form's place, so Back goes to the list.
                 onRecipeCreated = { id -> backStack[backStack.lastIndex] = RecipeDetail(id) },
                 onEditRecipe = { id -> backStack.add(EditRecipe(id)) },
+                onRecipeDeleted = { id -> backStack.closeRecipe(id) },
                 onBack = back,
             )
             accountEntries(onOpenSettings = { backStack.add(Settings) }, onBack = back)

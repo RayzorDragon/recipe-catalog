@@ -60,10 +60,11 @@ fun EntryProviderScope<NavKey>.recipesEntries(
     onNewRecipe: () -> Unit,
     onRecipeCreated: (recipeId: String) -> Unit,
     onEditRecipe: (recipeId: String) -> Unit,
+    onRecipeDeleted: (recipeId: String) -> Unit,
     onBack: () -> Unit,
 ) {
     entry<RecipeList> { RecipeListRoute(onOpenRecipe, onOpenAccount, onOpenSettings, onNewRecipe, onEditRecipe) }
-    entry<RecipeDetail> { key -> RecipeDetailRoute(key.recipeId, key.version, onOpenRecipe, onOpenVersion, onEditRecipe, onOpenAccount, onBack) }
+    entry<RecipeDetail> { key -> RecipeDetailRoute(key.recipeId, key.version, onOpenRecipe, onOpenVersion, onEditRecipe, onOpenAccount, onRecipeDeleted, onBack) }
     entry<NewRecipe> { RecipeFormRoute(recipeId = null, onSaved = onRecipeCreated, onBack = onBack) }
     // After an edit, Back returns to the recipe, which reloads itself.
     entry<EditRecipe> { key -> RecipeFormRoute(key.recipeId, onSaved = { onBack() }, onBack = onBack) }
@@ -74,7 +75,7 @@ val recipesModule = module {
     // Not viewModelOf: it would ask Koin for the clock instead of using the default.
     viewModel { RecipeListViewModel(get(), get(), get()) }
     // The recipe id and version come from the destination: no version for the latest.
-    viewModel { (recipeId: String, version: Int?) -> RecipeDetailViewModel(recipeId, version, get(), get(), get(), get(), get()) }
+    viewModel { (recipeId: String, version: Int?) -> RecipeDetailViewModel(recipeId, version, get(), get(), get(), get(), get(), get()) }
     // The recipe id comes from the destination: null for a new recipe.
     viewModel { (recipeId: String?) -> RecipeFormViewModel(recipeId, get(), get(), get(), get(), get(), get()) }
 }
@@ -125,6 +126,7 @@ fun RecipeDetailRoute(
     onOpenVersion: (recipeId: String, version: Int) -> Unit,
     onEditRecipe: (recipeId: String) -> Unit,
     onOpenAccount: () -> Unit,
+    onDeleted: (recipeId: String) -> Unit,
     onBack: () -> Unit,
 ) {
     val viewModel = koinViewModel<RecipeDetailViewModel> { parametersOf(recipeId, version) }
@@ -139,6 +141,8 @@ fun RecipeDetailRoute(
             onOpenRecipe(id)
         }
     }
+    val deleted = (uiState as? RecipeDetailUiState.Success)?.removal == RemovalState.Deleted
+    LaunchedEffect(deleted) { if (deleted) onDeleted(recipeId) }
     RecipeDetailScreen(
         uiState = uiState,
         onBack = onBack,
@@ -155,6 +159,12 @@ fun RecipeDetailRoute(
         ),
         copy = CopyCallbacks(onCopy = viewModel::copyRecipe, onSignIn = onOpenAccount),
         onSaveLinkedCopy = viewModel::saveLinkedCopy,
+        removal = RemovalCallbacks(
+            onAsk = viewModel::askToDelete,
+            onCancel = viewModel::cancelDelete,
+            onDelete = viewModel::delete,
+            onKeep = viewModel::keep,
+        ),
     )
 }
 

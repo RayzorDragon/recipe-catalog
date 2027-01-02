@@ -10,12 +10,14 @@ import io.github.rayzordragon.recipecatalog.SaveKey
 import io.github.rayzordragon.recipecatalog.TranslatedRecipe
 import io.github.rayzordragon.recipecatalog.data.DataError
 import io.github.rayzordragon.recipecatalog.data.DataException
+import io.github.rayzordragon.recipecatalog.data.RecipeDraft
 import io.github.rayzordragon.recipecatalog.data.RecipeRepository
 import io.github.rayzordragon.recipecatalog.platform.AuthProvider
 import io.github.rayzordragon.recipecatalog.platform.AuthUser
 import io.github.rayzordragon.recipecatalog.platform.SignInResult
 import io.github.rayzordragon.recipecatalog.testing.FakeAppLanguage
 import io.github.rayzordragon.recipecatalog.testing.FakeAuthService
+import io.github.rayzordragon.recipecatalog.testing.FakeDraftRepository
 import io.github.rayzordragon.recipecatalog.testing.FakeLanguageNames
 import io.github.rayzordragon.recipecatalog.testing.FakeShareService
 import io.github.rayzordragon.recipecatalog.platform.LanguageLabel
@@ -42,6 +44,7 @@ class RecipeDetailViewModelTest {
     private val pancakes = Recipe("a", "Pancakes", "Mix and fry.")
     private val english = LanguageLabel("en", "English")
     private val shareService = FakeShareService()
+    private val drafts = FakeDraftRepository()
 
     /** Returns whatever [result] produces for the requested id, and remembers the ids asked for. */
     private class FakeRepository(var result: (id: String) -> Recipe) : RecipeRepository {
@@ -82,6 +85,19 @@ class RecipeDetailViewModelTest {
             return linkedCopy(recipeId)
         }
 
+        /** The deletions asked for, as whether each promised notice. */
+        val deletions = mutableListOf<Boolean>()
+        var delete: suspend () -> Recipe? = { null }
+
+        override suspend fun deleteRecipe(id: String, withNotice: Boolean): Recipe? {
+            deletions += withNotice
+            return delete()
+        }
+
+        var keep: suspend () -> Recipe = { error("No keeping set up") }
+
+        override suspend fun keepRecipe(id: String) = keep()
+
         override suspend fun createRecipe(recipe: Recipe, key: SaveKey): Recipe = error("The detail doesn't create recipes")
 
         override suspend fun updateRecipe(recipe: Recipe, key: SaveKey): Recipe = error("The detail doesn't edit recipes")
@@ -99,7 +115,7 @@ class RecipeDetailViewModelTest {
     private val authService = FakeAuthService()
 
     private fun viewModel(id: String, repository: RecipeRepository, names: FakeLanguageNames = FakeLanguageNames(), version: Int? = null) =
-        RecipeDetailViewModel(id, version, repository, names, appLanguage, authService, shareService)
+        RecipeDetailViewModel(id, version, repository, names, appLanguage, authService, shareService, drafts)
 
     @BeforeTest
     fun setUp() {
@@ -658,5 +674,127 @@ class RecipeDetailViewModelTest {
         advanceUntilIdle()
 
         assertEquals(emptyList(), repository.linkedCopies)
+    }
+
+    // Deleting one's own recipe (RC-54).
+
+    private val mine = Recipe("a", "Pancakes", canEdit = true)
+    private val ada = AuthUser("ada", "Ada", "ada@example.com")
+
+    @Test
+    fun delete_nobodyElseUsesIt_deletesItAndItsDraft() = runTest(dispatcher) {
+        authService.result = { SignInResult.SignedIn(ada) }
+        authService.signIn(AuthProvider.Google)
+        drafts.saveDraft("ada", RecipeDraft("a", "Pancakes", "{}"))
+        drafts.saveDraft("ada", RecipeDraft("b", "Waffles", "{}"))
+        val repository = FakeRepository { mine }
+        val viewModel = viewModel("a", repository)
+        advanceUntilIdle()
+
+        viewModel.askToDelete()
+        val asked = viewModel.success.removal
+        viewModel.delete()
+        val meanwhile = viewModel.success.removal
+        viewModel.cancelDelete()
+        viewModel.delete()
+        advanceUntilIdle()
+
+        assertEquals(listOf<RemovalState>(RemovalState.Asking(), RemovalState.Asking(inProgress = true)), listOf(asked, meanwhile))
+        assertEquals(RemovalState.Deleted, viewModel.success.removal)
+        assertEquals(listOf(false), repository.deletions)
+        assertEquals(listOf<String?>("b"), drafts.draftsOf("ada").map { it.recipeId })
+    }
+
+    @Test
+    fun delete_othersUseIt_showsItsDate() = runTest(dispatcher) {
+        val used = mine.copy(usedByOthers = true)
+        val repository = FakeRepository { used }.apply { delete = { used.copy(removalDate = "2027-01-31") } }
+        val viewModel = viewModel("a", repository)
+        advanceUntilIdle()
+
+        viewModel.askToDelete()
+        viewModel.delete()
+        advanceUntilIdle()
+
+        assertEquals(listOf(true), repository.deletions)
+        assertEquals(used.copy(removalDate = "2027-01-31"), viewModel.success.recipe)
+        assertEquals(RemovalState.Idle, viewModel.success.removal)
+    }
+
+    @Test
+    fun delete_serverNotReached_keepsTheRecipeAndCanBeTriedAgain() = runTest(dispatcher) {
+        val repository = FakeRepository { mine }.apply { delete = { throw DataException(DataError.Network) } }
+        val viewModel = viewModel("a", repository)
+        advanceUntilIdle()
+
+        viewModel.askToDelete()
+        viewModel.delete()
+        advanceUntilIdle()
+        val failed = viewModel.success
+        repository.delete = { null }
+        viewModel.delete()
+        advanceUntilIdle()
+
+        assertEquals(RemovalState.Asking(error = DataError.Network), failed.removal)
+        assertEquals(mine, failed.recipe)
+        assertEquals(RemovalState.Deleted, viewModel.success.removal)
+    }
+
+    @Test
+    fun askToDelete_anothersOlderOrAlreadyGoing_doesNothing() = runTest(dispatcher) {
+        val recipes = listOf(mine.copy(canEdit = false), mine.copy(newerVersion = 2), mine.copy(removalDate = "2027-01-31"))
+
+        val states = recipes.map { recipe ->
+            val viewModel = viewModel("a", FakeRepository { recipe })
+            advanceUntilIdle()
+            viewModel.askToDelete()
+            viewModel.success.removal
+        }
+
+        assertEquals(List<RemovalState>(3) { RemovalState.Idle }, states)
+    }
+
+    @Test
+    fun cancelDelete_questionOpen_closesIt() = runTest(dispatcher) {
+        val viewModel = viewModel("a", FakeRepository { mine })
+        advanceUntilIdle()
+        viewModel.askToDelete()
+
+        viewModel.cancelDelete()
+
+        assertEquals(RemovalState.Idle, viewModel.success.removal)
+    }
+
+    @Test
+    fun keep_recipeGoingAway_takesItsDateAway() = runTest(dispatcher) {
+        val repository = FakeRepository { mine.copy(removalDate = "2027-01-31") }.apply { keep = { mine } }
+        val viewModel = viewModel("a", repository)
+        advanceUntilIdle()
+
+        viewModel.keep()
+        val meanwhile = viewModel.success.removal
+        advanceUntilIdle()
+
+        assertEquals(RemovalState.Keeping, meanwhile)
+        assertEquals(mine, viewModel.success.recipe)
+        assertEquals(RemovalState.Idle, viewModel.success.removal)
+    }
+
+    @Test
+    fun keep_serverFails_saysSoAndCanBeTriedAgain() = runTest(dispatcher) {
+        val going = mine.copy(removalDate = "2027-01-31")
+        val repository = FakeRepository { going }.apply { keep = { throw DataException(DataError.Server) } }
+        val viewModel = viewModel("a", repository)
+        advanceUntilIdle()
+
+        viewModel.keep()
+        advanceUntilIdle()
+        val failed = viewModel.success
+        repository.keep = { mine }
+        viewModel.keep()
+        advanceUntilIdle()
+
+        assertEquals(going to RemovalState.KeepFailed(DataError.Server), failed.recipe to failed.removal)
+        assertNull(viewModel.success.recipe.removalDate)
     }
 }

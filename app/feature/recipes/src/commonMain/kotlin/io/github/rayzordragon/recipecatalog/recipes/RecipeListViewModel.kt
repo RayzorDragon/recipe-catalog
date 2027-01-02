@@ -15,6 +15,7 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.update
@@ -189,11 +190,24 @@ class RecipeListViewModel(
                 loadRemovalNotices()
             }
         }
+        viewModelScope.launch { userId.drop(1).collect { userChanged() } }
         viewModelScope.launch {
             userId.flatMapLatest { id -> if (id == null) flowOf(emptyList()) else drafts.drafts(id) }.collect { list ->
                 unsaved = list.map { UnsavedDraft(it.recipeId, it.title) }
                 _uiState.update { it.withAccount(signedIn, unsaved) }
             }
+        }
+    }
+
+    /** The recipes that are being deleted are listed only for their own cook (RC-54), so the list is another one now. */
+    private fun userChanged() {
+        updateList { state -> state.copy(recipes = state.recipes.filter { it.removalDate == null }) }
+        val current = _uiState.value
+        if (current is RecipeListUiState.Success && !current.isFiltering) {
+            // Like reloadIfStale: nobody asked for it, so a failure keeps the list and says nothing.
+            fetch { updateList { it.copy(isRefreshing = false) } }
+        } else {
+            fetch()
         }
     }
 

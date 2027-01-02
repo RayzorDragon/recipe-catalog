@@ -18,7 +18,7 @@ import io.ktor.serialization.kotlinx.json.*
 import io.ktor.server.testing.*
 import kotlin.test.*
 
-/** What people can do about recipes that are going away (RC-40). */
+/** Deleting one's own recipe (RC-54), and what people can do about recipes that are going away (RC-40). */
 class RemovalRoutesTest {
 
     private val keys = FakeFirebaseKeys()
@@ -68,7 +68,101 @@ class RemovalRoutesTest {
         } + json.post("/api/v1/recipes/tart/links/cream/copy").status
 
         assertEquals(listOf(HttpStatusCode.Forbidden, HttpStatusCode.NotFound, HttpStatusCode.Unauthorized), statuses)
-        assertEquals(2, recipes.all().size)
+        assertEquals(2, recipes.all(viewerId = "ada").size)
+    }
+
+    @Test
+    fun deleteRecipe_nobodyElseLinksToIt_returns204AndItsGone() = testApp { json ->
+        val response = json.delete("/api/v1/recipes/tart") { bearerAuth(keys.token(uid = "grace")) }
+
+        assertEquals(HttpStatusCode.NoContent, response.status)
+        assertEquals(HttpStatusCode.NotFound, json.get("/api/v1/recipes/tart").status)
+        assertEquals(emptyList(), json.get("/api/v1/recipes").body<List<Recipe>>())
+    }
+
+    @Test
+    fun deleteRecipe_someoneElseLinksToIt_returnsItWithItsDate() = testApp { json ->
+        recipes.keep("cream")
+
+        val response = json.delete("/api/v1/recipes/cream") { bearerAuth(keys.token(uid = "ada")) }
+
+        assertEquals(HttpStatusCode.OK, response.status)
+        val pending: Recipe = response.body()
+        assertEquals("2027-01-31" to true, pending.removalDate to pending.canEdit)
+    }
+
+    @Test
+    fun deleteRecipe_noticePromised_givesItThoughNobodyLinksToIt() = testApp { json ->
+        val response = json.delete("/api/v1/recipes/tart?notice=true") { bearerAuth(keys.token(uid = "grace")) }
+
+        assertEquals(HttpStatusCode.OK, response.status)
+        assertNotNull(recipes.byId("tart")?.removalDate)
+    }
+
+    @Test
+    fun deleteRecipe_notTheOwner_changesNothing() = testApp { json ->
+        val statuses = listOf("/recipes/tart", "/recipes/cream/removal").flatMap { path ->
+            listOf(
+                json.delete("/api/v1$path") { bearerAuth(keys.token(uid = "linus")) }.status,
+                json.delete("/api/v1$path").status,
+            )
+        } + json.delete("/api/v1/recipes/no-such-recipe") { bearerAuth(keys.token(uid = "grace")) }.status
+
+        val refused = listOf(HttpStatusCode.Forbidden, HttpStatusCode.Unauthorized)
+        assertEquals(refused + refused + HttpStatusCode.NotFound, statuses)
+        assertNotNull(recipes.byId("tart"))
+        assertNotNull(recipes.byId("cream")?.removalDate)
+    }
+
+    @Test
+    fun deleteRemoval_ownRecipe_keepsItAndClearsTheNotices() = testApp { json ->
+        val response = json.delete("/api/v1/recipes/cream/removal") { bearerAuth(keys.token(uid = "ada")) }
+
+        assertEquals(HttpStatusCode.OK, response.status)
+        assertNull(response.body<Recipe>().removalDate)
+        assertEquals(listOf("cream", "tart"), json.get("/api/v1/recipes").body<List<Recipe>>().map { it.id })
+        assertEquals(emptyList(), json.get("/api/v1/me/removal-notices") { bearerAuth(keys.token(uid = "grace")) }.body<List<RemovalNotice>>())
+    }
+
+    @Test
+    fun getRecipes_oneGoingAway_listsItOnlyForItsOwner() = testApp { json ->
+        val listed = listOf("ada", "grace").map { user ->
+            json.get("/api/v1/recipes") { bearerAuth(keys.token(uid = user)) }.body<List<Recipe>>().map { it.id }
+        } + listOf(json.get("/api/v1/recipes").body<List<Recipe>>().map { it.id })
+
+        assertEquals(listOf(listOf("cream", "tart"), listOf("tart"), listOf("tart")), listed)
+    }
+
+    @Test
+    fun getRecipe_goingAway_stillOpensForEveryone() = testApp { json ->
+        val statuses = listOf("/api/v1/recipes/cream", "/r/cream").map { json.get(it).status }
+
+        assertEquals(listOf(HttpStatusCode.OK, HttpStatusCode.OK), statuses)
+    }
+
+    @Test
+    fun getRecipe_othersLinkToIt_saysSoToItsOwnerOnly() = testApp { json ->
+        val usedByOthers = listOf("cream" to "ada", "cream" to "grace", "tart" to "grace").map { (id, user) ->
+            json.get("/api/v1/recipes/$id") { bearerAuth(keys.token(uid = user)) }.body<Recipe>().usedByOthers
+        }
+
+        assertEquals(listOf(true, false, false), usedByOthers)
+    }
+
+    @Test
+    fun putRecipe_linksToOneGoingAway_allowsOnlyTheLinkItHad() = testApp { json ->
+        recipes.save(Recipe("cake", "Cake", ingredients = listOf(Ingredient("flour")), steps = listOf("Bake."), servings = 8), ownerId = "grace")
+
+        val responses = listOf("tart", "cake").map { id ->
+            json.put("/api/v1/recipes/$id") {
+                bearerAuth(keys.token(uid = "grace"))
+                contentType(ContentType.Application.Json)
+                setBody(tart.copy(id = id, title = "Changed"))
+            }
+        }
+
+        assertEquals(listOf(HttpStatusCode.OK, HttpStatusCode.BadRequest), responses.map { it.status })
+        assertEquals(listOf("LINKED_RECIPE_GOING_AWAY"), responses.last().body<ApiError>().errors.map { it.code })
     }
 
     @Test

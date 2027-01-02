@@ -32,11 +32,12 @@ class RecipeRemovalService(
     private val log = LoggerFactory.getLogger("io.github.rayzordragon.recipecatalog.Removal")
 
     /**
-     * Removes recipe [id], now or after the notice. The caller checks that the
-     * user may. Deleting one's recipe (RC-54) and one's account (RC-39) will call this.
+     * Removes recipe [id], now or after the notice, which [alwaysNotice] gives
+     * in any case ([RecipeRepository.remove]). The caller checks that the user
+     * may. Deleting one's account (RC-39) will call this too.
      */
-    suspend fun remove(id: String): RemovalResult {
-        val result = recipes.remove(id)
+    suspend fun remove(id: String, alwaysNotice: Boolean = false): RemovalResult {
+        val result = recipes.remove(id, alwaysNotice)
         when (result) {
             is RemovalResult.Deleted -> deleteFiles(result.imageIds)
             is RemovalResult.Pending -> notifier.removalsPlanned()

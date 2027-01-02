@@ -62,7 +62,7 @@ class RecipeRemovalTest {
         val date = assertIs<RemovalResult.Pending>(result).removalDate
         // Two dates, in case midnight passed during the test.
         assertTrue(LocalDate.parse(date) in listOf(today.plusDays(30), today.plusDays(31)), date)
-        assertEquals(listOf("cream" to date, "tart" to null), recipes.all().map { it.id to it.removalDate })
+        assertEquals(listOf("cream" to date, "tart" to null), recipes.all(viewerId = "ada").map { it.id to it.removalDate })
         assertEquals(date, recipes.byId("cream")?.removalDate)
         assertEquals(listOf(null, date), recipes.byId("tart")?.ingredients?.map { it.linkedRemovalDate })
     }
@@ -92,6 +92,65 @@ class RecipeRemovalTest {
     }
 
     @Test
+    fun remove_noticePromised_keepsItFor30DaysThoughNobodyLinksToIt() = runBlocking {
+        recipes.save(cream, ownerId = "ada")
+
+        val result = recipes.remove("cream", alwaysNotice = true)
+
+        assertEquals(assertIs<RemovalResult.Pending>(result).removalDate, recipes.byId("cream")?.removalDate)
+    }
+
+    @Test
+    fun all_recipeGoingAway_listsItOnlyForItsOwner() = runBlocking {
+        recipes.save(cream.copy(tags = listOf("dessert"), dietaryLabels = listOf("vegetarian")), ownerId = "ada")
+        recipes.save(tart, ownerId = "grace")
+        recipes.save(Recipe("old", "From before sign-in", steps = listOf("Mix.")))
+        listOf("cream", "old").forEach { recipes.remove(it, alwaysNotice = true) }
+
+        val listed = listOf(null, "grace", "ada").map { viewer -> recipes.all(viewerId = viewer).map { it.id } }
+
+        assertEquals(listOf(listOf("tart"), listOf("tart"), listOf("cream", "tart")), listed)
+        assertEquals(emptyList(), recipes.all(tag = "dessert", viewerId = "grace"))
+        assertEquals(emptyList(), recipes.all(dietaryLabel = "vegetarian"))
+    }
+
+    @Test
+    fun keep_recipeGoingAway_bringsItBackAndClearsTheNotices() = runBlocking {
+        adasCreamInGracesTart()
+        recipes.remove("cream")
+        passDate()
+
+        val kept = recipes.keep("cream")
+
+        assertTrue(kept)
+        assertEquals(listOf("cream" to null, "tart" to null), recipes.all().map { it.id to it.removalDate })
+        assertEquals(listOf(null, null), recipes.byId("tart")?.ingredients?.map { it.linkedRemovalDate })
+        assertEquals(emptyList(), recipes.removalNotices("grace"))
+        assertNull(recipes.deleteDue("cream"))
+    }
+
+    @Test
+    fun keep_recipeThatStaysOrIsGone_onlySaysWhetherItsThere() = runBlocking {
+        recipes.save(cream, ownerId = "ada")
+
+        val kept = listOf("cream", "no-such-recipe").map { recipes.keep(it) }
+
+        assertEquals(listOf(true, false), kept)
+    }
+
+    @Test
+    fun usedByOthers_ownAndOthersRecipesLink_countsOnlyTheOthers() = runBlocking {
+        recipes.save(cream, ownerId = "ada")
+        recipes.save(tart, ownerId = "ada")
+        val byOwn = recipes.usedByOthers("cream")
+        recipes.save(tart.copy(id = "old", title = "From before sign-in"))
+
+        val byUnowned = recipes.usedByOthers("cream")
+
+        assertEquals(listOf(false, true), listOf(byOwn, byUnowned))
+    }
+
+    @Test
     fun remove_unknownRecipe_saysMissing() = runBlocking {
         val result = recipes.remove("no-such-recipe")
 
@@ -108,7 +167,7 @@ class RecipeRemovalTest {
 
         assertEquals(emptyList(), due)
         assertNull(recipes.deleteDue("cream"))
-        assertEquals(listOf("cream", "tart"), recipes.all().map { it.id })
+        assertEquals(listOf("cream", "tart"), recipes.all(viewerId = "ada").map { it.id })
     }
 
     @Test

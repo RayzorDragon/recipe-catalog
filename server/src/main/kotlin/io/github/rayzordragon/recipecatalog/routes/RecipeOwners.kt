@@ -13,7 +13,7 @@ fun RecipeOwnership.isOwnedBy(user: FirebaseUser) = ownerId != null && ownerId =
  * For routes inside [requireSignIn] that change recipe [id]: true if the
  * signed-in user owns it. Otherwise it has already answered, 404 if there's no
  * such recipe and 403 if someone else owns it or nobody does, and the route
- * should stop. The edit route (RC-46) starts with it; the delete route (RC-54) will too.
+ * should stop. The edit route (RC-46) and the delete route (RC-54) start with it.
  */
 suspend fun ApplicationCall.requireOwner(recipes: RecipeRepository, id: String): Boolean {
     val ownership = recipes.ownership(id)

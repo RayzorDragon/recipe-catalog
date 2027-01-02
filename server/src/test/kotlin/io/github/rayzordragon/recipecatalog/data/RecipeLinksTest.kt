@@ -99,6 +99,15 @@ class RecipeLinksTest {
     }
 
     @Test
+    fun findLinksGoingAway_oneIsNew_namesOnlyThatIngredient() = runBlocking {
+        val pie = recipe("pie", "crust", "cream", "glaze")
+
+        val errors = findLinksGoingAway(pie, alreadyLinked = setOf("crust")) { it in setOf("crust", "glaze") }
+
+        assertEquals(listOf("ingredients[2].recipeId" to "LINKED_RECIPE_GOING_AWAY"), errors.map { it.field to it.code })
+    }
+
+    @Test
     fun findLinkLoop_linkedRecipeMissing_findsNoLoop() = runBlocking {
         val pie = recipe("pie", "gone")
 

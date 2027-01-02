@@ -442,6 +442,8 @@
     <string name="new_recipe_error_source_empty">Add a book or website, an author or a web address</string>
     <!-- Recipe form: error on an ingredient that is itself another recipe, such as a pie crust, when that recipe no longer exists. -->
     <string name="new_recipe_error_link_missing">The recipe this ingredient links to is missing</string>
+    <!-- Recipe form: error on an ingredient that was just linked to another recipe, such as a pie crust, when that recipe’s cook is deleting it. -->
+    <string name="new_recipe_error_link_going_away">That recipe is being deleted, so it can’t be linked</string>
     <!-- Recipe form: error on an ingredient that is itself another recipe, when that recipe in turn uses the one being edited. -->
     <string name="new_recipe_error_link_loop">The recipe this ingredient links to uses this recipe itself, so they’d go round in a loop</string>
     <!-- Recipe form: error on an ingredient that is itself another recipe and stays on one version of it, when that recipe has no such version. “Keep this version” is the switch’s name; translate it the same way. -->
@@ -588,6 +590,43 @@
     <string name="recipe_linked_save_copy_spoken">Save a copy of %1$s</string>
     <!-- Shown beside a spinner after tapping “Save a copy”. It takes about a second. -->
     <string name="recipe_linked_saving_copy">Saving a copy…</string>
+
+    <!-- Deleting one’s own recipe (RC-54) -->
+
+    <!-- Screen readers say this for the ⋮ icon at the top of one’s own recipe, which opens a small menu. -->
+    <string name="recipe_detail_more">More options</string>
+    <!-- Entry in that menu. It asks before it deletes the recipe. Keep it short, about 25 letters. -->
+    <string name="recipe_delete">Delete recipe</string>
+    <!-- Title of the question before deleting one’s own recipe. -->
+    <string name="recipe_delete_title">Delete this recipe?</string>
+    <!-- Message before deleting one’s own recipe that no other recipe uses. %1$s is the recipe’s title. The buttons are “Delete” and “Cancel”. -->
+    <string name="recipe_delete_text">“%1$s” will be deleted for good. This can’t be undone.</string>
+    <!-- Message before deleting one’s own recipe that one’s other recipes use as an ingredient, such as a pie crust. They keep the ingredient’s name and amount, but it no longer opens a recipe. %1$s is the recipe’s title. The buttons are “Delete” and “Cancel”. -->
+    <string name="recipe_delete_text_used_by_own">“%1$s” will be deleted for good. Your recipes that use it keep the ingredient as plain text. This can’t be undone.</string>
+    <!-- Message before deleting one’s own recipe that other people’s recipes use as an ingredient. %1$s is the recipe’s title. “Keep recipe” is a button; translate it the same way. The buttons are “Delete” and “Cancel”. -->
+    <string name="recipe_delete_text_used_by_others">Other cooks’ recipes use “%1$s”, so it’s deleted after 30 days, to give them time to save a copy. Until then, only you see it in the recipe list, and you can change your mind with “Keep recipe”.</string>
+    <!-- Button that deletes the recipe. Keep it short, about 12 letters. -->
+    <string name="recipe_delete_confirm">Delete</string>
+    <!-- Button that closes the question and keeps the recipe. Keep it short, about 12 letters. -->
+    <string name="recipe_delete_cancel">Cancel</string>
+    <!-- Shown beside a spinner after tapping “Delete”. It takes about a second. -->
+    <string name="recipe_deleting">Deleting…</string>
+    <!-- Shown when a recipe couldn’t be deleted because of the connection. A “Retry” button is below it. -->
+    <string name="recipe_delete_error_network">Couldn’t reach the server to delete this recipe. Check your internet connection, then retry.</string>
+    <!-- Shown when a recipe couldn’t be deleted because of a problem on the server. A “Retry” button is below it. -->
+    <string name="recipe_delete_error_server">This recipe couldn’t be deleted. Try again in a moment.</string>
+    <!-- Note at the top of one’s own recipe that is waiting to be deleted. %1$s is the last day it’s there, e.g. “1/31/2027”. The button “Keep recipe” is below it. -->
+    <string name="recipe_removal_note">This recipe will be deleted after %1$s, because other cooks’ recipes use it. Until then, only you see it in the recipe list.</string>
+    <!-- Button below that note. It cancels the deletion. Keep it short, about 20 letters. -->
+    <string name="recipe_keep">Keep recipe</string>
+    <!-- Shown beside a spinner after tapping “Keep recipe”. It takes about a second. -->
+    <string name="recipe_keeping">Keeping the recipe…</string>
+    <!-- Shown when “Keep recipe” didn’t work because of the connection. A “Retry” button is below it. -->
+    <string name="recipe_keep_error_network">Couldn’t reach the server to keep this recipe. Check your internet connection, then retry.</string>
+    <!-- Shown when “Keep recipe” didn’t work because of a problem on the server. A “Retry” button is below it. -->
+    <string name="recipe_keep_error_server">The deletion couldn’t be canceled. Try again in a moment.</string>
+    <!-- Main screen: under the title of one’s own recipe that is waiting to be deleted. %1$s is the last day it’s there, e.g. “1/31/2027”. -->
+    <string name="recipe_list_deleted_after">Will be deleted after %1$s</string>
 
     <!-- Screen-reader amounts: “1 and three quarters” -->
 

@@ -46,12 +46,12 @@ data class LinkChoice(val id: String, val title: String, val makesLoop: Boolean 
 
 /**
  * The [recipes] an ingredient of the recipe [editedId] could link to, in
- * order: all but that recipe itself. A new recipe has no id yet, and nothing
+ * order: all but that recipe itself and the cook's own that are being deleted (RC-54). A new recipe has no id yet, and nothing
  * can link to it, so every recipe can be picked.
  */
 internal fun linkChoices(recipes: List<Recipe>, editedId: String?): List<LinkChoice> {
     val loops = if (editedId == null) emptySet() else recipesMadeFrom(editedId, recipes)
-    return recipes.filter { it.id != editedId }.map { LinkChoice(it.id, it.title, makesLoop = it.id in loops) }
+    return recipes.filter { it.id != editedId && it.removalDate == null }.map { LinkChoice(it.id, it.title, makesLoop = it.id in loops) }
 }
 
 /** The ids of the [recipes] whose ingredient links lead to the recipe [id], directly or through others. */

@@ -55,6 +55,7 @@ import io.github.rayzordragon.recipecatalog.designsystem.LoadingState
 import io.github.rayzordragon.recipecatalog.designsystem.MessageState
 import io.github.rayzordragon.recipecatalog.designsystem.StateAction
 import io.github.rayzordragon.recipecatalog.designsystem.spacing
+import io.github.rayzordragon.recipecatalog.platform.LocalDateFormat
 import org.jetbrains.compose.resources.DrawableResource
 import org.jetbrains.compose.resources.painterResource
 import org.jetbrains.compose.resources.stringResource
@@ -69,6 +70,7 @@ import recipecatalog.app.feature.recipes.generated.resources.ic_dietary_label
 import recipecatalog.app.feature.recipes.generated.resources.ic_settings
 import recipecatalog.app.feature.recipes.generated.resources.new_recipe_open
 import recipecatalog.app.feature.recipes.generated.resources.recipe_list_add_first
+import recipecatalog.app.feature.recipes.generated.resources.recipe_list_deleted_after
 import recipecatalog.app.feature.recipes.generated.resources.recipe_list_empty
 import recipecatalog.app.feature.recipes.generated.resources.recipe_list_empty_signed_out
 import recipecatalog.app.feature.recipes.generated.resources.recipe_list_filter_empty
@@ -94,7 +96,8 @@ import recipecatalog.app.feature.recipes.generated.resources.settings_open
  * recipes that are going away and that one's own are made from (RC-40), which
  * open those through [onOpenOwnRecipe].
  *
- * Pulling the list down refreshes it, also when it's empty (RC-132). Screen
+ * Pulling the list down refreshes it, also when it's empty (RC-132). The
+ * cook's own recipes that are being deleted say until when they're there (RC-54). Screen
  * readers, which can't pull, have a "Refresh recipes" action on the title and
  * on every recipe. A failed refresh is told in a snackbar.
  */
@@ -308,7 +311,19 @@ private fun NoMatches(message: String, onClearFilter: () -> Unit) {
 private fun RecipeList(recipes: List<Recipe>, onRecipeClick: (Recipe) -> Unit, rowModifier: Modifier) {
     LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = MaterialTheme.spacing.floatingButtonClearance)) {
         items(recipes, key = { it.id }) { recipe ->
-            ListItem(modifier = rowModifier.clickable { onRecipeClick(recipe) }, leadingContent = { RecipeThumbnail(recipe) }) {
+            ListItem(
+                modifier = rowModifier.clickable { onRecipeClick(recipe) },
+                leadingContent = { RecipeThumbnail(recipe) },
+                // Only the cook's own: the server leaves other people's out (RC-54).
+                supportingContent = recipe.removalDate?.let { date ->
+                    {
+                        Text(
+                            stringResource(Res.string.recipe_list_deleted_after, LocalDateFormat.current.format(date)),
+                            color = MaterialTheme.colorScheme.error,
+                        )
+                    }
+                },
+            ) {
                 Text(recipe.title)
             }
             HorizontalDivider()

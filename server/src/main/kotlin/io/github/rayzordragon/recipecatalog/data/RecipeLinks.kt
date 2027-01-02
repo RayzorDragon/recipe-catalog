@@ -70,9 +70,32 @@ suspend fun findMissingLinks(recipe: Recipe, exists: suspend (RecipeLink) -> Boo
         }
     }
 
-/** What's wrong with the recipes that [recipe]'s ingredients link to: one that's missing (RC-40, RC-120) or a loop (RC-45). */
+/**
+ * Finds the ingredients of [recipe] that link to a recipe that's going away
+ * (RC-54), which nothing new can link to. The ones in [alreadyLinked], the ids
+ * the stored recipe links to, may stay: the cook can still save other changes.
+ */
+suspend fun findLinksGoingAway(recipe: Recipe, alreadyLinked: Set<String>, isGoingAway: suspend (recipeId: String) -> Boolean): List<FieldError> =
+    recipe.ingredients.mapIndexedNotNull { index, ingredient ->
+        val linkedId = ingredient.recipeId
+        if (linkedId == null || linkedId in alreadyLinked || !isGoingAway(linkedId)) return@mapIndexedNotNull null
+        FieldError(
+            "ingredients[$index].recipeId",
+            FieldErrorCode.LINKED_RECIPE_GOING_AWAY,
+            "The recipe \"${ingredient.name}\" links to is being deleted, so nothing new can use it.",
+        )
+    }
+
+/**
+ * What's wrong with the recipes that [recipe]'s ingredients link to: one
+ * that's missing (RC-40, RC-120), one that's going away (RC-54) or a loop (RC-45).
+ */
 suspend fun RecipeRepository.linkErrors(recipe: Recipe): List<FieldError> =
     findMissingLinks(recipe) { byId(it.recipeId, it.version) != null }
+        .ifEmpty {
+            val alreadyLinked = byId(recipe.id)?.ingredients.orEmpty().mapNotNull { it.recipeId }.toSet()
+            findLinksGoingAway(recipe, alreadyLinked) { byId(it)?.removalDate != null }
+        }
         .ifEmpty { listOfNotNull(findLinkLoop(recipe) { linksOf(it) }) }
 
 /** What the ingredients of the stored recipe [link] names link to, or null if there's no such recipe or version. */

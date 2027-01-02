@@ -17,6 +17,7 @@ import io.ktor.client.request.HttpRequestBuilder
 import io.ktor.client.request.bearerAuth
 import io.ktor.client.request.forms.MultiPartFormDataContent
 import io.ktor.client.request.forms.formData
+import io.ktor.client.request.delete
 import io.ktor.client.request.get
 import io.ktor.client.request.header
 import io.ktor.client.request.parameter
@@ -41,7 +42,8 @@ interface RecipeRepository {
     /**
      * Fetches all recipes, or with a [tag] only those that have it, or with a
      * [dietaryLabel] (a `DietaryLabel.code`, RC-31) only those labeled with it.
-     * The server filters.
+     * The server filters. When signed in, it sends the sign-in token, so the
+     * user's own recipes that are going away are listed too (RC-54).
      *
      * @throws DataException if the server can't be reached or answers with an error.
      */
@@ -120,6 +122,28 @@ interface RecipeRepository {
     suspend fun saveLinkedCopy(recipeId: String, linkedId: String): Recipe
 
     /**
+     * Deletes the signed-in user's recipe [id] (RC-54). Returns null when it's
+     * gone, also when it was before. When other people's recipes use it, it
+     * stays for 30 days and is returned with its [Recipe.removalDate].
+     *
+     * Pass [withNotice] when the user was told it will stay that long: then it
+     * does, even if nobody else uses it by now.
+     *
+     * @throws DataException with [DataError.Unauthorized] when signed out or
+     *   not the owner, or another [DataError] if the server can't be reached or fails.
+     */
+    suspend fun deleteRecipe(id: String, withNotice: Boolean): Recipe?
+
+    /**
+     * Keeps the signed-in user's recipe [id], which was going away, after all
+     * (RC-54). Returns it as stored.
+     *
+     * @throws DataException as [deleteRecipe] does, and with
+     *   [DataError.NotFound] if it's already gone.
+     */
+    suspend fun keepRecipe(id: String): Recipe
+
+    /**
      * Adds a photo to the signed-in user's recipe [recipeId], after the ones it
      * has (RC-50). [altText] describes it for screen readers. Returns the photo
      * as stored.
@@ -178,7 +202,9 @@ class KtorRecipeRepository(
     override val changes: Flow<Unit> = _changes.asSharedFlow()
 
     override suspend fun getRecipes(tag: String?, dietaryLabel: String?): List<Recipe> = runCatchingData {
+        val token = authService.idToken()
         client.get("$apiUrl/recipes") {
+            if (token != null) bearerAuth(token)
             if (tag != null) parameter("tag", tag)
             if (dietaryLabel != null) parameter("label", dietaryLabel)
         }.body()
@@ -242,6 +268,34 @@ class KtorRecipeRepository(
         }.body()
         _changes.tryEmit(Unit)
         changed
+    }
+
+    override suspend fun deleteRecipe(id: String, withNotice: Boolean): Recipe? = runCatchingData {
+        val token = authService.idToken() ?: throw DataException(DataError.Unauthorized)
+        val response = client.delete(apiUrl) {
+            recipeUrl(id)
+            if (withNotice) parameter("notice", true)
+            bearerAuth(token)
+            // 404: an earlier try deleted it after all, or another phone did.
+            expectSuccess = false
+        }
+        val pending: Recipe? = when {
+            response.status == HttpStatusCode.NoContent || response.status == HttpStatusCode.NotFound -> null
+            response.status.isSuccess() -> response.body()
+            else -> throw ResponseException(response, response.bodyAsText())
+        }
+        _changes.tryEmit(Unit)
+        pending
+    }
+
+    override suspend fun keepRecipe(id: String): Recipe = runCatchingData {
+        val token = authService.idToken() ?: throw DataException(DataError.Unauthorized)
+        val kept: Recipe = client.delete(apiUrl) {
+            url { appendEncodedPathSegments("recipes", id.encodeURLParameter(), "removal") }
+            bearerAuth(token)
+        }.body()
+        _changes.tryEmit(Unit)
+        kept
     }
 
     override suspend fun addPhoto(recipeId: String, jpeg: ByteArray, altText: String?, key: String): RecipeImage = runCatchingData {

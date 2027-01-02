@@ -14,8 +14,9 @@ import java.util.UUID
 class FakeRecipeRepository(initial: List<Recipe> = emptyList()) : RecipeRepository {
     private val recipes = LinkedHashMap<String, Recipe>().apply { initial.forEach { put(it.id, it) } }
 
-    override suspend fun all(tag: String?, dietaryLabel: String?) = recipes.values.filter {
-        (tag == null || tag in it.tags) && (dietaryLabel == null || dietaryLabel in it.dietaryLabels)
+    override suspend fun all(tag: String?, dietaryLabel: String?, viewerId: String?) = recipes.values.filter {
+        (tag == null || tag in it.tags) && (dietaryLabel == null || dietaryLabel in it.dietaryLabels) &&
+            (it.id !in removalDates || (viewerId != null && owners[it.id] == viewerId))
     }.map(::withLanguages)
 
     /** The versions of each recipe that later saves replaced (RC-120), oldest first. */
@@ -132,11 +133,18 @@ class FakeRecipeRepository(initial: List<Recipe> = emptyList()) : RecipeReposito
 
     private fun linkingTo(id: String) = recipes.values.filter { recipe -> recipe.ingredients.any { it.recipeId == id } }
 
-    override suspend fun remove(id: String): RemovalResult {
+    override suspend fun remove(id: String, alwaysNotice: Boolean): RemovalResult {
         if (id !in recipes) return RemovalResult.Missing
-        if (linkingTo(id).all { owners[it.id] == owners[id] }) return RemovalResult.Deleted(delete(id))
+        if (!alwaysNotice && id !in removalDates && !usedByOthers(id)) return RemovalResult.Deleted(delete(id))
         return RemovalResult.Pending(removalDates.getOrPut(id) { "2027-01-31" })
     }
+
+    override suspend fun keep(id: String): Boolean {
+        removalDates -= id
+        return id in recipes
+    }
+
+    override suspend fun usedByOthers(id: String) = linkingTo(id).any { owners[it.id] == null || owners[it.id] != owners[id] }
 
     override suspend fun dueRemovals() = due.toList()
 

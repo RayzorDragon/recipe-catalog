@@ -91,6 +91,10 @@ class RecipeFormViewModelTest {
 
         override suspend fun saveLinkedCopy(recipeId: String, linkedId: String): Recipe = error("The form doesn't copy recipes")
 
+        override suspend fun deleteRecipe(id: String, withNotice: Boolean): Recipe? = error("The form doesn't delete recipes")
+
+        override suspend fun keepRecipe(id: String): Recipe = error("The form doesn't delete recipes")
+
         override suspend fun createRecipe(recipe: Recipe, key: SaveKey): Recipe {
             created += recipe
             keys += key
