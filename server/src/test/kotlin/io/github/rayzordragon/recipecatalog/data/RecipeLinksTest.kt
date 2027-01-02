@@ -77,17 +77,25 @@ class RecipeLinksTest {
     }
 
     @Test
-    fun findMissingVersions_someVersionsExist_namesTheOthersIngredients() = runBlocking {
+    fun findMissingLinks_someExist_namesTheOthersIngredients() = runBlocking {
         val ingredients = listOf(
             Ingredient("salt"),
             Ingredient("crust", recipeId = "crust"),
             Ingredient("filling", recipeId = "filling", recipeVersion = 2),
             Ingredient("glaze", recipeId = "glaze", recipeVersion = 9),
+            Ingredient("cream", recipeId = "gone"),
+            Ingredient("more cream", recipeId = "gone", recipeVersion = 1),
         )
+        val existing = setOf(RecipeLink("crust"), RecipeLink("filling"), RecipeLink("filling", 2), RecipeLink("glaze"))
 
-        val errors = findMissingVersions(recipe("pie").copy(ingredients = ingredients)) { it == RecipeLink("filling", 2) }
+        val errors = findMissingLinks(recipe("pie").copy(ingredients = ingredients)) { it in existing }
 
-        assertEquals(listOf("ingredients[3].recipeVersion" to "INVALID_LINKED_VERSION"), errors.map { it.field to it.code })
+        val expected = listOf(
+            "ingredients[3].recipeVersion" to "INVALID_LINKED_VERSION",
+            "ingredients[4].recipeId" to "LINKED_RECIPE_MISSING",
+            "ingredients[5].recipeId" to "LINKED_RECIPE_MISSING",
+        )
+        assertEquals(expected, errors.map { it.field to it.code })
     }
 
     @Test

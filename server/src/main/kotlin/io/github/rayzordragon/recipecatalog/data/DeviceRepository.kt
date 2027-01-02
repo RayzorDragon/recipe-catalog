@@ -27,10 +27,21 @@ interface DeviceRepository {
      * same step, so none is lost if the server stops right after.
      */
     suspend fun claimUpdateNotices(recipeId: String, byEmail: Boolean = false): List<UpdateNotice>
+
+    /**
+     * The recipes that are going away (RC-40) and that nobody was told about
+     * yet, with who to tell: the same people as for [claimUpdateNotices], but
+     * without its hourly limit. They count as told, so each is returned once.
+     * [byEmail] works as it does there.
+     */
+    suspend fun claimRemovalAnnouncements(byEmail: Boolean = false): List<RemovalAnnouncement>
 }
 
+/** That [recipe] goes away after [removalDate], such as `2027-01-31`, for the people in [notices]. */
+data class RemovalAnnouncement(val recipe: RecipeReference, val removalDate: String, val notices: List<UpdateNotice>)
+
 /**
- * One person to tell about an edited recipe.
+ * One person to tell about an edited recipe, or one that's going away.
  *
  * @property recipes their recipes that use it, by title.
  * @property tokens their phones; none for someone who only gets emails.
@@ -63,13 +74,30 @@ class PostgresDeviceRepository(private val dataSource: DataSource) : DeviceRepos
     }
 
     override suspend fun claimUpdateNotices(recipeId: String, byEmail: Boolean): List<UpdateNotice> = dataSource.inTransaction { connection ->
+        connection.notices(CLAIM, recipeId, byEmail, recipeId, recipeId).also { notices ->
+            if (byEmail && notices.isNotEmpty()) connection.titleOf(recipeId)?.let { connection.queueEmails(notices, it) }
+        }
+    }
+
+    override suspend fun claimRemovalAnnouncements(byEmail: Boolean): List<RemovalAnnouncement> = dataSource.inTransaction { connection ->
+        val removals = connection.prepareStatement(CLAIM_REMOVALS).use { statement ->
+            statement.executeQuery().use { rows ->
+                buildList { while (rows.next()) add(RecipeReference(rows.getString("id"), rows.getString("title")) to rows.getString("removal_date")) }
+            }
+        }
+        removals.map { (recipe, date) ->
+            val notices = connection.notices(AFFECTED_BY_REMOVAL, recipe.id, byEmail, recipe.id)
+            if (byEmail) connection.queueEmails(notices, recipe.title, removalDate = date)
+            RemovalAnnouncement(recipe, date, notices)
+        }
+    }
+
+    /** The people [sql] finds, with their recipes and phones. */
+    private fun Connection.notices(sql: String, vararg parameters: Any): List<UpdateNotice> {
         val recipes = LinkedHashMap<String, LinkedHashSet<RecipeReference>>()
         val tokens = HashMap<String, LinkedHashSet<String>>()
-        connection.prepareStatement(CLAIM).use { statement ->
-            statement.setString(1, recipeId)
-            statement.setBoolean(2, byEmail)
-            statement.setString(3, recipeId)
-            statement.setString(4, recipeId)
+        prepareStatement(sql).use { statement ->
+            parameters.forEachIndexed { index, value -> statement.setObject(index + 1, value) }
             statement.executeQuery().use { rows ->
                 while (rows.next()) {
                     val userId = rows.getString("user_id")
@@ -79,22 +107,22 @@ class PostgresDeviceRepository(private val dataSource: DataSource) : DeviceRepos
                 }
             }
         }
-        if (byEmail && recipes.isNotEmpty()) connection.queueEmails(recipeId, recipes)
-        recipes.map { (userId, theirs) -> UpdateNotice(userId, theirs.toList(), tokens.getValue(userId).toList()) }
+        return recipes.map { (userId, theirs) -> UpdateNotice(userId, theirs.toList(), tokens.getValue(userId).toList()) }
     }
 
-    /** Queues an email for each user in [recipes] who gets them, about the edited recipe [editedId]. */
-    private fun Connection.queueEmails(editedId: String, recipes: Map<String, Set<RecipeReference>>) {
-        val title = prepareStatement("SELECT title FROM recipes WHERE id = ?").use {
-            it.setString(1, editedId)
-            it.executeQuery().use { rows -> if (rows.next()) rows.getString(1) else return }
-        }
+    private fun Connection.titleOf(recipeId: String): String? = prepareStatement("SELECT title FROM recipes WHERE id = ?").use {
+        it.setString(1, recipeId)
+        it.executeQuery().use { rows -> if (rows.next()) rows.getString(1) else null }
+    }
+
+    /** Queues an email for each person in [notices] who gets them, about the recipe [title]: edited, or going away after [removalDate]. */
+    private fun Connection.queueEmails(notices: List<UpdateNotice>, title: String, removalDate: String? = null) {
         // FOR SHARE: someone unsubscribing right now is either left out or has this email dropped too.
         val byEmail = prepareStatement("SELECT user_id FROM email_settings WHERE recipe_updates AND user_id = ANY (?) FOR SHARE").use {
-            it.setArray(1, createArrayOf("text", recipes.keys.toTypedArray()))
+            it.setArray(1, createArrayOf("text", notices.map { notice -> notice.userId }.toTypedArray()))
             it.executeQuery().use { rows -> buildList { while (rows.next()) add(rows.getString(1)) } }
         }
-        byEmail.forEach { queueRecipeUpdate(it, RecipeUpdateContent(title, recipes.getValue(it).toList())) }
+        notices.filter { it.userId in byEmail }.forEach { queueRecipeUpdate(it.userId, RecipeUpdateContent(title, it.recipes, removalDate)) }
     }
 
     private companion object {
@@ -109,15 +137,18 @@ class PostgresDeviceRepository(private val dataSource: DataSource) : DeviceRepos
             )
         """
 
+        /** Recipes that link to one, whose owners are someone else and get notifications. Takes its id, whether emails count, and its id again. */
+        const val AFFECTED = """
+            SELECT r.owner_id AS user_id, r.id, r.title
+            FROM recipes r
+            WHERE EXISTS (SELECT 1 FROM recipe_ingredients i WHERE i.recipe_id = r.id AND i.linked_recipe_id = ?)
+              AND (r.owner_id IN (SELECT user_id FROM user_devices)
+                OR (? AND r.owner_id IN (SELECT user_id FROM email_settings WHERE recipe_updates)))
+              AND r.owner_id IS DISTINCT FROM (SELECT owner_id FROM recipes WHERE id = ?)
+        """
+
         const val CLAIM = """
-            WITH affected AS (
-                SELECT r.owner_id AS user_id, r.id, r.title
-                FROM recipes r
-                WHERE EXISTS (SELECT 1 FROM recipe_ingredients i WHERE i.recipe_id = r.id AND i.linked_recipe_id = ?)
-                  AND (r.owner_id IN (SELECT user_id FROM user_devices)
-                    OR (? AND r.owner_id IN (SELECT user_id FROM email_settings WHERE recipe_updates)))
-                  AND r.owner_id IS DISTINCT FROM (SELECT owner_id FROM recipes WHERE id = ?)
-            ), claimed AS (
+            WITH affected AS ($AFFECTED), claimed AS (
                 INSERT INTO recipe_update_notices AS notice (recipe_id, user_id, sent_at)
                 SELECT DISTINCT ?, user_id, now() FROM affected
                 ON CONFLICT (recipe_id, user_id) DO UPDATE SET sent_at = now()
@@ -126,6 +157,19 @@ class PostgresDeviceRepository(private val dataSource: DataSource) : DeviceRepos
             )
             SELECT a.user_id, a.id, a.title, d.token
             FROM affected a JOIN claimed USING (user_id) LEFT JOIN user_devices d USING (user_id)
+            ORDER BY a.user_id, a.title, a.id, d.registered_at, d.token
+        """
+
+        const val CLAIM_REMOVALS = """
+            UPDATE recipe_removals x SET announced = true
+            FROM recipes r
+            WHERE r.id = x.recipe_id AND NOT x.announced
+            RETURNING r.id, r.title, x.removal_date::text AS removal_date
+        """
+
+        const val AFFECTED_BY_REMOVAL = """
+            SELECT a.user_id, a.id, a.title, d.token
+            FROM ($AFFECTED) a LEFT JOIN user_devices d USING (user_id)
             ORDER BY a.user_id, a.title, a.id, d.registered_at, d.token
         """
     }

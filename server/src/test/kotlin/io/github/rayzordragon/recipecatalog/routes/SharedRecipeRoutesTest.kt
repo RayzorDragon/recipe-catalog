@@ -59,6 +59,19 @@ class SharedRecipeRoutesTest {
     }
 
     @Test
+    fun getSharedRecipe_ingredientsRecipeIsGoingAway_saysUntilWhen() {
+        val crust = Ingredient("pie crust", recipeId = "crust")
+        val recipes = FakeRecipeRepository(listOf(pie.copy(ingredients = listOf(crust)))).apply { removalDates["crust"] = "2027-01-31" }
+
+        testApplication {
+            application { module(recipes, FakeUserRepository(), FakeDeviceRepository()) }
+            val page = client.get("/r/pie").bodyAsText()
+
+            assertContains(page, "pie crust</a> <span class=\"small\">Unavailable after January 31, 2027</span>")
+        }
+    }
+
+    @Test
     fun getSharedRecipe_unknownId_saysItIsNoLongerAvailable() = testApp(pie) { client ->
         val response = client.get("/r/deleted")
 

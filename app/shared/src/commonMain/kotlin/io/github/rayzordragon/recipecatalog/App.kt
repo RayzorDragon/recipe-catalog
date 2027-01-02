@@ -24,7 +24,9 @@ import io.github.rayzordragon.recipecatalog.designsystem.SystemBarsAppearance
 import io.github.rayzordragon.recipecatalog.navigation.AppNavigation
 import io.github.rayzordragon.recipecatalog.platform.AppLanguage
 import io.github.rayzordragon.recipecatalog.platform.AuthService
+import io.github.rayzordragon.recipecatalog.platform.DateFormat
 import io.github.rayzordragon.recipecatalog.platform.LanguageNames
+import io.github.rayzordragon.recipecatalog.platform.LocalDateFormat
 import io.github.rayzordragon.recipecatalog.platform.LocalNumberFormat
 import io.github.rayzordragon.recipecatalog.platform.NumberFormat
 import io.github.rayzordragon.recipecatalog.platform.PushNotifications
@@ -74,6 +76,7 @@ fun appModules(
  * @param languageNames the platform's names for languages (RC-108).
  * @param appLanguage the platform's setting for the app's language (RC-66), created once per process.
  * @param numberFormat how the phone writes decimals (RC-67).
+ * @param dateFormat how the phone writes dates (RC-40).
  * @param push the phone's notifications (RC-41), created once per process.
  * @param shareService the phone's share sheet, for links to recipes (RC-44).
  */
@@ -86,6 +89,7 @@ fun App(
     languageNames: LanguageNames,
     appLanguage: AppLanguage,
     numberFormat: NumberFormat,
+    dateFormat: DateFormat,
     push: PushNotifications,
     shareService: ShareService,
 ) {
@@ -102,7 +106,9 @@ fun App(
         val darkTheme = isDarkTheme(themeMode ?: ThemeMode.SYSTEM, systemDark = isSystemInDarkTheme())
         themeMode?.let { SystemBarsAppearance(darkTheme = darkTheme, followSystem = it == ThemeMode.SYSTEM) }
         AppContent(darkTheme, themeKnown = themeMode != null && matchWallpaper != null, matchWallpaper = matchWallpaper == true) {
-            CompositionLocalProvider(LocalNumberFormat provides numberFormat) { AppNavigation(push.recipeToOpen) }
+            CompositionLocalProvider(LocalNumberFormat provides numberFormat, LocalDateFormat provides dateFormat) {
+                AppNavigation(push.recipeToOpen)
+            }
         }
     }
 }

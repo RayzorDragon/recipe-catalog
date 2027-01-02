@@ -1,9 +1,11 @@
 package io.github.rayzordragon.recipecatalog.recipes
 
 import kotlinx.coroutines.flow.MutableSharedFlow
+import io.github.rayzordragon.recipecatalog.Ingredient
 import io.github.rayzordragon.recipecatalog.Recipe
 import io.github.rayzordragon.recipecatalog.RecipeImageArrangement
 import io.github.rayzordragon.recipecatalog.RecipeImage
+import io.github.rayzordragon.recipecatalog.RemovalNotice
 import io.github.rayzordragon.recipecatalog.SaveKey
 import io.github.rayzordragon.recipecatalog.TranslatedRecipe
 import io.github.rayzordragon.recipecatalog.data.DataError
@@ -67,6 +69,17 @@ class RecipeDetailViewModelTest {
         override suspend fun copyRecipe(id: String, key: SaveKey): Recipe {
             copyKeys += key
             return copy(id)
+        }
+
+        override suspend fun getRemovalNotices(): List<RemovalNotice> = error("The detail doesn't load notices")
+
+        /** The linked recipes that copies were asked for. */
+        val linkedCopies = mutableListOf<String>()
+        var linkedCopy: suspend (recipeId: String) -> Recipe = { error("No linked copy set up") }
+
+        override suspend fun saveLinkedCopy(recipeId: String, linkedId: String): Recipe {
+            linkedCopies += linkedId
+            return linkedCopy(recipeId)
         }
 
         override suspend fun createRecipe(recipe: Recipe, key: SaveKey): Recipe = error("The detail doesn't create recipes")
@@ -586,5 +599,64 @@ class RecipeDetailViewModelTest {
         viewModel.share()
 
         assertEquals(emptyList(), shareService.shared)
+    }
+
+    // Linked recipes that are going away (RC-40).
+
+    private val tart = Recipe(
+        "tart",
+        "Fruit Tart",
+        ingredients = listOf(Ingredient("cream", recipeId = "cream", linkedRemovalDate = "2027-01-31")),
+        canEdit = true,
+    )
+    private val tartWithCopy = tart.copy(ingredients = listOf(Ingredient("cream", recipeId = "my-cream")), version = 2)
+
+    private val RecipeDetailViewModel.success get() = uiState.value as RecipeDetailUiState.Success
+
+    @Test
+    fun saveLinkedCopy_ownRecipe_linksToTheCopy() = runTest(dispatcher) {
+        val repository = FakeRepository { tart }.apply { linkedCopy = { tartWithCopy } }
+        val viewModel = viewModel("tart", repository)
+        advanceUntilIdle()
+
+        viewModel.saveLinkedCopy("cream")
+        val meanwhile = viewModel.success.linkedCopy
+        viewModel.saveLinkedCopy("cream")
+        advanceUntilIdle()
+
+        assertEquals(LinkedCopyState("cream"), meanwhile)
+        assertEquals(listOf("cream"), repository.linkedCopies)
+        assertEquals(tartWithCopy, viewModel.success.recipe)
+        assertNull(viewModel.success.linkedCopy)
+    }
+
+    @Test
+    fun saveLinkedCopy_serverNotReached_saysSoAndCanBeTriedAgain() = runTest(dispatcher) {
+        val repository = FakeRepository { tart }.apply { linkedCopy = { throw DataException(DataError.Network) } }
+        val viewModel = viewModel("tart", repository)
+        advanceUntilIdle()
+
+        viewModel.saveLinkedCopy("cream")
+        advanceUntilIdle()
+        val failed = viewModel.success
+        repository.linkedCopy = { tartWithCopy }
+        viewModel.saveLinkedCopy("cream")
+        advanceUntilIdle()
+
+        assertEquals(LinkedCopyState("cream", DataError.Network), failed.linkedCopy)
+        assertEquals(tart, failed.recipe)
+        assertEquals(tartWithCopy, viewModel.success.recipe)
+    }
+
+    @Test
+    fun saveLinkedCopy_anothersRecipe_doesNothing() = runTest(dispatcher) {
+        val repository = FakeRepository { tart.copy(canEdit = false) }
+        val viewModel = viewModel("tart", repository)
+        advanceUntilIdle()
+
+        viewModel.saveLinkedCopy("cream")
+        advanceUntilIdle()
+
+        assertEquals(emptyList(), repository.linkedCopies)
     }
 }

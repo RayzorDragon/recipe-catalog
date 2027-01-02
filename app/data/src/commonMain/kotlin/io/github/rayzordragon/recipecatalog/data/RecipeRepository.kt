@@ -4,6 +4,7 @@ import io.github.rayzordragon.recipecatalog.API_V1_PATH
 import io.github.rayzordragon.recipecatalog.Recipe
 import io.github.rayzordragon.recipecatalog.RecipeImage
 import io.github.rayzordragon.recipecatalog.RecipeImageArrangement
+import io.github.rayzordragon.recipecatalog.RemovalNotice
 import io.github.rayzordragon.recipecatalog.SaveKey
 import io.github.rayzordragon.recipecatalog.TranslatedRecipe
 import io.github.rayzordragon.recipecatalog.platform.AuthService
@@ -98,6 +99,25 @@ interface RecipeRepository {
      *   [DataError] if the server can't be reached or fails.
      */
     suspend fun copyRecipe(id: String, key: SaveKey): Recipe
+
+    /**
+     * The other cooks' recipes that are going away and that the signed-in
+     * user's recipes are made from (RC-40), the first to go first.
+     *
+     * @throws DataException with [DataError.Unauthorized] when signed out, or
+     *   another [DataError] if the server can't be reached or fails.
+     */
+    suspend fun getRemovalNotices(): List<RemovalNotice>
+
+    /**
+     * Gives the signed-in user their own copy of recipe [linkedId], which is
+     * going away, and has their recipe [recipeId] use the copy instead
+     * (RC-40). Returns [recipeId] as stored. Calling it again after a failure
+     * never makes a second copy.
+     *
+     * @throws DataException as [copyRecipe] does.
+     */
+    suspend fun saveLinkedCopy(recipeId: String, linkedId: String): Recipe
 
     /**
      * Adds a photo to the signed-in user's recipe [recipeId], after the ones it
@@ -207,6 +227,21 @@ class KtorRecipeRepository(
         }.body()
         _changes.tryEmit(Unit)
         copy
+    }
+
+    override suspend fun getRemovalNotices(): List<RemovalNotice> = runCatchingData {
+        val token = authService.idToken() ?: throw DataException(DataError.Unauthorized)
+        client.get("$apiUrl/me/removal-notices") { bearerAuth(token) }.body()
+    }
+
+    override suspend fun saveLinkedCopy(recipeId: String, linkedId: String): Recipe = runCatchingData {
+        val token = authService.idToken() ?: throw DataException(DataError.Unauthorized)
+        val changed: Recipe = client.post(apiUrl) {
+            url { appendEncodedPathSegments("recipes", recipeId.encodeURLParameter(), "links", linkedId.encodeURLParameter(), "copy") }
+            bearerAuth(token)
+        }.body()
+        _changes.tryEmit(Unit)
+        changed
     }
 
     override suspend fun addPhoto(recipeId: String, jpeg: ByteArray, altText: String?, key: String): RecipeImage = runCatchingData {

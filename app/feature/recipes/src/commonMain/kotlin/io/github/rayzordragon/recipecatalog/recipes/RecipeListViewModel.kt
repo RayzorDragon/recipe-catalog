@@ -3,6 +3,7 @@ package io.github.rayzordragon.recipecatalog.recipes
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import io.github.rayzordragon.recipecatalog.Recipe
+import io.github.rayzordragon.recipecatalog.RemovalNotice
 import io.github.rayzordragon.recipecatalog.data.DataError
 import io.github.rayzordragon.recipecatalog.data.DataException
 import io.github.rayzordragon.recipecatalog.data.DraftRepository
@@ -60,17 +61,21 @@ data class RecipeFilters(
  * are the signed-in user's unsaved forms, offered to open or discard
  * whatever the list's own state (RC-53 AC2). [filters] stay on screen too, so
  * a filter that fails to load can be turned off or changed (RC-134); they're
- * empty until the unfiltered list has loaded once.
+ * empty until the unfiltered list has loaded once. [removalNotices] tell the
+ * signed-in user about recipes that are going away and that theirs are made
+ * from (RC-40), also in every state.
  */
 sealed interface RecipeListUiState {
     val canCreateRecipe: Boolean
     val unsavedDrafts: List<UnsavedDraft>
     val filters: RecipeFilters
+    val removalNotices: List<RemovalNotice>
 
     data class Loading(
         override val canCreateRecipe: Boolean = false,
         override val unsavedDrafts: List<UnsavedDraft> = emptyList(),
         override val filters: RecipeFilters = RecipeFilters(),
+        override val removalNotices: List<RemovalNotice> = emptyList(),
     ) : RecipeListUiState
 
     /**
@@ -100,6 +105,7 @@ sealed interface RecipeListUiState {
         val selectedLabel: String? = null,
         val isRefreshing: Boolean = false,
         val refreshError: DataError? = null,
+        override val removalNotices: List<RemovalNotice> = emptyList(),
     ) : RecipeListUiState {
         override val filters: RecipeFilters get() = RecipeFilters(tags, selectedTag, dietaryLabels, selectedLabel)
     }
@@ -113,6 +119,7 @@ sealed interface RecipeListUiState {
         override val canCreateRecipe: Boolean = false,
         override val unsavedDrafts: List<UnsavedDraft> = emptyList(),
         override val filters: RecipeFilters = RecipeFilters(),
+        override val removalNotices: List<RemovalNotice> = emptyList(),
     ) : RecipeListUiState
 }
 
@@ -123,7 +130,9 @@ sealed interface RecipeListUiState {
  * dietary label ([selectLabel]), one at a time, asks the server for the
  * matching recipes; the tags and labels to pick from come from the
  * unfiltered list. Follows [authService] to offer "New recipe" only to
- * signed-in users, and to list that user's unsaved [drafts] (RC-53).
+ * signed-in users, and to list that user's unsaved [drafts] (RC-53) and the
+ * recipes going away that theirs are made from (RC-40). Those load with the
+ * list; when they fail to, it keeps the ones it has and says nothing.
  *
  * The user can [refresh] the list, and it reloads by itself when they come
  * back to it after a while ([reloadIfStale]); if either fails, the recipes
@@ -141,6 +150,8 @@ class RecipeListViewModel(
     private val userId = MutableStateFlow(authService.currentUser()?.id)
     private val signedIn get() = userId.value != null
     private var unsaved: List<UnsavedDraft> = emptyList()
+    private var removalNotices: List<RemovalNotice> = emptyList()
+    private var noticesJob: Job? = null
 
     private val _uiState = MutableStateFlow<RecipeListUiState>(RecipeListUiState.Loading(signedIn))
     val uiState: StateFlow<RecipeListUiState> = _uiState.asStateFlow()
@@ -165,7 +176,19 @@ class RecipeListViewModel(
 
     init {
         load()
-        viewModelScope.launch { repository.changes.collect { fetch() } }
+        viewModelScope.launch {
+            repository.changes.collect {
+                fetch()
+                loadRemovalNotices()
+            }
+        }
+        viewModelScope.launch {
+            userId.collect {
+                // Someone else's now, if anyone's.
+                showRemovalNotices(emptyList())
+                loadRemovalNotices()
+            }
+        }
         viewModelScope.launch {
             userId.flatMapLatest { id -> if (id == null) flowOf(emptyList()) else drafts.drafts(id) }.collect { list ->
                 unsaved = list.map { UnsavedDraft(it.recipeId, it.title) }
@@ -180,8 +203,35 @@ class RecipeListViewModel(
 
     /** Loads the recipes again with the current filter, for example from a retry button. */
     fun load() {
-        _uiState.value = RecipeListUiState.Loading(signedIn, unsaved, currentFilters())
+        _uiState.value = RecipeListUiState.Loading(signedIn, unsaved, currentFilters(), removalNotices)
         fetch()
+        loadRemovalNotices()
+    }
+
+    /** Asks the server for the signed-in user's [removalNotices], if anyone is signed in. */
+    private fun loadRemovalNotices() {
+        noticesJob?.cancel()
+        if (!signedIn) return
+        noticesJob = viewModelScope.launch {
+            try {
+                showRemovalNotices(repository.getRemovalNotices())
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: DataException) {
+                // The next load asks again. The recipe itself says it too, and "Recipe updates" if they're on.
+            }
+        }
+    }
+
+    private fun showRemovalNotices(notices: List<RemovalNotice>) {
+        removalNotices = notices
+        _uiState.update {
+            when (it) {
+                is RecipeListUiState.Loading -> it.copy(removalNotices = notices)
+                is RecipeListUiState.Success -> it.copy(removalNotices = notices)
+                is RecipeListUiState.Error -> it.copy(removalNotices = notices)
+            }
+        }
     }
 
     /**
@@ -194,6 +244,7 @@ class RecipeListViewModel(
         if (current.isFiltering || current.isRefreshing) return
         _uiState.value = current.copy(isRefreshing = true, refreshError = null)
         fetch { error -> updateList { it.copy(isRefreshing = false, refreshError = error) } }
+        loadRemovalNotices()
     }
 
     /** The user has been told about the failed refresh. */
@@ -210,6 +261,7 @@ class RecipeListViewModel(
         // Less than nothing: the phone's clock was set back, so the age is unknown.
         if (age < STALE_AFTER && age >= Duration.ZERO) return
         fetch(onFailure = {})
+        loadRemovalNotices()
     }
 
     private fun updateList(change: (RecipeListUiState.Success) -> RecipeListUiState.Success) {
@@ -233,7 +285,7 @@ class RecipeListViewModel(
         _uiState.value = if (current is RecipeListUiState.Success) {
             current.copy(selectedTag = tag, selectedLabel = label, isFiltering = true, isRefreshing = false, refreshError = null)
         } else {
-            RecipeListUiState.Loading(signedIn, unsaved, currentFilters())
+            RecipeListUiState.Loading(signedIn, unsaved, currentFilters(), removalNotices)
         }
         fetch()
     }
@@ -274,6 +326,7 @@ class RecipeListViewModel(
                     unsavedDrafts = unsaved,
                     dietaryLabels = filters.dietaryLabels,
                     selectedLabel = filters.selectedLabel,
+                    removalNotices = removalNotices,
                 )
             } catch (e: CancellationException) {
                 throw e
@@ -286,7 +339,7 @@ class RecipeListViewModel(
     }
 
     private fun showError(error: DataError) {
-        _uiState.value = RecipeListUiState.Error(error, signedIn, unsaved, currentFilters())
+        _uiState.value = RecipeListUiState.Error(error, signedIn, unsaved, currentFilters(), removalNotices)
     }
 }
 

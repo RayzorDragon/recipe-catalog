@@ -33,7 +33,7 @@ class AndroidNumberFormat(private val phoneLocale: () -> Locale) : NumberFormat 
         Locale.Builder().setLocale(phoneLocale()).setUnicodeLocaleKeyword("nu", "latn").build()
 }
 
-private fun firstPhoneLocale(context: Context): Locale {
+internal fun firstPhoneLocale(context: Context): Locale {
     // From Android 13 the app's language can replace the phone's in every Configuration.
     val locales = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
         context.getSystemService(LocaleManager::class.java).systemLocales

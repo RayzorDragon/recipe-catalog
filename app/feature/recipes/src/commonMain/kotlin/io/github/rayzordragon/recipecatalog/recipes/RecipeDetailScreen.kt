@@ -79,7 +79,8 @@ import recipecatalog.app.feature.recipes.generated.resources.step_number
  * [onEdit] opens the form; its button shows only when [Recipe.canEdit] (RC-46).
  * [onShare] opens the share sheet with a link to it; its button shows for the latest version (RC-44).
  * [translation] is for reading it in one's own language (RC-76), and [copy]
- * for making one's own copy of someone else's recipe (RC-43).
+ * for making one's own copy of someone else's recipe (RC-43). [onSaveLinkedCopy]
+ * does so for a linked recipe that's going away, on one's own recipe (RC-40).
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -94,6 +95,7 @@ fun RecipeDetailScreen(
     onShare: () -> Unit = {},
     translation: TranslationCallbacks = TranslationCallbacks(),
     copy: CopyCallbacks = CopyCallbacks(),
+    onSaveLinkedCopy: (linkedId: String) -> Unit = {},
 ) {
     Scaffold(
         topBar = {
@@ -120,7 +122,7 @@ fun RecipeDetailScreen(
             when (uiState) {
                 RecipeDetailUiState.Loading -> LoadingState(stringResource(Res.string.recipe_detail_loading))
                 is RecipeDetailUiState.Error -> LoadError(uiState.error, LoadSubject.Recipe, onRetry)
-                is RecipeDetailUiState.Success -> RecipeContent(uiState, maxPhotoHeight = halfHeight, onScale, onOpenRecipe, onOpenVersion, translation, copy)
+                is RecipeDetailUiState.Success -> RecipeContent(uiState, maxPhotoHeight = halfHeight, onScale, onOpenRecipe, onOpenVersion, translation, copy, onSaveLinkedCopy)
             }
         }
     }
@@ -146,13 +148,14 @@ private fun RecipeContent(
     onOpenVersion: (recipeId: String, version: Int) -> Unit,
     translation: TranslationCallbacks,
     copy: CopyCallbacks,
+    onSaveLinkedCopy: (linkedId: String) -> Unit,
 ) {
     val recipe = state.shown
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
         if (recipe.images.isNotEmpty()) {
             PhotoGallery(recipe.images, recipe.title, maxPhotoHeight, Modifier.padding(bottom = MaterialTheme.spacing.small))
         }
-        RecipeText(state, onScale, onOpenRecipe, onOpenVersion, translation, copy)
+        RecipeText(state, onScale, onOpenRecipe, onOpenVersion, translation, copy, onSaveLinkedCopy)
     }
 }
 
@@ -165,6 +168,7 @@ private fun RecipeText(
     onOpenVersion: (recipeId: String, version: Int) -> Unit,
     translation: TranslationCallbacks,
     copy: CopyCallbacks,
+    onSaveLinkedCopy: (linkedId: String) -> Unit,
 ) {
     val recipe = state.shown
     val language = state.shownLanguage
@@ -260,7 +264,10 @@ private fun RecipeText(
                     Modifier.padding(vertical = MaterialTheme.spacing.extraSmall),
                     onOpenRecipe = linkedId?.let { { if (linkedVersion == null) onOpenRecipe(it) else onOpenVersion(it, linkedVersion) } },
                 )
-                if (linkedId != null) IngredientVersion(ingredient, onOpenNewest = { onOpenRecipe(linkedId) })
+                if (linkedId != null) {
+                    IngredientVersion(ingredient, onOpenNewest = { onOpenRecipe(linkedId) })
+                    LinkedRemoval(ingredient, state.linkedCopy, onSaveCopy = { onSaveLinkedCopy(linkedId) }.takeIf { recipe.canEdit })
+                }
             }
             Spacer(Modifier.height(MaterialTheme.spacing.medium))
         }

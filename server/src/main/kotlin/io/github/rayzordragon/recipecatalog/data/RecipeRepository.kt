@@ -9,6 +9,7 @@ import io.github.rayzordragon.recipecatalog.RecipeImage
 import io.github.rayzordragon.recipecatalog.RecipeImageArrangement
 import io.github.rayzordragon.recipecatalog.RecipeReference
 import io.github.rayzordragon.recipecatalog.RecipeSource
+import io.github.rayzordragon.recipecatalog.RemovalNotice
 import io.github.rayzordragon.recipecatalog.SaveKey
 import io.github.rayzordragon.recipecatalog.YieldParts
 import io.github.rayzordragon.recipecatalog.inAllergenOrder
@@ -40,6 +41,7 @@ import org.jetbrains.exposed.v1.jdbc.select
 import org.jetbrains.exposed.v1.jdbc.selectAll
 import org.jetbrains.exposed.v1.jdbc.transactions.TransactionManager
 import org.jetbrains.exposed.v1.jdbc.transactions.transaction
+import org.jetbrains.exposed.v1.jdbc.update
 import org.jetbrains.exposed.v1.jdbc.upsert
 import org.jetbrains.exposed.v1.json.jsonb
 import java.util.UUID
@@ -80,7 +82,7 @@ interface RecipeRepository {
      * An ingredient's [Ingredient.recipeId] must name a recipe that exists, or
      * the save fails and nothing is written. Self-links and loops aren't
      * checked here, nor whether the recipe has its [Ingredient.recipeVersion]:
-     * the routes do that ([findLinkLoop], [findMissingVersions]). The same goes for [Recipe.relatedRecipes], which
+     * the routes do that ([linkErrors]). The same goes for [Recipe.relatedRecipes], which
      * also can't have the recipe itself or a recipe twice (RC-117); only their
      * ids are stored.
      *
@@ -112,8 +114,10 @@ interface RecipeRepository {
      *
      * Returns the copy's id, or null if there's no recipe [id]. When [key] has
      * already added a recipe for [ownerId], this is a retry and returns that one.
+     *
+     * With a [version], the copy is of that version (RC-120), or null if there's none.
      */
-    suspend fun copy(id: String, ownerId: String, key: SaveKey?): String?
+    suspend fun copy(id: String, ownerId: String, key: SaveKey?, version: Int? = null): String?
 
     /** The id of the recipe that the form [key] added for [ownerId], or null if it hasn't added one. */
     suspend fun createdId(ownerId: String, key: SaveKey): String?
@@ -165,6 +169,46 @@ interface RecipeRepository {
      * Null if there's no such recipe.
      */
     suspend fun arrangeImages(id: String, arrangement: RecipeImageArrangement): ArrangedImages?
+
+    /**
+     * Removes recipe [id] for its owner (RC-40). When only their own recipes
+     * link to it, or none, it's deleted at once. When someone else's does, it
+     * stays for [REMOVAL_NOTICE_DAYS] days, with [Recipe.removalDate] set;
+     * removing it again doesn't move that date.
+     *
+     * Deleting turns every ingredient linked to it into a plain one, in kept
+     * versions of recipes too: its name, amount and note stay, and the linked
+     * recipe's allergens become its own, so none goes unmentioned.
+     */
+    suspend fun remove(id: String): RemovalResult
+
+    /** The recipes whose [Recipe.removalDate] has passed everywhere on earth. */
+    suspend fun dueRemovals(): List<String>
+
+    /**
+     * Deletes recipe [id] like [remove], if it's one of [dueRemovals]. Returns
+     * the ids of its photos, whose files are up to the caller, or null when it
+     * isn't due or is already gone: of two calls at once, one deletes it.
+     */
+    suspend fun deleteDue(id: String): List<String>?
+
+    /** The other people's recipes that are going away and that [userId]'s recipes link to now, the first to go first. */
+    suspend fun removalNotices(userId: String): List<RemovalNotice>
+}
+
+/** How long a recipe stays after its owner removed it, when other people's recipes link to it. */
+const val REMOVAL_NOTICE_DAYS = 30
+
+/** What [RecipeRepository.remove] did. */
+sealed interface RemovalResult {
+    /** It's gone. Deleting the files of its photos, [imageIds], is up to the caller. */
+    data class Deleted(val imageIds: List<String>) : RemovalResult
+
+    /** Other people's recipes link to it, so it stays until the end of [removalDate], such as `2027-01-31`. */
+    data class Pending(val removalDate: String) : RemovalResult
+
+    /** There's no such recipe. */
+    data object Missing : RemovalResult
 }
 
 /** What [RecipeRepository.addImage] did. */
@@ -237,7 +281,8 @@ private object IngredientsTable : Table("recipe_ingredients") {
 
 /**
  * The `recipe_versions` table, created by the V26 migration: every version of a
- * recipe but the latest, as [Recipe] JSON. Rows are only ever added.
+ * recipe but the latest, as [Recipe] JSON. Rows are only ever added, and change
+ * only when a recipe they link to is deleted (RC-40).
  */
 private object VersionsTable : Table("recipe_versions") {
     val recipeId = text("recipe_id")
@@ -343,6 +388,7 @@ class PostgresRecipeRepository(dataSource: DataSource) : RecipeRepository {
         val usedIn = usedInByRecipe()
         val translationLanguages = translationLanguagesByRecipe()
         val images = imagesByRecipe()
+        val removalDates = removalDates()
         val rows = RecipesTable.selectAll()
         if (tag != null) {
             rows.andWhere { RecipesTable.id inSubQuery TagsTable.select(TagsTable.recipeId).where { TagsTable.tag eq tag } }
@@ -362,7 +408,7 @@ class PostgresRecipeRepository(dataSource: DataSource) : RecipeRepository {
                     usedIn[id].orEmpty(),
                     translationLanguages[id].orEmpty(),
                     images[id].orEmpty(),
-                )
+                ).copy(removalDate = removalDates[id])
             }
     }
 
@@ -387,18 +433,20 @@ class PostgresRecipeRepository(dataSource: DataSource) : RecipeRepository {
             ?: return null
         val allergens = allergensByLink(latest.id, version)
         val latestVersions = latestVersions(kept.ingredients)
+        val removalDates = removalDates()
         val related = kept.relatedRecipes.map { it.id }
         val titles = RecipesTable.select(RecipesTable.id, RecipesTable.title)
             .where { RecipesTable.id inList related }
             .associate { it[RecipesTable.id] to it[RecipesTable.title] }
         return kept.copy(
-            ingredients = kept.ingredients.map { it.withLinkInfo(allergens, latestVersions) },
+            ingredients = kept.ingredients.map { it.withLinkInfo(allergens, latestVersions, removalDates) },
             relatedRecipes = related.mapNotNull { id -> titles[id]?.let { RecipeReference(id, it) } },
             usedIn = latest.usedIn,
             images = latest.images,
             ownerName = latest.ownerName,
             adaptedFrom = latest.adaptedFrom,
             newerVersion = latest.version,
+            removalDate = latest.removalDate,
         )
     }
 
@@ -410,12 +458,13 @@ class PostgresRecipeRepository(dataSource: DataSource) : RecipeRepository {
             it[version] = stored.version
             // Only what was saved: the rest is worked out, or stored apart, when it's read.
             it[content] = stored.copy(
-                ingredients = stored.ingredients.map { line -> line.copy(linkedAllergens = emptyList(), newerRecipeVersion = null) },
+                ingredients = stored.ingredients.map { line -> line.copy(linkedAllergens = emptyList(), newerRecipeVersion = null, linkedRemovalDate = null) },
                 usedIn = emptyList(),
                 images = emptyList(),
                 translationLanguages = emptyList(),
                 ownerName = null,
                 adaptedFrom = null,
+                removalDate = null,
             )
         }
     }
@@ -435,7 +484,7 @@ class PostgresRecipeRepository(dataSource: DataSource) : RecipeRepository {
                     usedInByRecipe(id)[id].orEmpty(),
                     translationLanguagesByRecipe(id)[id].orEmpty(),
                     imagesByRecipe(id)[id].orEmpty(),
-                ).copy(ownerName = row[RecipesTable.ownerId]?.let(::displayNameOf), adaptedFrom = row.adaptedFrom())
+                ).copy(ownerName = row[RecipesTable.ownerId]?.let(::displayNameOf), adaptedFrom = row.adaptedFrom(), removalDate = removalDates()[id])
             }
 
     /** What this row's recipe was copied from, with the name its owner shows now. Call it inside a transaction. */
@@ -466,14 +515,15 @@ class PostgresRecipeRepository(dataSource: DataSource) : RecipeRepository {
         }
     }
 
-    override suspend fun copy(id: String, ownerId: String, key: SaveKey?): String? = query {
+    override suspend fun copy(id: String, ownerId: String, key: SaveKey?, version: Int?): String? = query {
         key?.let {
             lockKey(ownerId, it)
             createdBy(ownerId, it)
         }?.let { return@query it }
         // The row lock keeps an edit from changing the original halfway through reading it.
         if (lockedSave(id) == null) return@query null
-        val original = checkNotNull(latest(id))
+        val latest = checkNotNull(latest(id))
+        val original = (if (version == null || version == latest.version) latest else olderVersion(latest, version)) ?: return@query null
         val originalOwner = RecipesTable.select(RecipesTable.ownerId).where { RecipesTable.id eq id }.single()[RecipesTable.ownerId]
         val copyId = UUID.randomUUID().toString()
         write(original.copy(id = copyId), ownerId, version = 1, key, Original(id, original.title, originalOwner))
@@ -698,6 +748,119 @@ class PostgresRecipeRepository(dataSource: DataSource) : RecipeRepository {
         arranged
     }
 
+    override suspend fun remove(id: String): RemovalResult = query {
+        if (!lockWithLinking(id)) return@query RemovalResult.Missing
+        removalDates()[id]?.let { return@query RemovalResult.Pending(it) }
+        val owner = RecipesTable.select(RecipesTable.ownerId).where { RecipesTable.id eq id }.single()[RecipesTable.ownerId]
+        val linkingOwners = RecipesTable.select(RecipesTable.ownerId).where { RecipesTable.id inSubQuery linkingTo(id) }.map { it[RecipesTable.ownerId] }
+        if (linkingOwners.all { it != null && it == owner }) return@query RemovalResult.Deleted(delete(id))
+        TransactionManager.current().exec(
+            "INSERT INTO recipe_removals (recipe_id, removal_date) VALUES (?, (now() AT TIME ZONE 'UTC')::date + ?)",
+            listOf(TextColumnType() to id, IntegerColumnType() to REMOVAL_NOTICE_DAYS),
+        )
+        RemovalResult.Pending(removalDates().getValue(id))
+    }
+
+    override suspend fun dueRemovals(): List<String> = query { due() }
+
+    /** Call it inside a transaction. */
+    private fun due(): List<String> = buildList {
+        // Etc/GMT+12 is UTC-12, where a day ends last.
+        TransactionManager.current().exec(
+            "SELECT recipe_id FROM recipe_removals WHERE removal_date < (now() AT TIME ZONE 'Etc/GMT+12')::date ORDER BY removal_date, recipe_id",
+        ) { rows -> while (rows.next()) add(rows.getString(1)) }
+    }
+
+    override suspend fun deleteDue(id: String): List<String>? = query {
+        // Asked again once the row is locked: another server may have deleted it meanwhile.
+        if (lockWithLinking(id) && id in due()) delete(id) else null
+    }
+
+    override suspend fun removalNotices(userId: String): List<RemovalNotice> = query {
+        buildList<RemovalNotice> {
+            TransactionManager.current().exec(
+                """
+                SELECT r.id, r.title, x.removal_date::text, mine.id, mine.title
+                FROM recipe_removals x
+                JOIN recipes r ON r.id = x.recipe_id AND r.owner_id IS DISTINCT FROM ?
+                JOIN recipes mine ON mine.owner_id = ? AND EXISTS (
+                    SELECT 1 FROM recipe_ingredients i WHERE i.recipe_id = mine.id AND i.linked_recipe_id = r.id
+                )
+                ORDER BY x.removal_date, r.title, r.id, mine.title, mine.id
+                """.trimIndent(),
+                listOf(TextColumnType() to userId, TextColumnType() to userId),
+            ) { rows ->
+                while (rows.next()) {
+                    val recipe = RecipeReference(rows.getString(1), rows.getString(2))
+                    val mine = RecipeReference(rows.getString(4), rows.getString(5))
+                    val last = lastOrNull()?.takeIf { it.recipe == recipe }
+                    if (last == null) add(RemovalNotice(recipe, rows.getString(3), listOf(mine))) else set(lastIndex, last.copy(usedBy = last.usedBy + mine))
+                }
+            }
+        }
+    }
+
+    private fun linkingTo(id: String) = IngredientsTable.select(IngredientsTable.recipeId).where { IngredientsTable.linkedRecipeId eq id }
+
+    /**
+     * Locks recipe [id] and the ones that link to it until the transaction
+     * ends; false if there's no such recipe. Those go first, as a save locks
+     * its recipe before the ones it links to. With [id] locked, no save can
+     * link to it.
+     */
+    private fun lockWithLinking(id: String): Boolean {
+        RecipesTable.select(RecipesTable.id).where { RecipesTable.id inSubQuery linkingTo(id) }.orderBy(RecipesTable.id).forUpdate().toList()
+        return lockedSave(id) != null
+    }
+
+    /**
+     * Deletes recipe [id], unlinking what links to it, and returns the ids of
+     * its photos. Everything else of it goes with its row. Call it after
+     * [lockWithLinking], in the same transaction.
+     */
+    private fun delete(id: String): List<String> {
+        IngredientsTable.selectAll().where { IngredientsTable.linkedRecipeId eq id }.toList().groupBy { it[IngredientsTable.recipeId] }.forEach { (linkingId, rows) ->
+            val allergens = allergensByLink(linkingId)
+            rows.forEach { row ->
+                val plain = row.toIngredient().unlinked(allergens)
+                IngredientsTable.update({ (IngredientsTable.recipeId eq linkingId) and (IngredientsTable.position eq row[IngredientsTable.position]) }) {
+                    it[linkedRecipeId] = null
+                    it[linkedVersion] = null
+                    it[IngredientsTable.allergens] = plain.allergens
+                }
+            }
+        }
+        keptVersionsLinkingTo(id).forEach { (linkingId, linkingVersion) ->
+            val isThatVersion = (VersionsTable.recipeId eq linkingId) and (VersionsTable.version eq linkingVersion)
+            val kept = VersionsTable.select(VersionsTable.content).where { isThatVersion }.single()[VersionsTable.content]
+            val allergens = allergensByLink(linkingId, linkingVersion)
+            VersionsTable.update({ isThatVersion }) {
+                it[content] = kept.copy(ingredients = kept.ingredients.map { line -> if (line.recipeId == id) line.unlinked(allergens) else line })
+            }
+        }
+        val images = imagesByRecipe(id)[id].orEmpty().map { it.id }
+        RecipesTable.deleteWhere { RecipesTable.id eq id }
+        return images
+    }
+
+    /** This ingredient as a plain one, with the allergens of the recipe it linked to as its own. */
+    private fun Ingredient.unlinked(allergensByLink: Map<RecipeLink, List<String>>) = copy(
+        recipeId = null,
+        recipeVersion = null,
+        allergens = (allergens + link?.let(allergensByLink::get).orEmpty()).inAllergenOrder(),
+    )
+
+    /** The kept versions, by recipe id and number, with an ingredient that links to recipe [id]. No foreign key finds these. */
+    private fun keptVersionsLinkingTo(id: String): List<Pair<String, Int>> = buildList {
+        TransactionManager.current().exec(
+            """
+            SELECT recipe_id, version FROM recipe_versions
+            WHERE content -> 'ingredients' @> jsonb_build_array(jsonb_build_object('recipeId', ?::text))
+            """.trimIndent(),
+            listOf(TextColumnType() to id),
+        ) { rows -> while (rows.next()) add(rows.getString(1) to rows.getInt(2)) }
+    }
+
     /** Photos in order, grouped by recipe id: for one recipe, or all if [onlyRecipeId] is null. */
     private fun imagesByRecipe(onlyRecipeId: String? = null): Map<String, List<RecipeImage>> {
         val rows = if (onlyRecipeId == null) {
@@ -722,16 +885,29 @@ class PostgresRecipeRepository(dataSource: DataSource) : RecipeRepository {
             .map { it[IngredientsTable.recipeId] to it.toIngredient() }
         val allergens = allergensByLink(onlyRecipeId)
         val latestVersions = latestVersions(ingredients.map { it.second })
-        return ingredients.groupBy({ it.first }, { it.second.withLinkInfo(allergens, latestVersions) })
+        val removalDates = removalDates()
+        return ingredients.groupBy({ it.first }, { it.second.withLinkInfo(allergens, latestVersions, removalDates) })
     }
 
     /** This ingredient with what's known about the recipe it links to, if any. */
-    private fun Ingredient.withLinkInfo(allergens: Map<RecipeLink, List<String>>, latestVersions: Map<String, Int>): Ingredient {
+    private fun Ingredient.withLinkInfo(
+        allergens: Map<RecipeLink, List<String>>,
+        latestVersions: Map<String, Int>,
+        removalDates: Map<String, String>,
+    ): Ingredient {
         val link = link ?: return this
         return copy(
             linkedAllergens = allergens[link].orEmpty(),
             newerRecipeVersion = latestVersions[link.recipeId]?.takeIf { link.version != null && it > link.version },
+            linkedRemovalDate = removalDates[link.recipeId],
         )
+    }
+
+    /** The [Recipe.removalDate] of each recipe that's going away (RC-40): few at any time. Call it inside a transaction. */
+    private fun removalDates(): Map<String, String> = buildMap {
+        TransactionManager.current().exec("SELECT recipe_id, removal_date::text FROM recipe_removals") { rows ->
+            while (rows.next()) put(rows.getString(1), rows.getString(2))
+        }
     }
 
     /** The latest version of each recipe that one of [ingredients] stays on a version of (RC-120). */

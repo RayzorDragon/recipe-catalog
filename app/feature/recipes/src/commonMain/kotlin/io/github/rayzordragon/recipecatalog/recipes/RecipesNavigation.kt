@@ -109,6 +109,7 @@ fun RecipeListRoute(
         onNewRecipeClick = onNewRecipe,
         onOpenDraft = { draft -> draft.recipeId?.let(onEditRecipe) ?: onNewRecipe() },
         onDiscardDraft = { draft -> viewModel.discardDraft(draft.recipeId) },
+        onOpenOwnRecipe = onOpenRecipe,
     )
 }
 
@@ -153,6 +154,7 @@ fun RecipeDetailRoute(
             onSignIn = onOpenAccount,
         ),
         copy = CopyCallbacks(onCopy = viewModel::copyRecipe, onSignIn = onOpenAccount),
+        onSaveLinkedCopy = viewModel::saveLinkedCopy,
     )
 }
 

@@ -55,6 +55,13 @@ data class Ingredient(
      * recipes' own ingredients.
      */
     val linkedAllergens: List<String> = emptyList(),
+    /**
+     * The last day the recipe this ingredient is made from is there, as its
+     * [Recipe.removalDate], or null when it stays (RC-40). After that day this
+     * is a plain ingredient. The server fills this in when reading and ignores
+     * it when saving.
+     */
+    val linkedRemovalDate: String? = null,
 )
 
 /** The units an ingredient can be measured in. Counted ingredients have none. */

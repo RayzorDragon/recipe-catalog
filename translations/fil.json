@@ -191,8 +191,8 @@
       "status": "needs review"
     },
     "account/account_notifications": {
-      "english": "Want to know when someone edits a recipe that one of yours uses? Turn on “Recipe updates” in Settings.",
-      "text": "Gusto mo bang malaman kapag may nag-edit ng recipe na ginagamit ng isa sa mga recipe mo? I-on ang “Mga update sa recipe” sa Settings.",
+      "english": "Want to know when someone edits or removes a recipe that one of yours uses? Turn on “Recipe updates” in Settings.",
+      "text": "Gusto mo bang malaman kapag may nag-edit o nag-alis ng recipe na ginagamit ng isa sa mga recipe mo? I-on ang “Mga update sa recipe” sa Settings.",
       "status": "needs review"
     },
     "account/account_notifications_open_settings": {
@@ -243,6 +243,26 @@
     "recipes/recipe_list_error_server": {
       "english": "Something went wrong on our side, so the recipes didn’t load. Try again in a moment.",
       "text": "Nagkaproblema sa panig namin, kaya hindi na-load ang mga recipe. Subukan ulit maya-maya.",
+      "status": "needs review"
+    },
+    "recipes/recipe_list_refresh": {
+      "english": "Refresh recipes",
+      "text": "I-refresh ang mga recipe",
+      "status": "needs review"
+    },
+    "recipes/recipe_list_refreshing": {
+      "english": "Refreshing recipes…",
+      "text": "Nire-refresh ang mga recipe…",
+      "status": "needs review"
+    },
+    "recipes/recipe_list_refresh_error_network": {
+      "english": "Couldn’t refresh the recipes. Check your internet connection, then try again.",
+      "text": "Hindi ma-refresh ang mga recipe. Tingnan ang internet connection mo, saka subukan ulit.",
+      "status": "needs review"
+    },
+    "recipes/recipe_list_refresh_error_server": {
+      "english": "Something went wrong on our side, so the recipes weren’t refreshed. Try again in a moment.",
+      "text": "Nagkaproblema sa panig namin, kaya hindi na-refresh ang mga recipe. Subukan ulit maya-maya.",
       "status": "needs review"
     },
     "recipes/error_too_many_requests": {
@@ -1851,8 +1871,8 @@
       "status": "needs review"
     },
     "settings/settings_recipe_updates_hint": {
-      "english": "When someone else edits a recipe that one of yours uses as an ingredient",
-      "text": "Kapag may ibang nag-edit ng recipe na ginagamit na sangkap ng isa sa mga recipe mo",
+      "english": "When someone else edits or removes a recipe that one of yours uses as an ingredient",
+      "text": "Kapag may ibang nag-edit o nag-alis ng recipe na ginagamit bilang sangkap ng isa sa mga recipe mo",
       "status": "needs review"
     },
     "settings/settings_notifications_blocked": {
@@ -1890,24 +1910,29 @@
       "text": "Subukan ulit",
       "status": "needs review"
     },
-    "recipes/recipe_list_refresh": {
-      "english": "Refresh recipes",
-      "text": "I-refresh ang mga recipe",
+    "recipes/recipe_linked_unavailable_after": {
+      "english": "Unavailable after %1$s",
+      "text": "Hindi na available pagkatapos ng %1$s",
       "status": "needs review"
     },
-    "recipes/recipe_list_refreshing": {
-      "english": "Refreshing recipes…",
-      "text": "Nire-refresh ang mga recipe…",
+    "recipes/recipe_linked_save_copy": {
+      "english": "Save a copy",
+      "text": "Mag-save ng kopya",
       "status": "needs review"
     },
-    "recipes/recipe_list_refresh_error_network": {
-      "english": "Couldn’t refresh the recipes. Check your internet connection, then try again.",
-      "text": "Hindi ma-refresh ang mga recipe. Tingnan ang internet connection mo, saka subukan ulit.",
+    "recipes/recipe_linked_save_copy_spoken": {
+      "english": "Save a copy of %1$s",
+      "text": "Mag-save ng kopya ng %1$s",
       "status": "needs review"
     },
-    "recipes/recipe_list_refresh_error_server": {
-      "english": "Something went wrong on our side, so the recipes weren’t refreshed. Try again in a moment.",
-      "text": "Nagkaproblema sa panig namin, kaya hindi na-refresh ang mga recipe. Subukan ulit maya-maya.",
+    "recipes/recipe_linked_saving_copy": {
+      "english": "Saving a copy…",
+      "text": "Sine-save ang kopya…",
+      "status": "needs review"
+    },
+    "recipes/recipe_list_removal_notice": {
+      "english": "%1$s is being removed by its cook and is unavailable after %2$s. Open a recipe of yours that uses it to save a copy:",
+      "text": "Inaalis ng gumawa nito ang %1$s, at hindi na ito available pagkatapos ng %2$s. Buksan ang recipe mo na gumagamit nito para mag-save ng kopya:",
       "status": "needs review"
     }
   }

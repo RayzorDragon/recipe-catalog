@@ -3,6 +3,7 @@ package io.github.rayzordragon.recipecatalog
 import androidx.compose.ui.window.ComposeUIViewController
 import io.github.rayzordragon.recipecatalog.platform.AuthService
 import io.github.rayzordragon.recipecatalog.platform.IosAppLanguage
+import io.github.rayzordragon.recipecatalog.platform.IosDateFormat
 import io.github.rayzordragon.recipecatalog.platform.IosLanguageNames
 import io.github.rayzordragon.recipecatalog.platform.IosNumberFormat
 import io.github.rayzordragon.recipecatalog.platform.IosShareService
@@ -32,6 +33,7 @@ fun MainViewController(authService: AuthService, push: PushNotifications) =
             languageNames = IosLanguageNames(),
             appLanguage = IosAppLanguage(),
             numberFormat = IosNumberFormat(),
+            dateFormat = IosDateFormat(),
             push = push,
             shareService = IosShareService(baseUrl = infoPlistText("ShareBaseUrl")),
         )

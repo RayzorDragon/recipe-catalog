@@ -63,13 +63,18 @@ internal fun CopyBar(state: CopyState, callbacks: CopyCallbacks, modifier: Modif
             modifier,
         )
         is CopyState.Failed -> MessageWithButton(
-            if (state.error is DataError.Rejected) state.error.message else stringResource(copyErrorMessage(state.error)),
+            copyErrorText(state.error),
             stringResource(Res.string.retry),
             callbacks.onCopy,
             modifier,
         )
     }
 }
+
+/** Why a copy couldn't be made, for the reader. */
+@Composable
+internal fun copyErrorText(error: DataError): String =
+    if (error is DataError.Rejected) error.message else stringResource(copyErrorMessage(error))
 
 private fun copyErrorMessage(error: DataError): StringResource = when (error) {
     DataError.Network -> Res.string.recipe_copy_error_network

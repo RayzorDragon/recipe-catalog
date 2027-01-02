@@ -83,6 +83,20 @@ class EmailOutboxTest {
     }
 
     @Test
+    fun sendDue_recipeGoingAway_saysUntilWhenAndWhatToDo() = runBlocking {
+        val content = RecipeUpdateContent("Pastry Cream", listOf(tart), removalDate = "2027-01-31")
+        emails.due += queued().copy(content = content)
+
+        outbox.sendDue()
+
+        val email = sender.sent.single().second
+        assertEquals("Pastry Cream is being removed", email.subject)
+        assertContains(email.text, "It's unavailable after January 31, 2027. Your recipe Fruit Tart uses it.")
+        assertContains(email.text, "before then to save a copy")
+        assertContains(email.text, "Unsubscribe: ")
+    }
+
+    @Test
     fun sendDue_titleWithHtmlAndLineBreaks_isShownAsPlainText() = runBlocking {
         emails.due += queued(title = "<b>Cream</b>\r\nBcc: all@example.com")
 

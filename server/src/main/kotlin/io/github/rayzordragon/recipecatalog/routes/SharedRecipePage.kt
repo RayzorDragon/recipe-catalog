@@ -11,6 +11,7 @@ import io.github.rayzordragon.recipecatalog.RecipeReference
 import io.github.rayzordragon.recipecatalog.RecipeSource
 import io.github.rayzordragon.recipecatalog.containedAllergens
 import io.github.rayzordragon.recipecatalog.displayQuantity
+import io.github.rayzordragon.recipecatalog.englishDate
 import io.github.rayzordragon.recipecatalog.inLabelOrder
 import io.github.rayzordragon.recipecatalog.pluralCount
 import io.github.rayzordragon.recipecatalog.recipeImagePath
@@ -155,7 +156,9 @@ private fun ingredientLine(ingredient: Ingredient): String {
     val note = ingredient.note?.takeIf { it.isNotBlank() }
     val text = if (note == null) line else "$line, $note"
     val linked = ingredient.recipeId?.takeIf { ingredient.newerRecipeVersion == null }
-    return if (linked == null) text.escapeHTML() else recipeAnchor(RecipeReference(linked, text))
+    val shown = if (linked == null) text.escapeHTML() else recipeAnchor(RecipeReference(linked, text))
+    val removalDate = ingredient.linkedRemovalDate ?: return shown
+    return "$shown <span class=\"small\">Unavailable after ${englishDate(removalDate).escapeHTML()}</span>"
 }
 
 private fun recipeAnchor(recipe: RecipeReference): String =

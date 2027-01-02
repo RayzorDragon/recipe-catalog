@@ -38,7 +38,9 @@ sealed interface RecipeDetailUiState {
      * [availableLanguages] are all the languages it can be read in, its own
      * first (RC-74), without any the phone can't name. [translation] is about
      * reading it in the reader's own language (RC-76), or null when there's
-     * nothing to offer. [copy] is where making the reader's own copy is (RC-43). [shown] and [shownLanguage] are what the screen
+     * nothing to offer. [copy] is where making the reader's own copy is (RC-43), and
+     * [linkedCopy] where saving a copy of a linked recipe that's going away is
+     * (RC-40), or null when nobody asked for one. [shown] and [shownLanguage] are what the screen
      * shows: the translation once there is one, unless the reader chose the
      * original.
      */
@@ -49,6 +51,7 @@ sealed interface RecipeDetailUiState {
         val availableLanguages: List<LanguageLabel> = emptyList(),
         val translation: TranslationState? = null,
         val copy: CopyState = CopyState.Idle,
+        val linkedCopy: LinkedCopyState? = null,
     ) : RecipeDetailUiState {
         private val translated = (translation as? TranslationState.Ready)?.takeIf { !it.showingOriginal }?.text?.showIn(recipe)
         val shown: Recipe = translated ?: recipe
@@ -189,6 +192,31 @@ class RecipeDetailViewModel(
 
     /** The app has opened the copy; back here, the reader can make another. */
     fun copyOpened() = updateCopy { if (it is CopyState.Copied) CopyState.Idle else it }
+
+    /**
+     * Saves the cook's own copy of [linkedId], a recipe this one is made from
+     * and that's going away, and has this recipe use the copy (RC-40).
+     */
+    fun saveLinkedCopy(linkedId: String) {
+        val state = _uiState.value as? RecipeDetailUiState.Success ?: return
+        if (!state.recipe.canEdit || state.linkedCopy?.inProgress == true) return
+        _uiState.value = state.copy(linkedCopy = LinkedCopyState(linkedId))
+        viewModelScope.launch {
+            try {
+                val changed = repository.saveLinkedCopy(recipeId, linkedId)
+                // The rest comes with the refresh that the change starts.
+                updateSuccess { it.showing(it.recipe.copy(ingredients = changed.ingredients, version = changed.version)).copy(linkedCopy = null) }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: DataException) {
+                updateSuccess { it.copy(linkedCopy = LinkedCopyState(linkedId, e.error)) }
+            }
+        }
+    }
+
+    private fun updateSuccess(change: (RecipeDetailUiState.Success) -> RecipeDetailUiState.Success) {
+        _uiState.update { state -> if (state is RecipeDetailUiState.Success) change(state) else state }
+    }
 
     private fun updateCopy(change: (CopyState) -> CopyState) {
         _uiState.update { state -> if (state is RecipeDetailUiState.Success) state.copy(copy = change(state.copy)) else state }

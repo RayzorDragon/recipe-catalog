@@ -90,7 +90,9 @@ import recipecatalog.app.feature.recipes.generated.resources.settings_open
  * list filters by one of them, also while it loads or after it failed to;
  * a filter that matches nothing says so and offers to clear it. The top bar's
  * account button opens the Account screen. Forms left unsaved when the app
- * closed are listed above it all, to open or discard (RC-53).
+ * closed are listed above it all, to open or discard (RC-53), after notes about
+ * recipes that are going away and that one's own are made from (RC-40), which
+ * open those through [onOpenOwnRecipe].
  *
  * Pulling the list down refreshes it, also when it's empty (RC-132). Screen
  * readers, which can't pull, have a "Refresh recipes" action on the title and
@@ -112,6 +114,7 @@ fun RecipeListScreen(
     onDiscardDraft: (UnsavedDraft) -> Unit = {},
     onRefresh: () -> Unit = {},
     onRefreshErrorShown: () -> Unit = {},
+    onOpenOwnRecipe: (recipeId: String) -> Unit = {},
 ) {
     val snackbar = remember { SnackbarHostState() }
     RefreshErrorEffect((uiState as? RecipeListUiState.Success)?.refreshError, snackbar, onRefreshErrorShown)
@@ -153,13 +156,11 @@ fun RecipeListScreen(
         BoxWithConstraints(Modifier.fillMaxSize().padding(padding)) {
             val halfHeight = maxHeight / 2
             Column(Modifier.fillMaxSize()) {
-                // Several drafts, or long text, scroll in the top half, so the recipes always have room below.
-                UnsavedDrafts(
-                    uiState.unsavedDrafts,
-                    onOpenDraft,
-                    onDiscardDraft,
-                    Modifier.heightIn(max = halfHeight).verticalScroll(rememberScrollState()),
-                )
+                // Several notes, or long text, scroll in the top half, so the recipes always have room below.
+                Column(Modifier.heightIn(max = halfHeight).verticalScroll(rememberScrollState())) {
+                    RemovalNotices(uiState.removalNotices, onOpenOwnRecipe)
+                    UnsavedDrafts(uiState.unsavedDrafts, onOpenDraft, onDiscardDraft)
+                }
                 // Above every state, so a filter that fails to load can be turned off or changed (RC-134).
                 if (!uiState.filters.isEmpty) {
                     FilterChips(uiState.filters, onLabelClick, onTagClick)

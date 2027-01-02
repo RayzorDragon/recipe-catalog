@@ -49,19 +49,31 @@ suspend fun findLinkLoop(recipe: Recipe, linksOf: suspend (RecipeLink) -> List<R
 }
 
 /**
- * Finds the ingredients of [recipe] that stay on a version their linked recipe
- * doesn't have (RC-120).
+ * Finds the ingredients of [recipe] that link to a recipe that doesn't exist
+ * (RC-40), or stay on a version it doesn't have (RC-120).
  */
-suspend fun findMissingVersions(recipe: Recipe, exists: suspend (RecipeLink) -> Boolean): List<FieldError> =
+suspend fun findMissingLinks(recipe: Recipe, exists: suspend (RecipeLink) -> Boolean): List<FieldError> =
     recipe.ingredients.mapIndexedNotNull { index, ingredient ->
-        val link = ingredient.link?.takeIf { it.version != null }
-        if (link == null || exists(link)) return@mapIndexedNotNull null
-        FieldError(
-            "ingredients[$index].recipeVersion",
-            FieldErrorCode.INVALID_LINKED_VERSION,
-            "The recipe \"${ingredient.name}\" links to has no version ${link.version}.",
-        )
+        val link = ingredient.link
+        when {
+            link == null || exists(link) -> null
+            link.version == null || !exists(RecipeLink(link.recipeId)) -> FieldError(
+                "ingredients[$index].recipeId",
+                FieldErrorCode.LINKED_RECIPE_MISSING,
+                "The recipe \"${ingredient.name}\" links to doesn't exist any more.",
+            )
+            else -> FieldError(
+                "ingredients[$index].recipeVersion",
+                FieldErrorCode.INVALID_LINKED_VERSION,
+                "The recipe \"${ingredient.name}\" links to has no version ${link.version}.",
+            )
+        }
     }
+
+/** What's wrong with the recipes that [recipe]'s ingredients link to: one that's missing (RC-40, RC-120) or a loop (RC-45). */
+suspend fun RecipeRepository.linkErrors(recipe: Recipe): List<FieldError> =
+    findMissingLinks(recipe) { byId(it.recipeId, it.version) != null }
+        .ifEmpty { listOfNotNull(findLinkLoop(recipe) { linksOf(it) }) }
 
 /** What the ingredients of the stored recipe [link] names link to, or null if there's no such recipe or version. */
 suspend fun RecipeRepository.linksOf(link: RecipeLink): List<RecipeLink>? =

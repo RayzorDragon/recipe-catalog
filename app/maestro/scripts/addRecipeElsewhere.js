@@ -1,6 +1,7 @@
 // Adds a recipe titled TITLE the way another phone would: straight to the
 // server, as the Auth Emulator's Test cook 1 (deploy/dev/firebase/seed). Runs
 // on the computer, not the phone, so both are at localhost on either platform.
+// With LINKED_ID, its ingredient LINKED_NAME is made from that recipe.
 function post(url, headers, body) {
     headers['Content-Type'] = 'application/json'
     const response = http.post(url, { headers: headers, body: JSON.stringify(body) })
@@ -13,8 +14,9 @@ const account = post(
     {},
     { email: 'test-cook-1@example.com', password: 'test-password-1', returnSecureToken: true },
 )
+const ingredient = typeof LINKED_ID === 'undefined' ? { name: 'Bread' } : { name: LINKED_NAME, recipeId: LINKED_ID }
 post(
     'http://localhost:8080/api/v1/recipes',
     { Authorization: 'Bearer ' + account.idToken },
-    { id: '', title: TITLE, servings: 2, ingredients: [{ name: 'Bread' }], steps: ['Toast the bread.'] },
+    { id: '', title: TITLE, servings: 2, ingredients: [ingredient], steps: ['Toast the bread.'] },
 )
